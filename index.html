@@ -364,6 +364,25 @@ function applySet(){
   for(var i=0;i<fb.length;i++){fb[i].setAttribute("aria-pressed",String(fb[i].getAttribute("data-fs")===SET.fs))}
 }
 
+function mergeData(base,add){
+ var secs={};
+ (base||[]).forEach(function(s){secs[String(s.name||"").trim()]=s});
+ (add||[]).forEach(function(s){
+  var k=String(s.name||"").trim(),t=secs[k];
+  if(!t){t={id:s.id||("s"+Object.keys(secs).length),name:s.name,groups:[]};secs[k]=t;base.push(t)}
+  (s.groups||[]).forEach(function(g){
+   var tg=null;
+   (t.groups||[]).forEach(function(x){if(String(x.g||"").trim()===String(g.g||"").trim())tg=x});
+   if(!tg){tg={g:g.g,items:[]};t.groups.push(tg)}
+   (g.items||[]).forEach(function(it){
+    var dup=false;
+    (tg.items||[]).forEach(function(x){if(String(x.u)===String(it.u))dup=true});
+    if(!dup)tg.items.push(it);
+   });
+  });
+ });
+ return base;
+}
 function clean(d){
  var out=[];
  (Array.isArray(d)?d:[]).forEach(function(s){
@@ -725,7 +744,7 @@ function renderBoard(){
  shLoadBoard(function(rows){
   box.textContent="";
   if(!rows||!rows.length){li2.textContent="";return}
-  rows.forEach(function(r,i){
+  rows.slice(0,30).forEach(function(r,i){
    var row=el("div","lbrow"+(NAME&&r.name===NAME?" me":""));
    row.appendChild(el("span","lbn",ar(i+1)));
    row.appendChild(el("span","lbname",String(r.name||"")));
@@ -899,6 +918,11 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  return r.json();
 }).then(function(d){
  if(!Array.isArray(d)||!d.length)throw new Error("empty");
+ return fetch("extra.json",{cache:"no-store"}).then(function(r2){return r2.ok?r2.json():null}).catch(function(){return null}).then(function(x){
+  if(Array.isArray(x)&&x.length)d=mergeData(d.slice(),x);
+  return d;
+ });
+}).then(function(d){
  boot(d);
 }).catch(function(){
  boot(FALLBACK);warnNote();
