@@ -586,6 +586,21 @@ function platformName(u){
  if(/t\.me|telegram\.me|telegram\.org/.test(h))return "تليجرام";
  return "";
 }
+function defaultSecId(){
+ var want=["الدروس","دروس","خطب الجمعة","خطبة جمعة"];
+ for(var i=0;i<want.length;i++){for(var j=0;j<DATA.length;j++){if(nrm(DATA[j].name)===nrm(want[i]))return DATA[j].id}}
+ return DATA[0]?DATA[0].id:"";
+}
+function secIdByName(nm){
+ for(var j=0;j<DATA.length;j++){if(nrm(DATA[j].name)===nrm(nm))return DATA[j].id}
+ for(var k=0;k<DATA.length;k++){if(nrm(DATA[k].name).indexOf(nrm(nm))>=0)return DATA[k].id}
+ return "";
+}
+var WDAYS=[["السبت","السبت"],["الاحد","الأحد"],["الاثنين","الاثنين"],["الثلاثاء","الثلاثاء"],["الاربعاء","الأربعاء"],["الخميس","الخميس"],["الجمعه","الجمعة"]];
+function weekdayIn(nt){
+ for(var i=0;i<WDAYS.length;i++){if(nt.indexOf(nrm(WDAYS[i][0]))>=0)return WDAYS[i][1]}
+ return null;
+}
 function secForPlatform(u){
  var p=platformName(u);
  if(!p)return DATA[0]?DATA[0].id:"";
@@ -598,6 +613,9 @@ function secForPlatform(u){
 }
 function classify(text,V,url){
  var nt=nrm(text||"");
+ var isKhutba=nt.indexOf(nrm("خطبة"))>=0||nt.indexOf(nrm("خطبه"))>=0;
+ if(!isKhutba){var wd=weekdayIn(nt);if(wd)return {secId:secIdByName("الدروس")||defaultSecId(),grp:wd}}
+ var prefSec=isKhutba?secIdByName("خطب الجمعة"):(/دعاء|ادعيه|ادعية|اذكار|أذكار/.test(nt)?secIdByName("الأدعية"):"");
  for(var pi=0;pi<PRESETS.length;pi++){if(nt.indexOf(nrm(PRESETS[pi]))>=0)return {secId:"__p:"+PRESETS[pi],grp:topicName(String(text).replace(new RegExp(PRESETS[pi],"g")," "))}}
  var ts=[];
  toks(text).forEach(function(t){if(ts.indexOf(t)<0)ts.push(t)});
@@ -620,7 +638,7 @@ function classify(text,V,url){
 
  var bs=null;
  V.ss.forEach(function(o){var sc=scoreMap(o.m,ts,V.df,V.N);if(!bs||sc>bs.sc)bs={o:o,sc:sc}});
- var secId=(url!==undefined&&url!==null)?secForPlatform(url):((bs&&bs.sc>=0.30)?bs.o.s.id:(DATA[0]?DATA[0].id:""));
+ var secId=(nameHit?nameHit.o.s.id:((best&&best.sc>=0.30)?best.o.s.id:((bs&&bs.sc>=0.30)?bs.o.s.id:(prefSec||defaultSecId()))));
 
  if(nameHit&&(!best||best.sc<0.34)){
   return {secId:secId,grp:nameHit.o.g.g};

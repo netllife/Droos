@@ -1,7 +1,12 @@
 [
  {
+  "id": "dros",
+  "name": "الدروس",
+  "groups": []
+ },
+ {
   "id": "khutba",
-  "name": "خطبة جمعة",
+  "name": "خطب الجمعة",
   "groups": [
    {
     "g": "قصة السيدة مريم",
@@ -218,30 +223,11 @@
   ]
  },
  {
-  "id": "youtube",
-  "name": "يوتيوب",
+  "id": "courses",
+  "name": "الدورات المهمة",
   "groups": [
    {
-    "g": "أحداث النهاية",
-    "items": [
-     {
-      "u": "https://youtu.be/j2HHjluFRDk?si=XFIZF15awRFCRrwi",
-      "t": "أخطر علامات الساعة التي نراها — أحداث النهاية، حلقة ١"
-     },
-     {
-      "u": "https://youtu.be/m3ViY4A6PNc?si=3avBoTcE5DQdX2kC",
-      "t": "ماذا يحدث لك عند خروج الروح؟ — أحداث النهاية، حلقة ٢"
-     }
-    ]
-   }
-  ]
- },
- {
-  "id": "facebook",
-  "name": "فيسبوك",
-  "groups": [
-   {
-    "g": "بداية شهر رجب",
+    "g": "شهر رجب",
     "items": [
      {
       "u": "https://www.facebook.com/share/r/1F3bfweJGX/",
@@ -301,7 +287,25 @@
       "t": "فيديو مهم جدا ممكن ينقذك من خطر ينهي حياتك"
      }
     ]
+   },
+   {
+    "g": "دورة أحداث النهاية",
+    "items": [
+     {
+      "u": "https://youtu.be/j2HHjluFRDk?si=XFIZF15awRFCRrwi",
+      "t": "أخطر علامات الساعة التي نراها — أحداث النهاية، حلقة ١"
+     },
+     {
+      "u": "https://youtu.be/m3ViY4A6PNc?si=3avBoTcE5DQdX2kC",
+      "t": "ماذا يحدث لك عند خروج الروح؟ — أحداث النهاية، حلقة ٢"
+     }
+    ]
    }
   ]
+ },
+ {
+  "id": "dua",
+  "name": "الأدعية",
+  "groups": []
  }
 ]
