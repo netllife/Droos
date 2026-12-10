@@ -277,6 +277,7 @@ function ukey(u){
  if(m)return "tg:"+m[1].replace(/\/$/,"");
  return low.replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/[?#].*$/,"").replace(/\/+$/,"");
 }
+try{localStorage.removeItem("dkClosed")}catch(e){}
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var SH={url:"",key:"",on:false},SUGTOK=0,NAME="";
@@ -642,8 +643,7 @@ function renderSection(sec){
   var ul=el("ul","cards");
   g.items.forEach(function(it,ii){ul.appendChild(cardEl({it:it,sec:sec,grp:g,si:0,gi:gi,ii:ii,n:g.items.length}))});
   body.appendChild(ul);s.appendChild(body);
-  var ck="dkClosed",closed=lsGet(ck,{})||{},key=sec.id+"|"+g.g;
-  if(closed[key])s.className+=" closed";
+  var ck="dkClosed";
   function toggle(){
    var c=lsGet(ck,{})||{};
    if(s.className.indexOf("closed")>-1){s.className=s.className.replace(" closed","");delete c[key]}
