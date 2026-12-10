@@ -195,7 +195,6 @@ textarea{min-height:88px;resize:vertical}
   <div class="note" id="dirtyNote">مفيش تغييرات جديدة</div>
   <button class="btn" type="button" id="btnDownload">تنزيل data.json</button>
   <button class="btn ghost" type="button" id="btnDownloadNew">تنزيل الجديد بس</button>
-  <button class="btn ghost" type="button" id="btnClearExtra">تصفير extra.json</button>
 </div>
 
 <script>
@@ -993,16 +992,7 @@ function downloadNew(){
  NEWADD=[];
 }
 $("btnDownloadNew").onclick=downloadNew;
-function downloadEmptyExtra(){
- var blob=new Blob(["[]"],{type:"application/json;charset=utf-8"});
- var a=document.createElement("a");
- a.href=URL.createObjectURL(blob);a.download="extra.json";
- document.body.appendChild(a);a.click();
- setTimeout(function(){URL.revokeObjectURL(a.href);a.parentNode.removeChild(a)},4000);
- NEWADD=[];EXTRADATA=[];
- setMsg("تم تنزيل extra.json فاضي. ارفعه مكان القديم بعد ما تكون رفعت data.json الكامل.","ok");
-}
-$("btnClearExtra").onclick=downloadEmptyExtra;
+
 
 /* ---------- التحميل ---------- */
 var _fi=$("fileInput");if(_fi)_fi.onchange=function(ev){
