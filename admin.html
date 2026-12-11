@@ -8,7 +8,7 @@
 <style>
 :root{--brown:#956535;--head:#6b4423;--soft:#5a4430;--deep:#5c3a1b;--gold:#c5ae68;--gold2:#e8d28a;--cream:#fcf5e3;--ink:#2e1c0c;--card:#fffaf0;--line:#d2bc84}
 *{box-sizing:border-box}
-body{margin:0;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;background:var(--cream);color:var(--ink);line-height:1.9;font-size:17px;padding-bottom:110px}
+body{margin:0;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;background:var(--cream);color:var(--ink);line-height:1.9;font-size:17px;padding-bottom:20px}
 h1,h2,h3,h4{margin:0;line-height:1.4}
 .bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);border-bottom:3px solid var(--gold);padding:12px 18px;flex-wrap:wrap}
 .bar h1{font-size:22px;color:var(--head)}
@@ -60,7 +60,7 @@ textarea{min-height:88px;resize:vertical}
 .it-actions{display:flex;gap:8px;flex:none}
 .it-actions .btn{padding:7px 14px;font-size:14px}
 .empty{color:var(--soft);font-size:15px}
-.savebar{position:fixed;inset-inline:0;bottom:0;z-index:40;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#f1e4bd;border-top:3px solid var(--gold);padding:12px 18px}
+.savebar{position:static;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#f1e4bd;border-top:3px solid var(--gold);padding:16px 18px;margin-top:8px}
 .savebar .note{font-size:14px;color:var(--deep)}
 .savebar .note.on{font-weight:700;color:#8a3519}
 .savebar .btn{font-size:18px;padding:14px 30px}
@@ -103,6 +103,34 @@ textarea{min-height:88px;resize:vertical}
   <div class="status" id="status">بجيب ملف البيانات...</div>
 
 
+  <section class="card" id="archiveCard">
+    <h2>رفع فيديو من جهازك على Archive.org</h2>
+    <p class="hint">من غير إعلانات ومن غير وسيلة دفع. ارفع الفيديو هناك الأول، وبعدين هات رابط صفحته والصقه هنا، والأداة هتحطه في قسم «فيديوهات» والموقع هيشغّله جوه الصفحة.</p>
+    <ol class="steps">
+      <li>دوس الزرار اللي تحت وسجّل دخولك في Archive.org، أو اعمل حساب مجاني بالإيميل لو معندكش.</li>
+      <li>اختار ملف الفيديو من جهازك واملأ العنوان والوصف والكلمات المفتاحية، وبعدين دوس Upload and Create Your Item.</li>
+      <li>استنى الرفع والمعالجة يخلصوا، وبعدين انسخ رابط صفحة الفيديو اللي شكله archive.org/details/...</li>
+      <li>الصق الرابط والوصف هنا ودوس «حطه في خانات الإضافة»، وبعدين كمّل من قسم إضافة الروابط اللي تحت.</li>
+    </ol>
+    <div class="actions">
+      <a class="btn" href="https://archive.org/upload" target="_blank" rel="noopener">افتح صفحة رفع Archive.org</a>
+    </div>
+    <div class="grid" style="margin-top:14px">
+      <div class="fld full">
+        <label for="arcUrl">رابط الفيديو على Archive.org</label>
+        <input type="text" inputmode="url" dir="ltr" id="arcUrl" placeholder="https://archive.org/details/my-video-name">
+      </div>
+      <div class="fld full">
+        <label for="arcDesc">وصف الفيديو</label>
+        <input type="text" id="arcDesc" placeholder="مثال: خطبة الجمعة — فضل الصبر">
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn ghost" type="button" id="arcAdd">حطه في خانات الإضافة</button>
+    </div>
+    <div class="msg" id="arcMsg"></div>
+  </section>
+
   <section class="card" id="bulkCard">
     <h2>إضافة روابط كتير مرة واحدة</h2>
     
@@ -116,6 +144,11 @@ textarea{min-height:88px;resize:vertical}
     </div>
     <div class="msg" id="bulkMsg"></div>
     <div id="bulkOut" hidden>
+      <div class="bulkbar" id="bulkAllBar">
+        <div class="fld"><label for="allSec">القسم لكل السطور</label><select id="allSec"></select></div>
+        <div class="fld"><label for="allGrp">المجموعة لكل السطور</label><input type="text" id="allGrp" list="grpListAll" placeholder="اسم المجموعة"></div>
+        <button class="btn" type="button" id="btnAllApply">طبّق على الكل</button>
+      </div>
       <div class="summary" id="bulkSum"></div>
       
       <div id="bulkRows"></div>
@@ -184,17 +217,37 @@ textarea{min-height:88px;resize:vertical}
     <div id="lastBox"></div>
   </section>
 
-  <section class="card">
+  <section class="card" id="listCard">
     <h2>الروابط الموجودة <small id="count"></small></h2>
-    
+    <div id="lockBox">
+      <p class="hint">القايمة مقفولة عشان مفيش حد يشيل رابط بالغلط. انسخ الكلمة دي والصقها في الخانة:</p>
+      <div class="lastrow" style="text-align:center;font-weight:700;font-size:20px;color:var(--head)">افتح يا سمسم</div>
+      <div class="grid">
+        <div class="fld full">
+          <label for="lockIn">الكلمة</label>
+          <input type="text" id="lockIn" autocomplete="off" placeholder="الصق الكلمة هنا">
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="lockBtn">افتح</button>
+      </div>
+      <div class="msg" id="lockMsg"></div>
+    </div>
     <div id="listBox"></div>
+    <div id="fullDl" style="margin-top:18px;text-align:center" hidden>
+      <button class="btn ghost small" type="button" id="btnDownload">تنزيل data.json كامل</button>
+    </div>
   </section>
+  <section class="card" id="boardCard">
+    <h2>لوحة الشرف والشهادات</h2>
+    <div id="boardBox"><div class="empty">بيتحمّل...</div></div>
+  </section>
+
 </main>
 
 <div class="savebar">
   <div class="note" id="dirtyNote">مفيش تغييرات جديدة</div>
-  <button class="btn" type="button" id="btnDownload">تنزيل data.json</button>
-  <button class="btn ghost" type="button" id="btnDownloadNew">تنزيل الجديد بس</button>
+  <button class="btn" type="button" id="btnDownloadNew">تنزيل الجديد بس</button>
 </div>
 
 <script>
@@ -277,9 +330,25 @@ function presetOptions(sel){
 function findSec(id){for(var i=0;i<DATA.length;i++)if(DATA[i].id===id)return DATA[i];return null}
 
 /* ---------- الرسم ---------- */
+function isUnlocked(){
+ try{return sessionStorage.getItem("dkUnlocked")==="1"}catch(e){return false}
+}
+function normPass(x){
+ return String(x||"").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/[\s\u00A0]+/g,"").trim();
+}
+function paintLock(){
+ var lk=$("lockBox"),lb=$("listBox");
+ if(!lk||!lb)return;
+ var open=isUnlocked();
+ lk.hidden=open;
+ lb.style.display=open?"":"none";
+ var fd=$("fullDl");if(fd)fd.hidden=!open;
+ if(!open)lb.textContent="";
+}
 function render(){
  renderSections();
- renderList();
+ paintLock();
+ if(isUnlocked())renderList();
  $("count").textContent=countItems()?("("+countItems()+" رابط)"):"";
 }
 function renderSections(){
@@ -317,12 +386,51 @@ function renderList(){
  if(!DATA.length){var p=document.createElement("div");p.className="empty";p.textContent="مفيش روابط لسه. أضف أول رابط من الفورم اللي فوق.";box.appendChild(p);return}
  DATA.forEach(function(s,si){
   var sb=document.createElement("div");sb.className="sec-block";
-  var h=document.createElement("h3");h.textContent=s.name;sb.appendChild(h);
+  var h=document.createElement("h3");h.textContent=s.name;
+  var sr=document.createElement("button");sr.type="button";sr.className="btn small ghost";sr.textContent="تسمية";
+  sr.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:8px";
+  sr.onclick=(function(sec){return function(){
+   var inp=document.createElement("input");inp.type="text";inp.value=sec.name;
+   inp.style.cssText="font-size:16px;padding:6px 10px;max-width:240px;font-family:inherit";
+   var ok=document.createElement("button");ok.type="button";ok.className="btn small";ok.textContent="تم";
+   ok.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:6px";
+   h.textContent="";h.appendChild(inp);h.appendChild(ok);
+   inp.focus();
+   ok.onclick=function(){
+    var nv=String(inp.value||"").replace(/\s+/g," ").trim();
+    if(!nv||nv===sec.name){render();return}
+    sec.name=nv;setDirty(true);render();
+   };
+   inp.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()});
+  }})(s);
+  h.appendChild(sr);
+  sb.appendChild(h);
   if(!s.groups.length){var e=document.createElement("div");e.className="empty";e.textContent="مفيش مجموعات في القسم ده.";sb.appendChild(e)}
   s.groups.forEach(function(g,gi){
    var gb=document.createElement("div");gb.className="grp-block";
    var gh=document.createElement("h4");gh.textContent=g.g;
-   var sm=document.createElement("small");sm.textContent="("+g.items.length+" خطب)";gh.appendChild(sm);gb.appendChild(gh);
+   var sm=document.createElement("small");sm.textContent="("+g.items.length+" خطب)";gh.appendChild(sm);
+   var rb=document.createElement("button");rb.type="button";rb.className="btn small ghost";rb.textContent="تسمية";
+   rb.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:8px";
+   rb.onclick=(function(sec,grp){return function(){
+    var inp=document.createElement("input");inp.type="text";inp.value=grp.g;
+    inp.style.cssText="font-size:15px;padding:6px 10px;max-width:220px;font-family:inherit";
+    var ok=document.createElement("button");ok.type="button";ok.className="btn small";ok.textContent="تم";
+    ok.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:6px";
+    gh.textContent="";gh.appendChild(inp);gh.appendChild(ok);
+    inp.focus();
+    ok.onclick=function(){
+     var nv=String(inp.value||"").replace(/\s+/g," ").trim();
+     if(!nv||nv===grp.g){render();return}
+     var target=null;
+     sec.groups.forEach(function(x){if(x!==grp&&nrm(x.g)===nrm(nv))target=x});
+     if(target){target.items=target.items.concat(grp.items);sec.groups.splice(sec.groups.indexOf(grp),1)}
+     else grp.g=nv;
+     setDirty(true);render();
+    };
+    inp.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()});
+   }})(s,g);
+   gh.appendChild(rb);gb.appendChild(gh);
    g.items.forEach(function(it,ii){
     var row=document.createElement("div");row.className="item";
     var main=document.createElement("div");main.className="it-main";
@@ -476,6 +584,8 @@ var BULK=[];
 var STOPW="من في علي عن الي هذا هذه ذلك التي الذي هو هي كان كانت قال مع بعد قبل كل ما لا ان او ثم قد بين حول عند عندما كما حتي لكن اي ايضا به بها له لها ولم وفي وعلي شيخ الشيخ للشيخ جزء الحلقه حلقه رقم الاولي الثانيه الثالثه جديده جديد حديثه سلسله شرح مقدمه كامل كلمه رابط لينكات لينك يوتيوب تليجرام قناه القناه".split(" ");
 var STOPX={};STOPW.forEach(function(w){STOPX[w]=1});
 
+function isVidUrl(u){return /\.(mp4|webm|m4v|ogv|mov)(\?|#|$)/i.test(String(u||""))}
+function isArchiveUrl(u){return /archive\.org\/(?:details|embed|download)\//i.test(String(u||""))}
 function nrm(s){
  return String(s==null?"":s)
   .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,"")
@@ -613,6 +723,7 @@ function secForPlatform(u){
 }
 function classify(text,V,url){
  var nt=nrm(text||"");
+ if(url&&(isVidUrl(url)||isArchiveUrl(url))){var vs=secIdByName("فيديوهات")||defaultSecId();var vtxt=String(text||"").replace(/https?:\/\/\S+/g," ");var vwd=weekdayIn(nrm(vtxt));return {secId:vs,grp:vwd||"فيديوهات"}}
  var isKhutba=nt.indexOf(nrm("خطبة"))>=0||nt.indexOf(nrm("خطبه"))>=0;
  if(!isKhutba){var wd=weekdayIn(nt);if(wd)return {secId:secIdByName("الدروس")||defaultSecId(),grp:wd}}
  var prefSec=isKhutba?secIdByName("خطب الجمعة"):(/دعاء|ادعيه|ادعية|اذكار|أذكار/.test(nt)?secIdByName("الأدعية"):"");
@@ -845,6 +956,7 @@ function bulkRender(){
  if(order.length)$("bulkSum").textContent+=" — هيترتبوا على: "+order.map(function(nm){return nm+" ("+cnt[nm]+")"}).join(" · ");
  $("btnBulkAdd").textContent="أضف "+nNew+" لينك";
  $("btnBulkAdd").disabled=!nNew;
+ fillAllBar();
  $("bulkOut").hidden=false;$("btnBulkClear").hidden=false;
 }
 function arNum(n){return String(n).replace(/[0-9]/g,function(c){return "٠١٢٣٤٥٦٧٨٩"[+c]})}
@@ -955,15 +1067,77 @@ function bulkAdd(){
   added.push({u:r.url,t:r.text||r.url,sec:s.name,grp:gn});
  });
  if(n)setDirty(true);
- BULK=[];fillRows(30);try{localStorage.removeItem(ROWKEY)}catch(e){}$("bulkOut").hidden=true;$("btnBulkClear").hidden=true;
+ BULK=[];fillRows(15);try{localStorage.removeItem(ROWKEY)}catch(e){}$("bulkOut").hidden=true;$("btnBulkClear").hidden=true;
  render();bulkRefresh();
  if(added.length)showLast(added);
  setBulkMsg("تمت إضافة "+n+" لينك"+(skip?(" (و"+skip+" كانوا موجودين قبل كده)"):"")+". متنساش تنزّل data.json وترفعه على الموقع.","ok");
 }
 
+(function(){
+ var b=$("lockBtn"),i=$("lockIn"),m=$("lockMsg");
+ if(!b)return;
+ function go(){
+  if(normPass(i.value)==="افتحياسمسم"){
+   try{sessionStorage.setItem("dkUnlocked","1")}catch(e){}
+   i.value="";m.className="msg";m.textContent="";
+   render();
+   var lc=$("listCard");if(lc&&lc.scrollIntoView)lc.scrollIntoView({behavior:"smooth",block:"start"});
+  }else{
+   m.className="msg err";m.textContent="الكلمة غلط.";
+  }
+ }
+ b.onclick=go;
+ i.addEventListener("keydown",function(e){if(e.key==="Enter")go()});
+})();
+function fillAllBar(){
+ var sel=$("allSec");if(!sel)return;
+ var keep=sel.value;
+ sel.textContent="";
+ var o0=document.createElement("option");o0.value="";o0.textContent="— من غير تغيير —";sel.appendChild(o0);
+ DATA.forEach(function(sc){var o=document.createElement("option");o.value=sc.id;o.textContent=sc.name;sel.appendChild(o)});
+ var on=document.createElement("option");on.value="__new";on.textContent="+ قسم جديد";sel.appendChild(on);
+ if(keep&&Array.prototype.some.call(sel.options,function(x){return x.value===keep}))sel.value=keep;
+}
+$("btnAllApply").onclick=function(){
+ var sid=$("allSec").value,gv=String($("allGrp").value||"").replace(/\s+/g," ").trim();
+ if(!sid&&!gv){setBulkMsg("اختار قسم أو اكتب اسم مجموعة الأول.","err");return}
+ var secId=sid;
+ if(sid==="__new"){
+  var nm=prompt("اسم القسم الجديد","");
+  if(!nm||!nm.trim())return;
+  secId="__p:"+nm.trim();
+ }
+ BULK.forEach(function(r){if(r.dup)return;if(secId)r.secId=secId;if(gv)r.grp=gv});
+ if(gv)fillAllBar();
+ bulkRender();
+ setBulkMsg("اتطبق على كل السطور.","ok");
+};
+/* ---------- مساعد Archive.org ---------- */
+(function(){
+ var btn=$("arcAdd");if(!btn)return;
+ btn.onclick=function(){
+  var u=$("arcUrl").value.trim(),d=$("arcDesc").value.trim(),m=$("arcMsg");
+  function say(t,k){m.className="msg "+(k||"");m.textContent=t}
+  if(!isArchiveUrl(u)){say("الصق رابط Archive.org الصح، شكله: https://archive.org/details/اسم-الفيديو","err");$("arcUrl").focus();return}
+  if(!d){say("اكتب وصف الفيديو الأول، ده اللي هيظهر للناس في الموقع.","err");$("arcDesc").focus();return}
+  var box=$("quickRows"),row=null;
+  if(box){
+   for(var i=0;i<box.children.length;i++){
+    var ins=box.children[i].querySelectorAll("input");
+    if(ins.length>=2&&!ins[0].value.trim()){row=ins;break}
+   }
+  }
+  if(!row){var nd=addQuickRow(true);row=nd?nd.querySelectorAll("input"):null}
+  if(!row||row.length<2){say("مش قادر أوصل لخانات الإضافة، انسخ الرابط وحطه يدوياً تحت.","err");return}
+  row[0].value=u;row[1].value=d;saveRows();
+  $("arcUrl").value="";$("arcDesc").value="";
+  say("تمام، حطيته في خانات الإضافة تحت. دلوقتي دوس «رتّب اللينكات» وبعدين «أضف الكل»، وفي الآخر «تنزيل الجديد بس».","ok");
+  var bc=$("bulkCard");if(bc&&bc.scrollIntoView)bc.scrollIntoView({behavior:"smooth",block:"start"});
+ };
+})();
 $("btnBulkSort").onclick=bulkSort;
 $("btnBulkAdd").onclick=bulkAdd;
-$("btnBulkClear").onclick=function(){BULK=[];fillRows(30);try{localStorage.removeItem(ROWKEY)}catch(e){}$("bulkOut").hidden=true;$("btnBulkClear").hidden=true;setBulkMsg("")};
+$("btnBulkClear").onclick=function(){BULK=[];fillRows(15);try{localStorage.removeItem(ROWKEY)}catch(e){}$("bulkOut").hidden=true;$("btnBulkClear").hidden=true;setBulkMsg("")};
 /* ---------- التنزيل ---------- */
 function buildJSON(){return JSON.stringify(DATA,null,1)}
 function download(){
@@ -1033,7 +1207,7 @@ var _fi=$("fileInput");if(_fi)_fi.onchange=function(ev){
  fr.readAsText(f,"utf-8");
 };
 var _plus=$("btnPlus");if(_plus)_plus.onclick=function(){addQuickRow()};
-fillRows(30);loadRows();
+fillRows(15);loadRows();
 var _bi=$("bulkIn");
 if(_bi){
  var grow=function(){_bi.style.height="auto";_bi.style.height=Math.max(560,_bi.scrollHeight+4)+"px"};
@@ -1076,6 +1250,103 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  setStatus("مفيش بيانات محمّلة. افتح الأدمن من لينك الموقع (netllife.github.io/Droos/admin.html) مش من الملف اللي على الجهاز، علشان يجيب الروابط اللي عندك ويعرف يوزّعها.","warn");
  render();resetForm(false);bulkRefresh();
 });
+
+/* ---- لوحة الشرف والشهادات ---- */
+(function(){
+ var U="https://kkhdfgxaistdrfzavrlt.supabase.co",K="sb_publishable_tZSavRLOjnWZtrtztJuUuw_RujIYwd6";
+ var box=document.getElementById("boardBox");
+ if(!box)return;
+ function H(){return {"apikey":K,"Authorization":"Bearer "+K,"Content-Type":"application/json"}}
+ function ids(pat){
+  return fetch(U+"/rest/v1/item_rank?select=item_id,last_click&item_id="+encodeURIComponent(pat)+"&order=last_click.desc&limit=2000",{headers:H()})
+   .then(function(r){if(!r.ok)throw 0;return r.json()})
+   .then(function(a){return Array.isArray(a)?a:[]})
+   .catch(function(){return null});
+ }
+ function ins(id){
+  var h=H();h["Prefer"]="return=minimal";
+  return fetch(U+"/rest/v1/clicks",{method:"POST",headers:h,body:JSON.stringify([{item_id:id}])});
+ }
+ function E(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+ function load(){
+  box.textContent="";
+  box.appendChild(E("div","empty","بيتحمّل..."));
+  Promise.all([ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert|*")]).then(function(r){
+   if(!r[0]){box.textContent="";box.appendChild(E("div","empty","مش قادر أوصل للسيرفر. افتح الأدمن من لينك الموقع."));return}
+   var dead={},best={},when={},cert={};
+   (r[1]||[]).forEach(function(x){
+    var p=String(x.item_id||"").split("|");
+    if(p[0]!=="b2del"||p.length<3)return;
+    var k=p.slice(1,p.length-1).join("|").trim(),t=Date.parse(x.last_click||"")||0;
+    if(!k)return;
+    if(!(k in dead)||t>dead[k])dead[k]=t;
+   });
+   (r[0]||[]).forEach(function(x){
+    var p=String(x.item_id||"").split("|");
+    if(p.length<3||p[0]!=="b2")return;
+    var n=p.slice(1,p.length-1).join("|").trim(),d=parseInt(p[p.length-1],10);
+    if(!n||isNaN(d))return;
+    var t=Date.parse(x.last_click||"")||0;
+    if(dead[n]&&t<=dead[n])return;
+    if(!(n in best)||t>(when[n]||0)){best[n]=d;when[n]=t}
+   });
+   (r[2]||[]).forEach(function(x){
+    var p=String(x.item_id||"").split("|");
+    if(p[0]!=="cert"||p.length<3)return;
+    var n=p.slice(1,p.length-1).join("|").trim(),k=parseInt(p[p.length-1],10);
+    if(!n||isNaN(k))return;
+    if(!cert[n]||k>cert[n])cert[n]=k;
+   });
+   var rows=[];
+   for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))rows.push({name:n2,done:best[n2],cert:cert[n2]||0});
+   rows.sort(function(a,b){return b.done-a.done||a.name.localeCompare(b.name,"ar")});
+   paint(rows);
+  });
+ }
+ function paint(rows){
+  box.textContent="";
+  var elig=rows.filter(function(r){return r.done>=100&&r.cert<Math.floor(r.done/100)}).slice(0,3);
+  if(elig.length){
+   var c=E("div","card");
+   c.style.borderInlineStart="5px solid #2f5a24";
+   c.appendChild(E("h3",null,"مستحقين الشهادة"));
+   c.appendChild(E("div","hint","عدّوا ١٠٠ خطبة. دوس تسليم الشهادة عشان تتحفظ في سجلهم."));
+   elig.forEach(function(r){
+    var row=E("div","item");
+    var m=E("div","it-main");
+    m.appendChild(E("div","it-title",r.name));
+    m.appendChild(E("div","it-meta",r.done+" درس — خد "+r.cert+" شهادة"));
+    row.appendChild(m);
+    var a=E("div","it-actions");
+    var b=E("button","btn small","تسليم الشهادة");b.type="button";
+    b.onclick=function(){
+     b.disabled=true;
+     ins("cert|"+r.name.replace(/\|/g," ")+"|"+(r.cert+1)).then(function(){load()}).catch(function(){b.disabled=false});
+    };
+    a.appendChild(b);row.appendChild(a);
+    c.appendChild(row);
+   });
+   box.appendChild(c);
+  }
+  var list=rows.filter(function(r){return r.done>=100});
+  box.appendChild(E("div","summary","المستحقين: "+list.length));
+  if(!list.length)box.appendChild(E("div","empty","لسه محدش وصل ١٠٠ خطبة."));
+  list.forEach(function(r,i){
+   var row=E("div","item");
+   var m=E("div","it-main");
+   m.appendChild(E("div","it-title",(i+1)+". "+r.name));
+   m.appendChild(E("div","it-meta",r.done+" درس"+(r.cert?" — شهادات: "+r.cert:"")));
+   row.appendChild(m);
+   var a=E("div","it-actions");
+   var rf=E("button","btn small","تحديث");rf.type="button";
+   rf.onclick=function(){load()};
+   a.appendChild(rf);
+   row.appendChild(a);
+   box.appendChild(row);
+  });
+ }
+ load();
+})();
 </script>
 </body></html>
 <script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="d8266c13-58b4-40f8-8b90-c85330697f22" data-app-host="app.netlify.com" data-account-tier="free"></script>
