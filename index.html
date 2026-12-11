@@ -354,6 +354,7 @@ try{localStorage.removeItem("dkClosed")}catch(e){}
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var SH={url:"",key:"",on:false},SUGTOK=0,NAME="",BOARDEDIT=false,CERTS={};
+function nameKey(v){return nrm(String(v||"").replace(/\|/g," ")).replace(/\s+/g," ").trim()}
 function shInit(){
  try{
   var c=window.DK_SHARED||{};
@@ -417,33 +418,33 @@ function shLoadBoard(cb){
  if(!SH.on){cb(null);return}
  Promise.all([shFetchIds("like.b2|*"),shFetchIds("like.b2del|*"),shFetchIds("like.cert|*")]).then(function(res){
   if(!res[0]){cb(null);return}
-  var dead={},best={},when={},cert={};
+  var dead={},best={},cert={};
   (res[1]||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
    if(p[0]!=="b2del"||p.length<3)return;
-   var k=p.slice(1,p.length-1).join("|").trim(),t=Date.parse(r.last_click||"")||0;
+   var k=nameKey(p.slice(1,p.length-1).join("|")),t=Date.parse(r.last_click||"")||0;
    if(!k)return;
    if(!(k in dead)||t>dead[k])dead[k]=t;
   });
   (res[0]||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
    if(p.length<3||p[0]!=="b2")return;
-   var n=p.slice(1,p.length-1).join("|").trim(),d=parseInt(p[p.length-1],10);
-   if(!n||isNaN(d)||d<0)return;
+   var n=p.slice(1,p.length-1).join("|").trim(),d=parseInt(p[p.length-1],10),k=nameKey(n);
+   if(!n||!k||isNaN(d)||d<0)return;
    var t=Date.parse(r.last_click||"")||0;
-   if(dead[n]&&t<=dead[n])return;
-   if(!(n in best)||t>(when[n]||0)){best[n]=d;when[n]=t}
+   if(dead[k]&&t<=dead[k])return;
+   if(!best[k]||t>best[k].when||(t===best[k].when&&d>best[k].done))best[k]={name:n,done:d,when:t};
   });
   (res[2]||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
    if(p[0]!=="cert"||p.length<3)return;
-   var n=p.slice(1,p.length-1).join("|").trim(),k=parseInt(p[p.length-1],10);
-   if(!n||isNaN(k))return;
-   if(!cert[n]||k>cert[n])cert[n]=k;
+   var k=nameKey(p.slice(1,p.length-1).join("|")),v=parseInt(p[p.length-1],10);
+   if(!k||isNaN(v))return;
+   if(!cert[k]||v>cert[k])cert[k]=v;
   });
   CERTS=cert;
   var out=[];
-  for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))out.push({name:n2,done:best[n2]});
+  for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))out.push({name:best[n2].name,done:best[n2].done});
   out.sort(function(a,b){return b.done-a.done||a.name.localeCompare(b.name,"ar")});
   cb(out.slice(0,50));
  }).catch(function(){cb(null)});
@@ -939,12 +940,12 @@ function renderSrc(){
 }
 
 /* ---------- شهادة التقدير ---------- */
-function certName(){var n=lsGet("dkCertName","");return n||NAME||""}
+function certName(){return NAME||""}
 function shCertMark(nm){
  if(!SH.on||!nm)return;
  shLoadBoard(function(rows){
-  var me=null;(rows||[]).forEach(function(r){if(r.name===nm)me=r});
-  var done=me?me.done:0,c=CERTS[nm]||0;
+  var me=null;(rows||[]).forEach(function(r){if(nameKey(r.name)===nameKey(nm))me=r});
+  var done=me?me.done:0,c=CERTS[nameKey(nm)]||0;
   if(done<100||c>=Math.floor(done/100))return;
   try{
    var h=shHeaders();h["Prefer"]="return=minimal";
@@ -1007,15 +1008,15 @@ function renderCert(){
  card.appendChild(cv);
  var inp=el("input","bname");inp.type="text";inp.maxLength=40;
  inp.value=certName();
- inp.setAttribute("placeholder","الاسم زي ما تحب يظهر في الشهادة");
+ inp.readOnly=true;
+ inp.setAttribute("placeholder","سجّل اسمك في لوحة الشرف الأول");
  inp.style.cssText="width:100%;font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:#fffefa;color:var(--ink);margin:12px 0 0";
  card.appendChild(inp);
  var hr=el("div","hrow");
  var dl=el("button","btn sm","تحميل الشهادة");dl.type="button";
  dl.onclick=function(){
-  var nm=String(inp.value||"").replace(/\s+/g," ").trim();
-  if(nm.length<2){inp.focus();return}
-  lsSet("dkCertName",nm);
+  var nm=NAME;
+  if(!nm){CUR="board";location.hash="board";render();window.scrollTo(0,0);return}
   drawCert(cv,nm);
   try{
    cv.toBlob(function(bl){
@@ -1032,9 +1033,8 @@ function renderCert(){
  hr.appendChild(dl);card.appendChild(hr);
  wrap.appendChild(card);
  drawCert(cv,certName()||"اسمك");
- inp.addEventListener("input",function(){drawCert(cv,String(inp.value||"").replace(/\s+/g," ").trim()||"اسمك")});
  try{
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){drawCert(cv,String(inp.value||"").trim()||"اسمك")});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){drawCert(cv,certName()||"اسمك")});
  }catch(e){}
 }
 
@@ -1049,37 +1049,59 @@ function renderBoard(){
  }
  var top=el("div","hcard");
  top.appendChild(el("h4",null,NAME?("اسمك: "+NAME):"اكتب اسمك"));
- top.appendChild(el("p","v2",NAME?("خلصت "+ar(boardCount())+" درس على الجهاز ده."):"الاسم اللي هيكتبه هو اللي هيظهر في اللوحة."));
+ top.appendChild(el("p","v2",NAME?("خلصت "+ar(boardCount())+" درس على الجهاز ده. ده اسمك الوحيد في اللوحة، وتقدر تغيّره أو تحذفه، ومحدش يقدر يدير اسم غيره من هنا."):"سجّل اسم واحد بس، هو اللي هيظهر في اللوحة والشهادة، ومش هينفع اسم تاني على الجهاز ده."));
  var bmsg=el("p","v2","");bmsg.style.cssText="color:#8a3519;font-weight:700;margin:6px 0 0";
  if(!NAME||BOARDEDIT){
   var inp=el("input","bname");inp.type="text";inp.maxLength=40;
   inp.value=NAME||"";
-  inp.setAttribute("placeholder",".....");
+  inp.setAttribute("placeholder","اكتب اسمك");
   inp.style.cssText="width:100%;font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:#fffefa;color:var(--ink);margin:6px 0 0";
   top.appendChild(inp);
   var hr=el("div","hrow");
   var b=el("button","btn sm",NAME?"حفظ":"سجّل اسمي");b.type="button";
   b.onclick=function(){
    var v=String(inp.value||"").replace(/\s+/g," ").trim();
-   if(v.length<2){bmsg.textContent="اكتب الاسم الأول";return}
+   if(v.length<2){bmsg.textContent="اكتب الاسم الأول";inp.focus();return}
    b.disabled=true;bmsg.textContent="";
    shLoadBoard(function(rows){
     b.disabled=false;
-    var taken=(rows||[]).some(function(r){return r.name===v});
-    if(taken&&v!==NAME){bmsg.textContent="الاسم ده مسجل قبل كده، اختار اسم تاني.";return}
+    var taken=(rows||[]).some(function(r){return nameKey(r.name)===nameKey(v)});
+    if(taken&&nameKey(v)!==nameKey(NAME)){
+     var pc=v.split(" ").filter(function(w){return w.length>=2}).length;
+     var need=Math.max(3,pc+1);
+     var words={3:"ثلاثي",4:"رباعي",5:"خماسي",6:"سداسي",7:"سباعي"};
+     bmsg.textContent="الاسم ده موجود قبل كده في القايمة. رجاءً اكتبه "+(words[need]||(need+" أجزاء"))+" عشان يتقبل معاك.";
+     inp.focus();return;
+    }
     if(NAME&&NAME!==v)shDelName(NAME);
-    NAME=v;lsSet("dkName",NAME);lsSet("dkPushed","");BOARDEDIT=false;
+    NAME=v;lsSet("dkName",NAME);lsSet("dkPushed","");lsSet("dkCertName","");BOARDEDIT=false;
     shPushMe();render();
    });
   };
   inp.addEventListener("keydown",function(e){if(e.key==="Enter")b.click()});
-  hr.appendChild(b);top.appendChild(hr);top.appendChild(bmsg);
+  hr.appendChild(b);
+  if(NAME){
+   var cb2=el("button","btn sm","إلغاء");cb2.type="button";
+   cb2.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
+   cb2.onclick=function(){BOARDEDIT=false;render()};
+   hr.appendChild(cb2);
+  }
+  top.appendChild(hr);top.appendChild(bmsg);
  }else{
   var hr2=el("div","hrow");
   var eb=el("button","btn sm","تغيير الاسم");eb.type="button";
   eb.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
   eb.onclick=function(){BOARDEDIT=true;render()};
-  hr2.appendChild(eb);top.appendChild(hr2);
+  hr2.appendChild(eb);
+  var db=el("button","btn sm","حذف اسمي من اللوحة");db.type="button";
+  db.style.cssText="background:transparent;border:2px solid #b0522f;color:#8a3519";
+  db.onclick=function(){
+   if(!window.confirm("متأكد؟ اسمك هيتشال من لوحة الشرف. تقدّمك على الجهاز ده هيفضل محفوظ، وتقدر تسجّل اسم جديد بعدين."))return;
+   shDelName(NAME);
+   NAME="";lsSet("dkName","");lsSet("dkPushed","");lsSet("dkCertName","");BOARDEDIT=false;
+   render();
+  };
+  hr2.appendChild(db);top.appendChild(hr2);
  }
  list.appendChild(el("li")).appendChild(top);
  var li2=el("li");list.appendChild(li2);
@@ -1089,17 +1111,17 @@ function renderBoard(){
   box.textContent="";
   if(!rows||!rows.length){li2.textContent="";return}
   var me=null;
-  rows.forEach(function(r){if(NAME&&r.name===NAME)me=r});
+  rows.forEach(function(r){if(NAME&&nameKey(r.name)===nameKey(NAME))me=r});
   if(me&&me.done>=100&&!document.getElementById("certBtn")){
    var cb=el("button","btn sm","استلم شهادتك");cb.id="certBtn";cb.type="button";
    cb.onclick=function(){CUR="cert";if(location.hash!=="#cert")location.hash="cert";render();window.scrollTo(0,0)};
    var hw=el("div","hrow");hw.appendChild(cb);top.appendChild(hw);
   }
   rows.slice(0,30).forEach(function(r,i){
-   var row=el("div","lbrow"+(NAME&&r.name===NAME?" me":""));
+   var row=el("div","lbrow"+(NAME&&nameKey(r.name)===nameKey(NAME)?" me":""));
    row.appendChild(el("span","lbn",ar(i+1)));
    row.appendChild(el("span","lbname",String(r.name||"")));
-   if(CERTS[r.name]){
+   if(CERTS[nameKey(r.name)]){
     var bd=el("span","lbname","\uD83C\uDFC5");bd.style.cssText="font-size:15px;padding:0 4px";
     row.appendChild(bd);
    }
