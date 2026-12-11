@@ -1006,8 +1006,9 @@ function newest(n){
  return a.slice(0,n);
 }
 
+var SHOW_GOOGLE_NOTICE=false; /* لما تفعيل جوجل يخلص خليها true عشان التنبيه وزرار جوجل يرجعوا زي ما هما */
 function googleNoticeEl(board){
- if(GUSER)return null;
+ if(!SHOW_GOOGLE_NOTICE||GUSER)return null;
  var li=el("li"),c=el("div","hcard");
  c.style.cssText="border:2px solid #b0522f;background:#fff6ec";
  c.appendChild(el("h4",null,"تنبيه مهم للي سجّلوا اسمهم في لوحة الشرف"));
@@ -1279,13 +1280,15 @@ function renderBoard(){
   gob.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
   gob.onclick=signOutGoogle;
   grec.appendChild(gob);
- }else{
+ }else if(SHOW_GOOGLE_NOTICE){
   var gib=el("button","btn sm","الدخول بحساب جوجل");gib.type="button";
   gib.onclick=signInGoogle;
   grec.appendChild(gib);
  }
- top.appendChild(grec);
-list.appendChild(el("li")).appendChild(top);
+ if(GUSER||SHOW_GOOGLE_NOTICE){
+  top.appendChild(grec);
+  list.appendChild(el("li")).appendChild(top);
+ }
  var li2=el("li");list.appendChild(li2);
  var box=el("div","lb");li2.appendChild(box);
  box.appendChild(el("div","lbrow","بيتحمّل..."));
