@@ -323,6 +323,7 @@ body.dark .vcd{background:#211a12;border-color:#3d3020}
 <ol class="list" id="list"></ol>
 </section>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* نسخة احتياطية صغيرة: تظهر بس لو ملف البيانات data.json ما اتقراش */
 var FALLBACK=[{"id": "khutba", "name": "خطبة جمعة", "groups": [{"g": "قصة السيدة مريم", "items": [{"u": "https://t.me/Samehismail1/672", "d": "١٧ من جمادى الآخرة ١٤٤٨هـ", "t": "تدور الخطبة حول الابتلاء وحفظ اللسان والستر على الأعراض", "p": ["دروس من قصة السيدة مريم وحوادث الدنيا والموت الذي يأتي بغتة"]}, {"u": "https://t.me/Samehismail1/671", "d": "١٠ من جمادى الآخرة ١٤٤٨هـ", "t": "أثر الطاعة والمعصية على الإنسان وأهله"}]}, {"g": "قصة سيدنا يحيى", "items": [{"u": "https://t.me/Samehismail1/657", "d": "١٤ ربيع الآخر ١٤٤٨هـ", "p": ["فضل الذكر", "بلغوا عني ولو آية", "من عاش على شيء مات عليه", "أثر الصدقة يوم القيامة", "الكلمات التي أمر الله نبيه يحيى أن يبلغها"]}, {"u": "https://t.me/Samehismail1/654", "d": "٧ ربيع الآخر ١٤٤٨هـ", "p": ["حياتك مع كتاب الله", "سعيد بن المسيب مع ولده", "بر الوالدين"]}]}]}];
@@ -387,7 +388,7 @@ function shLoadRank(cb){
    .catch(function(){cb(null)});
  }catch(e){cb(null)}
 }
-function boardCount(){return Object.keys(WATCH).length}
+function boardCount(){return Object.keys(WATCH).length+(BASE||0)}
 function shPushMe(){
  if(!SH.on||!NAME)return;
  var d=boardCount(),sig=NAME+"|"+d;
@@ -449,12 +450,160 @@ function shLoadBoard(cb){
   cb(out.slice(0,50));
  }).catch(function(){cb(null)});
 }
+
+
+/* ===== حفظ التقدم بحساب جوجل: الاسم والتقدم مربوطين بالحساب ويرجعوا على أي جهاز ===== */
+var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="";
+function b64u(bytes){
+ var bin="",b=new Uint8Array(bytes);
+ for(var i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
+ return btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function unb64u(t){
+ t=String(t||"").replace(/-/g,"+").replace(/_/g,"/");
+ while(t.length%4)t+="=";
+ var bin=atob(t),b=new Uint8Array(bin.length);
+ for(var i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
+ return b;
+}
+function shaHex(txt){
+ return crypto.subtle.digest("SHA-256",new TextEncoder().encode(txt)).then(function(h){
+  return Array.prototype.map.call(new Uint8Array(h),function(x){return ("0"+x.toString(16)).slice(-2)}).join("");
+ });
+}
+function googleSecret(){return shaHex("dkgoogle|"+(GUSER?GUSER.id:""))}
+function snapKey(secret,salt){
+ return crypto.subtle.importKey("raw",new TextEncoder().encode(secret),"PBKDF2",false,["deriveKey"])
+ .then(function(base){
+  return crypto.subtle.deriveKey(
+   {name:"PBKDF2",salt:salt,iterations:100000,hash:"SHA-256"},
+   base,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]);
+ });
+}
+function encryptSnap(secret,obj){
+ var salt=crypto.getRandomValues(new Uint8Array(16));
+ var iv=crypto.getRandomValues(new Uint8Array(12));
+ return snapKey(secret,salt).then(function(key){
+  return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},key,new TextEncoder().encode(JSON.stringify(obj)));
+ }).then(function(cipher){
+  return b64u(new TextEncoder().encode(JSON.stringify({s:b64u(salt),i:b64u(iv),c:b64u(cipher)})));
+ });
+}
+function decryptSnap(secret,payload){
+ var pack=JSON.parse(new TextDecoder().decode(unb64u(payload)));
+ return snapKey(secret,unb64u(pack.s)).then(function(key){
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:unb64u(pack.i)},key,unb64u(pack.c));
+ }).then(function(plain){
+  return JSON.parse(new TextDecoder().decode(plain));
+ });
+}
+function pushSync(){
+ if(!SH.on||RESTORING||!GUSER||!window.crypto||!crypto.subtle)return Promise.resolve(false);
+ var obj={v:4,name:NAME||"",watch:WATCH||{},fav:FAV||[],last:LAST||null,base:BASE||0,ts:Date.now()};
+ var plain=JSON.stringify({n:obj.name,w:obj.watch,f:obj.fav,l:obj.last,b:obj.base,u:GUSER.id});
+ return shaHex(plain).then(function(sig){
+  if(lsGet("dkSyncSig","")===sig)return false;
+  return googleSecret().then(function(secret){
+   return Promise.all([shaHex("lookup|"+secret),encryptSnap(secret,obj)]);
+  }).then(function(r){
+   var h=shHeaders();h["Prefer"]="return=minimal";
+   return fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,
+    body:JSON.stringify([{item_id:"sync4|"+r[0]+"|"+Date.now()+"|"+r[1]}])})
+   .then(function(res){if(res.ok)lsSet("dkSyncSig",sig);return res.ok});
+  });
+ }).catch(function(){return false});
+}
+function scheduleSync(){
+ if(RESTORING||!GUSER)return;
+ if(SYNC_T)clearTimeout(SYNC_T);
+ SYNC_T=setTimeout(function(){pushSync()},2000);
+}
+function fetchGoogleSnap(){
+ if(!GUSER||!window.crypto||!crypto.subtle)return Promise.resolve(null);
+ return googleSecret().then(function(secret){
+  return shaHex("lookup|"+secret).then(function(hash){
+   return shFetchIds("like.sync4|"+hash+"|*");
+  }).then(function(rows){
+   if(!rows||!rows.length)return null;
+   var items=rows.map(function(r){
+    var p=String(r.item_id||"").split("|");
+    return {ts:parseInt(p[2],10)||0,payload:p.slice(3).join("|")};
+   }).filter(function(x){return x.payload}).sort(function(a,b){return b.ts-a.ts});
+   var i=0;
+   function next(){
+    if(i>=items.length)return null;
+    return decryptSnap(secret,items[i++].payload).catch(next);
+   }
+   return next();
+  });
+ }).catch(function(){return null});
+}
+function handleGoogleUser(user){
+ var id=user?user.id:"";
+ if(id&&id===GLOADED){GUSER=user;return}
+ GUSER=user||null;
+ if(!GUSER){GLOADED="";if(CUR==="board")render();return}
+ GLOADED=id;
+ fetchGoogleSnap().then(function(obj){
+  if(!GUSER||GUSER.id!==id)return;
+  RESTORING=true;
+  if(obj){
+   var w=(obj.watch&&typeof obj.watch==="object")?obj.watch:{};
+   for(var k in WATCH)if(Object.prototype.hasOwnProperty.call(WATCH,k)&&!w[k])w[k]=WATCH[k];
+   WATCH=w;
+   var f=Array.isArray(obj.fav)?obj.fav.slice():[];
+   FAV.forEach(function(x){if(f.indexOf(x)<0)f.push(x)});
+   FAV=f;
+   if(obj.last&&!LAST)LAST=obj.last;
+   BASE=Math.max(BASE||0,Number(obj.base)||0);
+   if(obj.name)NAME=String(obj.name);
+  }
+  lsSet("dkName",NAME||"");lsSet("dkPushed","");lsSet("dkSyncSig","");
+  saveState();
+  RESTORING=false;
+  shPushMe();scheduleSync();
+  if(CUR==="board"||CUR==="cert")render();
+ });
+}
+function initGoogle(){
+ try{
+  if(!SH.on||!window.supabase||!window.supabase.createClient)return;
+  SB=window.supabase.createClient(SH.url,SH.key);
+  SB.auth.getSession().then(function(r){
+   handleGoogleUser(r&&r.data&&r.data.session?r.data.session.user:null);
+  }).catch(function(){});
+  SB.auth.onAuthStateChange(function(ev,session){
+   handleGoogleUser(session?session.user:null);
+  });
+ }catch(e){}
+}
+function signInGoogle(){
+ if(!SB){window.alert("الدخول بجوجل مش جاهز، اتأكد إن الموقع مفتوح من لينكه والنت شغال.");return}
+ SB.auth.signInWithOAuth({provider:"google",
+  options:{redirectTo:location.origin+location.pathname+"#board"}})
+ .then(function(r){
+  if(r&&r.error)window.alert("مش قادر أفتح دخول جوجل. اتأكد إن مزوّد جوجل مفعّل في Supabase.");
+ }).catch(function(){
+  window.alert("مش قادر أفتح دخول جوجل، حاول تاني.");
+ });
+}
+function signOutGoogle(){
+ if(!window.confirm("هتخرج من حساب جوجل على الجهاز ده، واسمك وتقدمك هيتشالوا من المتصفح ده بس. هيرجعوا لما تدخل بحسابك تاني."))return;
+ pushSync().then(function(){
+  var done=function(){
+   GUSER=null;GLOADED="";NAME="";WATCH={};FAV=[];LAST=null;BASE=0;
+   lsSet("dkName","");lsSet("dkPushed","");lsSet("dkSyncSig","");
+   saveState();render();
+  };
+  if(SB)SB.auth.signOut().then(done).catch(done);else done();
+ });
+}
 shInit();
 function loadState(){
- WATCH=lsGet("dkWatch",{})||{};FAV=lsGet("dkFav",[])||[];LAST=lsGet("dkLast",null);NAME=lsGet("dkName","")||"";
+ WATCH=lsGet("dkWatch",{})||{};FAV=lsGet("dkFav",[])||[];LAST=lsGet("dkLast",null);NAME=lsGet("dkName","")||"";BASE=Number(lsGet("dkBase",0))||0;
  var s=lsGet("dkSet",{})||{};SET={dark:!!s.dark,fs:(s.fs==="s"||s.fs==="l")?s.fs:"m"};
 }
-function saveState(){lsSet("dkWatch",WATCH);lsSet("dkFav",FAV);lsSet("dkLast",LAST);lsSet("dkSet",SET)}
+function saveState(){lsSet("dkWatch",WATCH);lsSet("dkFav",FAV);lsSet("dkLast",LAST);lsSet("dkSet",SET);lsSet("dkBase",BASE||0);scheduleSync()}
 function wireTheme(){
  var bd=$("btnDark");if(!bd)return;
  bd.innerHTML=(SET.dark?ICO.sun:ICO.moon)+"<span>"+(SET.dark?"الوضع النهاري":"الوضع الليلي")+"</span>";
@@ -856,8 +1005,22 @@ function newest(n){
  });
  return a.slice(0,n);
 }
+
+function googleNoticeEl(board){
+ if(GUSER)return null;
+ var li=el("li"),c=el("div","hcard");
+ c.style.cssText="border:2px solid #b0522f;background:#fff6ec";
+ c.appendChild(el("h4",null,"تنبيه مهم للي سجّلوا اسمهم في لوحة الشرف"));
+ c.appendChild(el("p","v2","ادخل بحساب جوجل عشان اسمك وتقدمك يتحفظوا بشكل صحيح"));
+ var hr=el("div","hrow");
+ var b=el("button","btn sm","الدخول بحساب جوجل");b.type="button";
+ b.onclick=function(){signInGoogle()};
+ hr.appendChild(b);c.appendChild(hr);li.appendChild(c);
+ return li;
+}
 function renderHome(){
  ttl.textContent="أحدث ما نزل";
+ var gn=googleNoticeEl(false);if(gn)list.appendChild(gn);
  var nn=newest(8);
  nn.forEach(function(x){x.showGrp=true;list.appendChild(cardEl(x))});
  if(!nn.length)list.appendChild(el("li","empty","سيتم إضافة العناوين قريبًا."));
@@ -1048,10 +1211,12 @@ function renderBoard(){
   list.appendChild(el("li")).appendChild(c0);return;
  }
  var top=el("div","hcard");
- top.appendChild(el("h4",null,NAME?("اسمك: "+NAME):"اكتب اسمك"));
- top.appendChild(el("p","v2",NAME?("خلصت "+ar(boardCount())+" درس على الجهاز ده. ده اسمك الوحيد في اللوحة، وتقدر تغيّره أو تحذفه، ومحدش يقدر يدير اسم غيره من هنا."):"سجّل اسم واحد بس، هو اللي هيظهر في اللوحة والشهادة، ومش هينفع اسم تاني على الجهاز ده."));
+ if(GUSER){
+  top.appendChild(el("h4",null,NAME?("اسمك: "+NAME):"اكتب اسمك"));
+  if(NAME)top.appendChild(el("p","v2","خلصت "+ar(boardCount())+" درس."));
+ }
  var bmsg=el("p","v2","");bmsg.style.cssText="color:#8a3519;font-weight:700;margin:6px 0 0";
- if(!NAME||BOARDEDIT){
+ if(GUSER&&(!NAME||BOARDEDIT)){
   var inp=el("input","bname");inp.type="text";inp.maxLength=40;
   inp.value=NAME||"";
   inp.setAttribute("placeholder","اكتب اسمك");
@@ -1073,9 +1238,12 @@ function renderBoard(){
      bmsg.textContent="الاسم ده موجود قبل كده في القايمة. رجاءً اكتبه "+(words[need]||(need+" أجزاء"))+" عشان يتقبل معاك.";
      inp.focus();return;
     }
-    if(NAME&&NAME!==v)shDelName(NAME);
+    if(NAME&&NAME!==v){
+     shDelName(NAME);
+     BASE=0;lsSet("dkSyncSig","");
+    }
     NAME=v;lsSet("dkName",NAME);lsSet("dkPushed","");lsSet("dkCertName","");BOARDEDIT=false;
-    shPushMe();render();
+    shPushMe();scheduleSync();render();
    });
   };
   inp.addEventListener("keydown",function(e){if(e.key==="Enter")b.click()});
@@ -1087,7 +1255,7 @@ function renderBoard(){
    hr.appendChild(cb2);
   }
   top.appendChild(hr);top.appendChild(bmsg);
- }else{
+ }else if(GUSER&&NAME){
   var hr2=el("div","hrow");
   var eb=el("button","btn sm","تغيير الاسم");eb.type="button";
   eb.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
@@ -1098,12 +1266,26 @@ function renderBoard(){
   db.onclick=function(){
    if(!window.confirm("متأكد؟ اسمك هيتشال من لوحة الشرف. تقدّمك على الجهاز ده هيفضل محفوظ، وتقدر تسجّل اسم جديد بعدين."))return;
    shDelName(NAME);
-   NAME="";lsSet("dkName","");lsSet("dkPushed","");lsSet("dkCertName","");BOARDEDIT=false;
-   render();
+   NAME="";BASE=0;lsSet("dkName","");lsSet("dkPushed","");lsSet("dkCertName","");lsSet("dkSyncSig","");BOARDEDIT=false;
+   saveState();scheduleSync();render();
   };
   hr2.appendChild(db);top.appendChild(hr2);
  }
- list.appendChild(el("li")).appendChild(top);
+ 
+
+ var grec=el("div","hrow");grec.style.cssText="margin-top:14px";
+ if(GUSER){
+  var gob=el("button","btn sm","تسجيل الخروج");gob.type="button";
+  gob.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
+  gob.onclick=signOutGoogle;
+  grec.appendChild(gob);
+ }else{
+  var gib=el("button","btn sm","الدخول بحساب جوجل");gib.type="button";
+  gib.onclick=signInGoogle;
+  grec.appendChild(gib);
+ }
+ top.appendChild(grec);
+list.appendChild(el("li")).appendChild(top);
  var li2=el("li");list.appendChild(li2);
  var box=el("div","lb");li2.appendChild(box);
  box.appendChild(el("div","lbrow","بيتحمّل..."));
@@ -1262,12 +1444,13 @@ function enableNotify(){
 function boot(raw){
  DATA=clean(raw);
  dedupe();
- flatten();loadState();buildTopics();buildSources();
+ flatten();loadState();initGoogle();buildTopics();buildSources();
  COUNT=lsGet("dkCount",{})||{};
  DATA=DATA.filter(function(s){return String(s.name||"").trim()!=="دروس حديثة"});
  if(!DATA.length){DATA=[{id:"empty",name:"لا توجد بيانات",groups:[]}]}
  applySet();buildSide();
  var h=decodeURI(location.hash.slice(1));
+ if(h.indexOf("access_token=")>=0)h="board";
  CUR=(h&&(h==="home"||h==="fav"||h==="short"||h==="most"||h==="src"||h==="board"||h==="cert"||h.indexOf("topic:")===0||h.indexOf("src:")===0||DATA.some(function(s){return s.id===h})))?h:"home";
  render();
 }
@@ -1284,6 +1467,7 @@ function warnNote(){
 }
 window.addEventListener("hashchange",function(){
  var h=decodeURI(location.hash.slice(1))||"home";
+ if(h.indexOf("access_token=")>=0)return;
  if(h===CUR&&!Q)return;
  CUR=h;render();
 });
