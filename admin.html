@@ -1,9 +1,8 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<script>window.DK_SHARED={url:"https://kkhdfgxaistdrfzavrlt.supabase.co",key:"sb_publishable_tZSavRLOjnWZtrtztJuUuw_RujIYwd6"};</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<meta http-equiv="Pragma" content="no-cache">
-<meta http-equiv="Expires" content="0">
 <title>إدارة الروابط — دروس وخطب</title>
 <style>
 :root{--brown:#956535;--head:#6b4423;--soft:#5a4430;--deep:#5c3a1b;--gold:#c5ae68;--gold2:#e8d28a;--cream:#fcf5e3;--ink:#2e1c0c;--card:#fffaf0;--line:#d2bc84}
@@ -94,8 +93,8 @@ input,button,select,textarea{max-width:100%}
 .item{flex-wrap:wrap}.it-actions{flex-wrap:wrap}
 .it-title,.it-meta{overflow-wrap:anywhere}
 .bulkbar .fld{min-width:min(210px,100%)}
-</style></head>
-<body>
+</style>
+</head><body>
 
 <div class="bar">
   <div>
@@ -164,7 +163,7 @@ input,button,select,textarea{max-width:100%}
     <datalist id="grpListAll"></datalist>
   </section>
 
-  <section class="card" hidden>
+  <section class="card" id="formCard" hidden>
     <h2>إضافة رابط جديد</h2>
     <form id="form" autocomplete="off">
       <div class="grid">
@@ -255,1130 +254,302 @@ input,button,select,textarea{max-width:100%}
   <button class="btn" type="button" id="btnDownloadNew">تنزيل الجديد بس</button>
 </div>
 
-<script>
-var DATA=[], edit=null, dirty=false, NEWADD=[], EXTRADATA=[];
-
-function $(id){return document.getElementById(id)}
-function txt(v){return v==null?"":String(v)}
-function countItems(){var n=0;DATA.forEach(function(s){(s.groups||[]).forEach(function(g){n+=(g.items||[]).length})});return n}
-
-function setStatus(t,kind){var e=$("status");e.className="status "+(kind||"");e.textContent=t}
-function setMsg(t,kind){var e=$("msg");e.className="msg "+(kind||"");e.textContent=t||""}
-function cacheSave(){try{localStorage.setItem("dkAdminData",JSON.stringify(DATA))}catch(e){}}
-function mergeData(base,add){
- (add||[]).forEach(function(s){
-  var t=null,i;
-  for(i=0;i<base.length;i++)if(nrm(base[i].name)===nrm(s.name))t=base[i];
-  if(!t){t={id:s.id||newId(),name:s.name,groups:[]};base.push(t)}
-  (s.groups||[]).forEach(function(g){
-   var gg=null,k;
-   for(k=0;k<t.groups.length;k++)if(nrm(t.groups[k].g)===nrm(g.g))gg=t.groups[k];
-   if(!gg){gg={g:g.g,items:[]};t.groups.push(gg)}
-   (g.items||[]).forEach(function(it){
-    var found=false,z;
-    for(z=0;z<gg.items.length;z++)if(ukey(gg.items[z].u)===ukey(it.u)){found=true;break}
-    if(!found)gg.items.push(it);
-   });
-  });
- });
- return base;
-}
-function setDirty(v){dirty=v;if(v)cacheSave();var n=$("dirtyNote");if(v){n.textContent="فيه تغييرات لسه ما اتنزلتش — دوس «تنزيل data.json»";n.className="note on"}else{n.textContent="مفيش تغييرات جديدة";n.className="note"}}
-
-function clean(d){
- var out=[];
- (Array.isArray(d)?d:[]).forEach(function(s){
-  if(!s||typeof s!=="object")return;
-  if(s.auto)return;
-  var sec={id:txt(s.id)||newId(),name:txt(s.name)||"بدون اسم",groups:[]};
-  (Array.isArray(s.groups)?s.groups:[]).forEach(function(g){
-   if(!g||typeof g!=="object")return;
-   var grp={g:txt(g.g)||"بدون عنوان",items:[]};
-   (Array.isArray(g.items)?g.items:[]).forEach(function(i){
-    if(!i||typeof i!=="object"||!i.u)return;
-    var it={u:txt(i.u),d:txt(i.d)};
-    if(i.t)it.t=txt(i.t);
-    if(Array.isArray(i.p)&&i.p.length)it.p=i.p.map(txt);
-    if(i.v)it.v=txt(i.v);
-    if(i.a)it.a=txt(i.a);
-    if(i.dur!=null&&i.dur!=="")it.dur=txt(i.dur);
-    grp.items.push(it);
-   });
-   sec.groups.push(grp);
-  });
-  out.push(sec);
- });
- return out;
-}
-function newId(){
- var base="sec",n=1,id;
- do{id=base+n++;}while(DATA.some(function(s){return s.id===id}));
- return id;
-}
-var PRESETS=["درس عشاء"];
-function secByName(name){
- var n=nrm(name);
- for(var i=0;i<DATA.length;i++)if(nrm(DATA[i].name)===n)return DATA[i];
- return null;
-}
-function ensureSecByName(name){
- var x=secByName(name);
- if(!x){x={id:newId(),name:name,groups:[]};DATA.push(x);setDirty(true)}
- return x;
-}
-function presetOptions(sel){
- PRESETS.forEach(function(nm){
-  if(secByName(nm))return;
-  var o=document.createElement("option");o.value="__p:"+nm;o.textContent=nm;sel.appendChild(o);
- });
-}
-function findSec(id){for(var i=0;i<DATA.length;i++)if(DATA[i].id===id)return DATA[i];return null}
-
-/* ---------- الرسم ---------- */
-function isUnlocked(){
- try{return sessionStorage.getItem("dkUnlocked")==="1"}catch(e){return false}
-}
-function normPass(x){
- return String(x||"").replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/[\s\u00A0]+/g,"").trim();
-}
-function paintLock(){
- var lk=$("lockBox"),lb=$("listBox");
- if(!lk||!lb)return;
- var open=isUnlocked();
- lk.hidden=open;
- lb.style.display=open?"":"none";
- var fd=$("fullDl");if(fd)fd.hidden=!open;
- if(!open)lb.textContent="";
-}
-function render(){
- renderSections();
- paintLock();
- if(isUnlocked())renderList();
- $("count").textContent=countItems()?("("+countItems()+" رابط)"):"";
-}
-function renderSections(){
- var sel=$("sec"),keep=sel.value;
- sel.textContent="";
- DATA.forEach(function(s){
-  var o=document.createElement("option");o.value=s.id;o.textContent=s.name;sel.appendChild(o);
- });
- presetOptions(sel);
- var o=document.createElement("option");o.value="__new";o.textContent="+ قسم جديد";sel.appendChild(o);
- if(keep&&Array.prototype.some.call(sel.options,function(x){return x.value===keep}))sel.value=keep;
- if(!sel.value&&sel.options.length)sel.value=sel.options[0].value;
- updateGroupList();
-}
-function updateGroupList(){
- var sec=findSec($("sec").value),dl=$("grpList");dl.textContent="";
- if(sec)(sec.groups||[]).forEach(function(g){var o=document.createElement("option");o.value=g.g;dl.appendChild(o)});
-}
-function showLast(list){
- var card=$("lastCard"),box=$("lastBox");
- if(!card||!box)return;
- box.textContent="";
- (list||[]).forEach(function(x){
-  var r=document.createElement("div");r.className="lastrow";
-  var t=document.createElement("div");t.className="lt";t.textContent=x.t||x.u;r.appendChild(t);
-  var m=document.createElement("div");m.className="lm";m.textContent="القسم: "+x.sec+" — المجموعة: "+x.grp+"\n"+x.u;r.appendChild(m);
-  box.appendChild(r);
- });
- card.hidden=!(list&&list.length);
- if(list&&list.length)card.scrollIntoView({behavior:"smooth",block:"center"});
-}
-
-function renderList(){
- var box=$("listBox");box.textContent="";
- if(!DATA.length){var p=document.createElement("div");p.className="empty";p.textContent="مفيش روابط لسه. أضف أول رابط من الفورم اللي فوق.";box.appendChild(p);return}
- DATA.forEach(function(s,si){
-  var sb=document.createElement("div");sb.className="sec-block";
-  var h=document.createElement("h3");h.textContent=s.name;
-  var sr=document.createElement("button");sr.type="button";sr.className="btn small ghost";sr.textContent="تسمية";
-  sr.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:8px";
-  sr.onclick=(function(sec){return function(){
-   var inp=document.createElement("input");inp.type="text";inp.value=sec.name;
-   inp.style.cssText="font-size:16px;padding:6px 10px;max-width:240px;font-family:inherit";
-   var ok=document.createElement("button");ok.type="button";ok.className="btn small";ok.textContent="تم";
-   ok.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:6px";
-   h.textContent="";h.appendChild(inp);h.appendChild(ok);
-   inp.focus();
-   ok.onclick=function(){
-    var nv=String(inp.value||"").replace(/\s+/g," ").trim();
-    if(!nv||nv===sec.name){render();return}
-    sec.name=nv;setDirty(true);render();
-   };
-   inp.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()});
-  }})(s);
-  h.appendChild(sr);
-  sb.appendChild(h);
-  if(!s.groups.length){var e=document.createElement("div");e.className="empty";e.textContent="مفيش مجموعات في القسم ده.";sb.appendChild(e)}
-  s.groups.forEach(function(g,gi){
-   var gb=document.createElement("div");gb.className="grp-block";
-   var gh=document.createElement("h4");gh.textContent=g.g;
-   var sm=document.createElement("small");sm.textContent="("+g.items.length+" خطب)";gh.appendChild(sm);
-   var rb=document.createElement("button");rb.type="button";rb.className="btn small ghost";rb.textContent="تسمية";
-   rb.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:8px";
-   rb.onclick=(function(sec,grp){return function(){
-    var inp=document.createElement("input");inp.type="text";inp.value=grp.g;
-    inp.style.cssText="font-size:15px;padding:6px 10px;max-width:220px;font-family:inherit";
-    var ok=document.createElement("button");ok.type="button";ok.className="btn small";ok.textContent="تم";
-    ok.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:6px";
-    gh.textContent="";gh.appendChild(inp);gh.appendChild(ok);
-    inp.focus();
-    ok.onclick=function(){
-     var nv=String(inp.value||"").replace(/\s+/g," ").trim();
-     if(!nv||nv===grp.g){render();return}
-     var target=null;
-     sec.groups.forEach(function(x){if(x!==grp&&nrm(x.g)===nrm(nv))target=x});
-     if(target){target.items=target.items.concat(grp.items);sec.groups.splice(sec.groups.indexOf(grp),1)}
-     else grp.g=nv;
-     setDirty(true);render();
-    };
-    inp.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()});
-   }})(s,g);
-   gh.appendChild(rb);gb.appendChild(gh);
-   g.items.forEach(function(it,ii){
-    var row=document.createElement("div");row.className="item";
-    var main=document.createElement("div");main.className="it-main";
-    var t=document.createElement("div");t.className="it-title";
-    t.textContent=it.t||(it.p&&it.p[0])||it.u;main.appendChild(t);
-    var meta=document.createElement("div");meta.className="it-meta";
-    meta.textContent=(it.d||"")+" — "+it.u;main.appendChild(meta);
-    row.appendChild(main);
-    var acts=document.createElement("div");acts.className="it-actions";
-    var be=document.createElement("button");be.type="button";be.className="btn small";be.textContent="تعديل";
-    be.onclick=function(){startEdit(si,gi,ii)};
-    var bd=document.createElement("button");bd.type="button";bd.className="btn small danger";bd.textContent="حذف";
-    bd.onclick=function(){removeItem(si,gi,ii)};
-    acts.appendChild(be);acts.appendChild(bd);row.appendChild(acts);
-    gb.appendChild(row);
-   });
-   sb.appendChild(gb);
-  });
-  box.appendChild(sb);
- });
-}
-
-/* ---------- الفورم ---------- */
-function fillForm(){
- var sec=findSec($("sec").value),grp=$("grp").value;
- updateGroupList();
- if(grp)$("grp").value=grp;
-}
-function resetForm(keepPlace){
- setMsg("");
- edit=null;
- $("btnSave").textContent="إضافة الرابط";
- $("btnCancel").hidden=true;
- $("newSecWrap").className="fld secret";
- $("newSec").value="";
- $("date").value="";$("dur").value="";$("desc").value="";$("url").value="";$("points").value="";$("verse").value="";
- if(!keepPlace){$("grp").value=""}
-}
-
-function startEdit(si,gi,ii){
- var s=DATA[si],g=s.groups[gi],it=g.items[ii];
- edit={si:si,gi:gi,ii:ii};
- $("sec").value=s.id;
- $("newSecWrap").className="fld secret";
- updateGroupList();
- $("grp").value=g.g;
- $("date").value=it.d||"";
- $("dur").value=it.dur||"";
- $("desc").value=it.t||"";
- $("url").value=it.u||"";
- $("points").value=(it.p||[]).join("\n");
- $("verse").value=it.v||"";
- $("btnSave").textContent="حفظ التعديل";
- $("btnCancel").hidden=false;
- setMsg("بتعدّل: "+(it.t||it.u), "");
- $("form").scrollIntoView({behavior:"smooth",block:"center"});
-}
-
-function removeItem(si,gi,ii){
- var it=DATA[si].groups[gi].items[ii];
- if(!confirm("متأكد إنك عايز تحذف: "+(it.t||it.u)+" ؟"))return;
- DATA[si].groups[gi].items.splice(ii,1);
- if(!DATA[si].groups[gi].items.length)DATA[si].groups.splice(gi,1);
- setDirty(true);render();setMsg("تم الحذف. متنساش تنزّل الملف وترفعه.","ok");
-}
-
-$("form").addEventListener("submit",function(ev){
- ev.preventDefault();
- setMsg("");
- var secId=$("sec").value;
- var newName=$("newSec").value.trim();
- var grpName=$("grp").value.trim();
- var date=$("date").value.trim();
- var dur=$("dur").value.trim();
- var desc=$("desc").value.trim();
- var url=$("url").value.trim();
- var points=$("points").value.split("\n").map(function(x){return x.trim()}).filter(Boolean);
- var verse=$("verse").value.trim();
-
- if(!url){setMsg("لازم تحط اللينك. الصقه في أول خانة (الرابط).","err");$("url").focus();return}
- if(!/^[a-z][a-z0-9+.\-]*:\/\//i.test(url))url="https://"+url;
- if(!/^https?:\/\/[^\s\/]+\.[^\s\/]{2,}/i.test(url)){setMsg("اللي كتبته في خانة الرابط مش لينك. لازم يبقى زي كده: https://t.me/Samehismail1/672","err");$("url").focus();return}
- if(!edit){
-  var k0=ukey(url),dupe=null;
-  DATA.forEach(function(sc){(sc.groups||[]).forEach(function(gp){(gp.items||[]).forEach(function(it){if(!dupe&&ukey(it.u)===k0)dupe=it})})});
-  if(dupe){setMsg("اللينك ده موجود قبل كده في الموقع.","err");$("url").focus();return}
- }
- if(secId==="__new"&&!newName){setMsg("اكتب اسم القسم الجديد.","err");$("newSec").focus();return}
- if(!grpName){setMsg("اكتب اسم المجموعة.","err");$("grp").focus();return}
- if(!date){setMsg("اكتب التاريخ.","err");$("date").focus();return}
-
- var item={u:url,d:date,a:new Date().toISOString()};
- if(desc)item.t=desc;
- if(dur)item.dur=dur;
- if(points.length)item.p=points;
- if(verse)item.v=verse;
-
- var target;
- if(secId.indexOf("__p:")===0){target=ensureSecByName(secId.slice(4))}
- else if(secId==="__new"){
-  target=null;
-  for(var i=0;i<DATA.length;i++)if(DATA[i].name===newName)target=DATA[i];
-  if(!target){target={id:newId(),name:newName,groups:[]};DATA.push(target)}
- }else{
-  target=findSec(secId);
-  if(!target){setMsg("القسم مش موجود. اختار قسم تاني.","err");return}
- }
-
- var grp=null;
- for(var k=0;k<target.groups.length;k++)if(target.groups[k].g===grpName)grp=target.groups[k];
- var sameGroup=edit&&DATA[edit.si]===target&&target.groups[edit.gi]===grp;
- if(!grp){grp={g:grpName,items:[]};target.groups.push(grp)}
-
- if(edit){
-  if(sameGroup){grp.items[edit.ii]=item}
-  else{
-   var oldSec=DATA[edit.si],oldGrp=oldSec.groups[edit.gi];
-   oldGrp.items.splice(edit.ii,1);
-   if(!oldGrp.items.length)oldSec.groups.splice(oldSec.groups.indexOf(oldGrp),1);
-   if(!oldSec.groups.length&&!oldSec.name){DATA.splice(DATA.indexOf(oldSec),1)}
-   grp.items.push(item);
-  }
- }else{
-  grp.items.push(item);
-  NEWADD.push({s:target,g:grpName,it:item});
- }
-
- var okMsg=edit?"تم حفظ التعديل. متنساش تنزّل الملف وترفعه.":"تمت إضافة الرابط. متنساش تنزّل الملف وترفعه.";
- setDirty(true);
- var keepSec=target.id,keepGrp=grpName;
- render();
- $("sec").value=keepSec;
- updateGroupList();
- resetForm(true);
- $("grp").value=keepGrp;
- setMsg(okMsg,"ok");
- if(!edit)showLast([{u:url,t:desc||url,sec:target.name,grp:grpName}]);
- $("url").focus();
-});
-
-$("btnCancel").onclick=function(){resetForm(true);setMsg("")};
-$("sec").onchange=function(){
- $("newSecWrap").className=($("sec").value==="__new")?"fld":"fld secret";
- updateGroupList();
- $("grp").value="";
- if($("sec").value==="__new")$("newSec").focus();
-};
-
-/* ================= إضافة بالجملة + ترتيب تلقائي ================= */
-var BULK=[];
-var STOPW="من في علي عن الي هذا هذه ذلك التي الذي هو هي كان كانت قال مع بعد قبل كل ما لا ان او ثم قد بين حول عند عندما كما حتي لكن اي ايضا به بها له لها ولم وفي وعلي شيخ الشيخ للشيخ جزء الحلقه حلقه رقم الاولي الثانيه الثالثه جديده جديد حديثه سلسله شرح مقدمه كامل كلمه رابط لينكات لينك يوتيوب تليجرام قناه القناه".split(" ");
-var STOPX={};STOPW.forEach(function(w){STOPX[w]=1});
-
-function isVidUrl(u){return /\.(mp4|webm|m4v|ogv|mov)(\?|#|$)/i.test(String(u||""))}
-function isArchiveUrl(u){return /archive\.org\/(?:details|embed|download)\//i.test(String(u||""))}
-function nrm(s){
- return String(s==null?"":s)
-  .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g,"")
-  .replace(/[\u0623\u0625\u0622\u0671]/g,"\u0627")
-  .replace(/\u0649/g,"\u064A").replace(/\u0626/g,"\u064A").replace(/\u0624/g,"\u0648")
-  .replace(/\u0629/g,"\u0647")
-  .replace(/[\u200B-\u200F\uFEFF]/g,"")
-  .toLowerCase();
-}
-function toks(s){
- var n=nrm(s).replace(/[^0-9a-z\u0600-\u06FF]+/g," ");
- return n.split(" ").filter(function(t){return t.length>2&&!STOPX[t]});
-}
-function bump(m,t,w){m[t]=(m[t]||0)+w}
-
-function vocab(){
- var gs=[],ss=[],df={};
- DATA.forEach(function(s,si){
-  var sm={};
-  toks(s.name).forEach(function(t){bump(sm,t,3)});
-  (s.groups||[]).forEach(function(g,gi){
-   var m={};
-   toks(s.name).forEach(function(t){bump(m,t,2)});
-   toks(g.g).forEach(function(t){bump(m,t,6);bump(sm,t,3)});
-   (g.items||[]).forEach(function(it){
-    toks((it.t||"")+" "+((it.p||[]).join(" "))).forEach(function(t){bump(m,t,1);bump(sm,t,1)});
-   });
-   for(var t in m)df[t]=(df[t]||0)+1;
-   gs.push({si:si,gi:gi,s:s,g:g,m:m});
-  });
-  ss.push({si:si,s:s,m:sm});
- });
- return {gs:gs,ss:ss,df:df,N:gs.length||1};
-}
-function scoreMap(m,ts,df,N){
- var num=0,nm=0,nt=0,k;
- for(k in m)nm+=m[k]*m[k];
- ts.forEach(function(t){
-  var w=Math.log(1+N/(1+(df[t]||0)));
-  nt+=w*w;
-  if(m[t])num+=m[t]*w;
- });
- if(!nm||!nt)return 0;
- return num/Math.sqrt(nm*nt);
-}
-function stripEmoji(x){
- return String(x||"").replace(/[\u{1F000}-\u{1FAFF}\u{2190}-\u{21FF}\u{2300}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{1F1E6}-\u{1F1FF}]/gu," ");
-}
-function tidyName(x){
- var w=stripEmoji(x).replace(/[""«»"'()\[\]]/g," ").replace(/\s+/g," ").trim();
- var ws=w.split(" ").filter(Boolean);
- var FILL={"في":1,"من":1,"عن":1,"علي":1,"على":1,"الى":1,"إلى":1,"مع":1,"و":1,"او":1,"أو":1,"حول":1,"بين":1,"بعد":1,"قبل":1,"عند":1,"كما":1,"حتي":1,"حتى":1,"الذي":1,"التي":1,"بعنوان":1,"خطبة":1,"خطبه":1,"الخطبة":1,"الخطبه":1,"الجمعة":1,"الجمعه":1,"درس":1,"دروس":1,"محاضرة":1,"محاضره":1,"شرح":1,"سلسلة":1,"سلسله":1};
- while(ws.length&&FILL[ws[0]])ws.shift();
- while(ws.length&&FILL[ws[ws.length-1]])ws.pop();
- if(ws.length>6)ws=ws.slice(0,6);
- while(ws.length&&/^[0-9٠-٩]+$/.test(ws[ws.length-1]))ws.pop();
- return ws.join(" ").replace(/[،,.\-–—:؛;]+$/,"").trim();
-}
-function topicName(text){
- var raw=String(text||"");
- if(!raw.trim())return "روابط جديدة";
-
- var m=raw.match(/(?:قصة|قصه)\s+(?:ال)?(?:سيدنا|سيدتنا|السيدة|السيده|النبي|نبي)\s+[\u0600-\u06FF]{2,}/);
- if(m)return m[0].replace(/^قصه/,"قصة").replace(/\s+$/,"");
-
- var q=raw.match(/[«"“]([^»"”]{3,70})[»"”]/);
- if(q){
-  var tq=tidyName(q[1]);
-  if(tq&&tq.split(" ").length<=6)return tq;
- }
-
- var body=stripEmoji(raw).replace(/[\u0600-\u06FF]*\s*(?:بعنوان|عنوان)\s*[:：]?/," ");
- var cut=body.split(/\s*(?:•|·|\||—|–|\n|:|؛)\s*/)[0]||body;
- cut=cut.replace(/^\s*(?:خطبة|خطبه|محاضرة|محاضره|درس|دروس|شرح|سلسلة|سلسله|وقفات|حديث)\s*(?:الجمعة|الجمعه)?\s*(?:بعنوان|عن|في|حول|من)?\s*/,"");
- var name=tidyName(cut);
- if(name.length<3)return "روابط جديدة";
- return name;
-}
-function guessGroup(text){return topicName(text)}
-function nameCore(x){
- var FILL={"قصه":1,"سيدنا":1,"سيدتنا":1,"السيده":1,"السيد":1,"النبي":1,"نبي":1,"عليه":1,"عليها":1,"عليهم":1,"السلام":1,"عنه":1};
- return nrm(x).split(/[^0-9a-z\u0600-\u06FF]+/).filter(function(w){return w&&!FILL[w]}).join(" ").trim();
-}
-function matchGroupName(topic){
- var c=nameCore(topic);
- if(!c)return null;
- var found=null;
- DATA.forEach(function(s){(s.groups||[]).forEach(function(g){if(!found&&nameCore(g.g)===c)found={secId:s.id,grp:g.g}})});
- return found;
-}
-var KEYSTOP={};
-"قصه سيدنا سيدتنا السيده السيد النبي نبي عليه عليها عليهم السلام الله اله الا رب ربه دين الاسلام المسلم المسلمين الناس يوم بدايه شهر ذكر صلاه صلاه الصلاه قريب يسمع يجيب باب".split(" ").forEach(function(w){KEYSTOP[w]=1});
-function groupKeys(){
- var out=[];
- DATA.forEach(function(s){
-  (s.groups||[]).forEach(function(g){
-   var ks=toks(g.g).filter(function(t){return t.length>2&&!KEYSTOP[t]});
-   out.push({s:s,g:g,keys:ks});
-  });
- });
- return out;
-}
-function platformName(u){
- var h="";
- try{h=String(new URL(u)).toLowerCase()}catch(e){h=String(u||"").toLowerCase()}
- if(/youtu\.be|youtube\.com/.test(h))return "يوتيوب";
- if(/facebook\.com|fb\.watch|fb\.me|fb\.com/.test(h))return "فيسبوك";
- if(/t\.me|telegram\.me|telegram\.org/.test(h))return "تليجرام";
- return "";
-}
-function defaultSecId(){
- var want=["الدروس","دروس","خطب الجمعة","خطبة جمعة"];
- for(var i=0;i<want.length;i++){for(var j=0;j<DATA.length;j++){if(nrm(DATA[j].name)===nrm(want[i]))return DATA[j].id}}
- return DATA[0]?DATA[0].id:"";
-}
-function secIdByName(nm){
- for(var j=0;j<DATA.length;j++){if(nrm(DATA[j].name)===nrm(nm))return DATA[j].id}
- for(var k=0;k<DATA.length;k++){if(nrm(DATA[k].name).indexOf(nrm(nm))>=0)return DATA[k].id}
- return "";
-}
-var WDAYS=[["السبت","السبت"],["الاحد","الأحد"],["الاثنين","الاثنين"],["الثلاثاء","الثلاثاء"],["الاربعاء","الأربعاء"],["الخميس","الخميس"],["الجمعه","الجمعة"],["العشاء","العشاء"],["الفجر","الفجر"],["المغرب","المغرب"]];
-function weekdayIn(nt){
- for(var i=0;i<WDAYS.length;i++){if(nt.indexOf(nrm(WDAYS[i][0]))>=0)return WDAYS[i][1]}
- return null;
-}
-function secForPlatform(u){
- var p=platformName(u);
- if(!p)return DATA[0]?DATA[0].id:"";
- for(var i=0;i<DATA.length;i++){
-  var a=nrm(DATA[i].name),b=nrm(p);
-  if(a===b||a.indexOf(b)>=0||b.indexOf(a)>=0)return DATA[i].id;
- }
- if(p==="تليجرام"&&DATA[0])return DATA[0].id;
- return "__p:"+p;
-}
-function classify(text,V,url){
- var nt=nrm(text||"");
- if(url&&(isVidUrl(url)||isArchiveUrl(url))){var vs=secIdByName("فيديوهات")||defaultSecId();var vtxt=String(text||"").replace(/https?:\/\/\S+/g," ");var vwd=weekdayIn(nrm(vtxt));return {secId:vs,grp:vwd||"فيديوهات"}}
- var isKhutba=nt.indexOf(nrm("خطبة"))>=0||nt.indexOf(nrm("خطبه"))>=0;
- if(!isKhutba){var wd=weekdayIn(nt);if(wd)return {secId:secIdByName("الدروس")||defaultSecId(),grp:wd}}
- var prefSec=isKhutba?secIdByName("خطب الجمعة"):(/دعاء|ادعيه|ادعية|اذكار|أذكار/.test(nt)?secIdByName("الأدعية"):"");
- for(var pi=0;pi<PRESETS.length;pi++){if(nt.indexOf(nrm(PRESETS[pi]))>=0)return {secId:"__p:"+PRESETS[pi],grp:topicName(String(text).replace(new RegExp(PRESETS[pi],"g")," "))}}
- var ts=[];
- toks(text).forEach(function(t){if(ts.indexOf(t)<0)ts.push(t)});
-
- /* 1) اسم المجموعة نفسه لو موجود في الكلام (مريم، سليمان، موسى...) */
- var gk=groupKeys(),nameHit=null,tokset={};
- ts.forEach(function(t){tokset[t]=1;if(t.charAt(0)==="و"&&t.length>3)tokset[t.slice(1)]=1});
- gk.forEach(function(o){
-  var hit=0;
-  o.keys.forEach(function(k){if(tokset[k])hit++});
-  if(hit&&(!nameHit||hit>nameHit.hit))nameHit={o:o,hit:hit};
- });
-
- /* 2) تشابه مع كلام الروابط اللي عندك في كل مجموعة */
- var best=null,second=0;
- V.gs.forEach(function(o){
-  var sc=scoreMap(o.m,ts,V.df,V.N);
-  if(!best||sc>best.sc){if(best)second=best.sc;best={o:o,sc:sc}}else if(sc>second)second=sc;
- });
-
- var bs=null;
- V.ss.forEach(function(o){var sc=scoreMap(o.m,ts,V.df,V.N);if(!bs||sc>bs.sc)bs={o:o,sc:sc}});
- var secId=(nameHit?nameHit.o.s.id:((best&&best.sc>=0.30)?best.o.s.id:((bs&&bs.sc>=0.30)?bs.o.s.id:(prefSec||defaultSecId()))));
-
- if(nameHit&&(!best||best.sc<0.34)){
-  return {secId:secId,grp:nameHit.o.g.g};
- }
- var quoted=/[«"“][^»"”]{3,70}[»"”]/.test(text||"");
- var tn0=topicName(text);
- if(quoted){
-  var mg0=matchGroupName(tn0);
-  if(mg0)return mg0;
-  return {secId:secId,grp:tn0};
- }
- if(best&&best.sc>=0.34&&best.sc>=second*1.3){
-  return {secId:secId,grp:best.o.g.g};
- }
- var tn=topicName(text),mg=matchGroupName(tn);
- if(mg)return mg;
- return {secId:secId,grp:tn};
-}
-/* ---------- قراءة اللينكات من الكلام ---------- */
-var URLRE=/https?:\/\/[^\s<>"'«»،؛()\[\]]+/gi;
-var BARERE=/(?:^|[\s(«"'])((?:www\.)?(?:[a-z0-9-]+\.)+(?:com|net|org|me|io|ly|eg|info|tv|link|app|co|be|fm|to|watch|site|online|dev|pro|store|blog|xyz|shop|edu|gov|cloud|page|news|live|art|tech|ai)(?:\/[^\s<>"'«»،؛()\[\]]*)?)/gi;
-function cleanUrl(u){
- u=String(u).replace(/[.,;:!؟?»«"'()\[\]]+$/,"");
- if(!/^https?:\/\//i.test(u))u="https://"+u;
- return u;
-}
-function findUrls(line){
- var out=[],m;
- URLRE.lastIndex=0;
- while((m=URLRE.exec(line)))out.push(cleanUrl(m[0]));
- if(!out.length){
-  BARERE.lastIndex=0;
-  while((m=BARERE.exec(line))){
-   var u=m[1];
-   if(u.indexOf("/")<0)continue;
-   out.push(cleanUrl(u));
-  }
- }
- return out;
-}
-function stripUrls(line){
- return line.replace(URLRE," ").replace(BARERE," ")
-  .replace(/\s+/g," ").replace(/^[\s\-–—:|,،]+/,"").replace(/[\s\-–—:|,،]+$/,"").trim();
-}
-var HIJRIR=/([٠-٩0-9]{1,2})\s*(?:من\s*)?(محرم|صفر|ربيع\s*الأول|ربيع\s*الآخر|ربيع\s*الاخر|جمادى\s*الأولى|جمادى\s*الآخرة|جمادى\s*الاخره|رجب|شعبان|رمضان|شوال|ذو\s*القعدة|ذي\s*القعدة|ذو\s*الحجة|ذي\s*الحجة)\s*([٠-٩0-9]{3,4})\s*هـ?/;
-function hijriIn(t){
- var s=String(t||""),m=s.match(HIJRIR);
- if(!m)return {text:s.trim(),date:""};
- return {text:(s.slice(0,m.index)+" "+s.slice(m.index+m[0].length)).replace(/\s+/g," ").replace(/^[\s،,:\-–—]+|[\s،,:\-–—]+$/g,"").trim(),date:m[0].replace(/\s+/g," ").trim()};
-}
-function parseBulk(text){
- var lines=String(text||"").split(/\r?\n/).map(function(l){return l.trim()}).filter(Boolean);
- var chunks=[],pending="";
- lines.forEach(function(line){
-  var urls=findUrls(line);
-  var rest=stripUrls(line);
-  if(!urls.length){
-   if(chunks.length&&!chunks[chunks.length-1].text)chunks[chunks.length-1].text=rest;
-   else pending=pending?(pending+" "+rest):rest;
-   return;
-  }
-  urls.forEach(function(u,i){
-   var d=(i===0)?rest:"";
-   if(!d&&pending){d=pending;pending=""}
-   chunks.push({url:u,text:d});
-  });
- });
- return chunks;
-}
-function ukey(u){
- try{
-  var a=document.createElement("a");a.href=u;
-  var host=a.hostname.replace(/^www\./,"").toLowerCase();
-  var path=a.pathname.replace(/\/+$/,"");
-  var qs=a.search?a.search.slice(1).split("&"):[],q=[];
-  qs.forEach(function(kv){
-   if(!kv)return;
-   var k=kv.split("=")[0].toLowerCase();
-   if(/^(utm_|si$|feature$|fbclid$|gclid$|igshid$|ref$|ref_src$|t$|start$)/.test(k))return;
-   q.push(kv);
-  });
-  if(host==="youtu.be"&&path.length>1){q=["v="+path.slice(1)];host="youtube.com";path="/watch"}
-  q.sort();
-  return host+path+(q.length?"?"+q.join("&"):"");
- }catch(e){return String(u).toLowerCase()}
-}
-function fetchTitle(u){
- return new Promise(function(res){
-  var done=false;
-  var t=setTimeout(function(){if(!done){done=true;res("")}},6000);
-  fetch("https://noembed.com/embed?url="+encodeURIComponent(u),{cache:"no-store"})
-   .then(function(r){return r.json()})
-   .then(function(j){if(!done){done=true;clearTimeout(t);res(j&&j.title?String(j.title):"")}})
-   .catch(function(){if(!done){done=true;clearTimeout(t);res("")}});
- });
-}
-
-/* ---------- الشاشة ---------- */
-function setBulkMsg(t,kind){var e=$("bulkMsg");e.className="msg "+(kind||"");e.textContent=t||""}
-function bulkRefresh(){
- var dl=$("grpListAll");if(!dl)return;
- dl.textContent="";
- DATA.forEach(function(s){(s.groups||[]).forEach(function(g){var o=document.createElement("option");o.value=g.g;dl.appendChild(o)})});
-}
-
-function bfield(label,type,val,onch,listId){
- var f=document.createElement("label");f.className="bf";
- var s=document.createElement("span");s.textContent=label;f.appendChild(s);
- var el;
- if(type==="select"){
-  el=document.createElement("select");
-  var o0=document.createElement("option");o0.value="";o0.textContent="— اختار قسم —";el.appendChild(o0);
-  DATA.forEach(function(sc){var o=document.createElement("option");o.value=sc.id;o.textContent=sc.name;el.appendChild(o)});
-  presetOptions(el);
-  el.value=val||"";
- }else{
-  el=document.createElement("input");el.type="text";el.value=val||"";
-  if(listId)el.setAttribute("list",listId);
- }
- el.onchange=el.oninput=function(){onch(el.value)};
- f.appendChild(el);return f;
-}
-function sectionField(val,onch){
- var f=document.createElement("label");f.className="bf";
- var sp=document.createElement("span");sp.textContent="القسم";f.appendChild(sp);
- var sel=document.createElement("select");
- DATA.forEach(function(sc){var o=document.createElement("option");o.value=sc.id;o.textContent=sc.name;sel.appendChild(o)});
- var cur=(val&&val.indexOf("__p:")===0)?val.slice(4):"";
- if(cur){var oc=document.createElement("option");oc.value=val;oc.textContent=cur;sel.appendChild(oc)}
- var on=document.createElement("option");on.value="__new";on.textContent="+ قسم جديد";sel.appendChild(on);
- sel.value=val||(DATA[0]?DATA[0].id:"__new");
- sel.onchange=function(){
-  if(sel.value!=="__new"){onch(sel.value);return}
-  var inp=document.createElement("input");inp.type="text";inp.placeholder="اسم القسم";
-  f.replaceChild(inp,sel);inp.focus();
-  inp.oninput=function(){onch("__p:"+inp.value.trim())};
- };
- f.appendChild(sel);
- return f;
-}
-function groupField(val,onch){
- var f=document.createElement("label");f.className="bf";
- var sp=document.createElement("span");sp.textContent="المجموعة";f.appendChild(sp);
- var names=[];
- DATA.forEach(function(sc){(sc.groups||[]).forEach(function(g){if(names.indexOf(g.g)<0)names.push(g.g)})});
- if(val&&names.indexOf(val)<0)names.push(val);
- var sel=document.createElement("select");
- names.forEach(function(n){var o=document.createElement("option");o.value=n;o.textContent=n;sel.appendChild(o)});
- var on=document.createElement("option");on.value="__new";on.textContent="+ مجموعة جديدة";sel.appendChild(on);
- sel.value=val||"__new";
- sel.onchange=function(){
-  if(sel.value!=="__new"){onch(sel.value);return}
-  var inp=document.createElement("input");inp.type="text";inp.value="";inp.placeholder="اسم المجموعة";
-  f.replaceChild(inp,sel);inp.focus();
-  inp.oninput=function(){onch(inp.value)};
- };
- f.appendChild(sel);
- return f;
-}
-function secLabel(id){
- if(!id)return "زي ما الصفحة رتبتها";
- if(id.indexOf("__p:")===0)return id.slice(4);
- var s=findSec(id);return s?s.name:"؟";
-}
-function bulkRender(){
- var box=$("bulkRows");box.textContent="";
- if(!BULK.length){$("bulkOut").hidden=true;$("btnBulkClear").hidden=true;return}
- var nNew=0,nDup=0;
- BULK.forEach(function(r,i){
-  if(r.dup){nDup++;return}
-  nNew++;
-  var d=document.createElement("div");d.className="brow";
-  var top=document.createElement("div");top.className="top";
-  var num=document.createElement("span");num.className="num";num.textContent=i+1;
-  var bg=document.createElement("span");bg.className="bg new";bg.textContent="جديد";
-  var a=document.createElement("a");a.className="lnk";a.href=r.url;a.target="_blank";a.rel="noopener";a.textContent=r.url;
-  var x=document.createElement("button");x.type="button";x.className="x";x.textContent="\u00d7";x.title="شيل من القايمة";
-  x.onclick=function(){BULK.splice(i,1);bulkRender()};
-  top.appendChild(num);top.appendChild(bg);top.appendChild(a);top.appendChild(x);
-  d.appendChild(top);
-  var g=document.createElement("div");g.className="bgrid";
-  var fd=bfield("الوصف","text",r.text,function(v){r.text=v});fd.className="bf full";
-  g.appendChild(fd);
-  g.appendChild(sectionField(r.secId,function(v){r.secId=v}));
-  g.appendChild(groupField(r.grp,function(v){r.grp=v}));
-  d.appendChild(g);
-  box.appendChild(d);
- });
- BULK.forEach(function(r,i){
-  if(!r.dup)return;
-  var d=document.createElement("div");d.className="brow";
-  var top=document.createElement("div");top.className="top";
-  var num=document.createElement("span");num.className="num";num.textContent=i+1;
-  var bg=document.createElement("span");bg.className="bg dup";bg.textContent="موجود عندك بالفعل";
-  var a=document.createElement("a");a.className="lnk";a.href=r.url;a.target="_blank";a.rel="noopener";a.textContent=r.url;
-  var x=document.createElement("button");x.type="button";x.className="x";x.textContent="\u00d7";x.title="شيل من القايمة";
-  x.onclick=function(){BULK.splice(i,1);bulkRender()};
-  top.appendChild(num);top.appendChild(bg);top.appendChild(a);top.appendChild(x);
-  d.appendChild(top);box.appendChild(d);
- });
- $("bulkSum").textContent=nNew+" لينك جديد"+(nDup?(" — و"+nDup+" موجودين عندك بالفعل، مش هيتضافوا"):"");
- var cnt={},order=[];
- BULK.forEach(function(r){if(r.dup)return;var nm=(r.grp||"").trim()||secLabel(r.secId);if(!(nm in cnt)){cnt[nm]=0;order.push(nm)}cnt[nm]++});
- if(order.length)$("bulkSum").textContent+=" — هيترتبوا على: "+order.map(function(nm){return nm+" ("+cnt[nm]+")"}).join(" · ");
- $("btnBulkAdd").textContent="أضف "+nNew+" لينك";
- $("btnBulkAdd").disabled=!nNew;
- fillAllBar();
- $("bulkOut").hidden=false;$("btnBulkClear").hidden=false;
-}
-function arNum(n){return String(n).replace(/[0-9]/g,function(c){return "٠١٢٣٤٥٦٧٨٩"[+c]})}
-function renumRows(){
- var box=$("quickRows");if(!box)return;
- Array.prototype.forEach.call(box.children,function(d,i){
-  var q=d.querySelector(".qnum");if(q)q.textContent=arNum(i+1);
- });
-}
-function addQuickRow(noFocus){
- var box=$("quickRows");if(!box)return null;
- var d=document.createElement("div");d.className="qrow";
- var q=document.createElement("div");q.className="qnum";
- var u=document.createElement("input");u.type="text";u.dir="ltr";u.placeholder="https://";
- var t=document.createElement("input");t.type="text";t.placeholder="الوصف";
- u.addEventListener("input",saveRows);t.addEventListener("input",saveRows);
- d.appendChild(q);d.appendChild(u);d.appendChild(t);
- box.appendChild(d);renumRows();
- if(!noFocus&&u.focus)u.focus();
- return d;
-}
-function fillRows(n){
- var box=$("quickRows");if(!box)return;
- box.textContent="";
- for(var i=0;i<n;i++)addQuickRow(true);
-}
-var ROWKEY="dkRowsDraft";
-function saveRows(){
- try{
-  var box=$("quickRows");if(!box)return;
-  var out=[];
-  Array.prototype.forEach.call(box.children,function(d){
-   var ui=d.querySelectorAll("input");
-   if(ui.length<2)return;
-   var u=ui[0].value.trim(),t=ui[1].value.trim();
-   if(u||t)out.push([u,t]);
-  });
-  if(out.length)localStorage.setItem(ROWKEY,JSON.stringify(out));
-  else localStorage.removeItem(ROWKEY);
- }catch(e){}
-}
-function loadRows(){
- try{
-  var raw=localStorage.getItem(ROWKEY);
-  if(!raw)return false;
-  var arr=JSON.parse(raw);
-  if(!arr||!arr.length)return false;
-  var box=$("quickRows");
-  while(box.children.length<arr.length)addQuickRow(true);
-  var rows=box.children;
-  arr.forEach(function(p,i){
-   if(!rows[i])return;
-   var ui=rows[i].querySelectorAll("input");
-   if(ui.length<2)return;
-   ui[0].value=p[0]||"";ui[1].value=p[1]||"";
-  });
-  return true;
- }catch(e){return false}
-}
-function quickText(){
- var box=$("quickRows");if(!box)return "";
- var out=[];
- Array.prototype.forEach.call(box.children,function(d){
-  var ui=d.querySelectorAll("input");
-  if(ui.length<2)return;
-  var u=ui[0].value.trim(),t=ui[1].value.trim();
-  if(!u)return;
-  out.push(u+(t?("\n"+t):""));
- });
- return out.join("\n");
-}
-function bulkSort(){
- setBulkMsg("");
- var chunks=parseBulk(quickText().trim());
- if(!chunks.length){setBulkMsg("مالقيتش أي لينك في الكلام ده. اتأكد إن اللينكات مكتوبة كاملة زي https://t.me/...","err");return}
- var V=vocab(),seen={},existing={};
- DATA.forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){existing[ukey(it.u)]=1})})});
- BULK=[];
- chunks.forEach(function(c){
-  var k=ukey(c.url),dup=!!existing[k]||!!seen[k];seen[k]=1;
-  var dt=hijriIn(c.text||"");
-  var g=classify(dt.text,V,c.url);
-  BULK.push({url:c.url,text:dt.text,secId:g.secId,grp:g.grp,date:dt.date,dur:"",dup:dup});
- });
- var need=BULK.filter(function(r){return !r.text});
- if(!need.length){bulkRender();var o0=$("bulkSum");if(o0&&o0.scrollIntoView)o0.scrollIntoView({block:"start"});return}
- setBulkMsg("بجيب أسماء اللينكات...","");
- Promise.all(need.map(function(r){
-  return fetchTitle(r.url).then(function(t){
-   if(t){var dt2=hijriIn(t);r.text=dt2.text;r.date=dt2.date;var g=classify(dt2.text,V,r.url);r.secId=g.secId;r.grp=g.grp}
-  });
- })).then(function(){setBulkMsg("");bulkRender();var o=$("bulkSum");if(o&&o.scrollIntoView)o.scrollIntoView({block:"start"})});
-}
-function bulkAdd(){
- var n=0,skip=0,added=[];
- BULK.forEach(function(r){
-  if(r.dup){skip++;return}
-  var s=(r.secId&&r.secId.indexOf("__p:")===0)?ensureSecByName(r.secId.slice(4)):(findSec(r.secId)||DATA[0]);
-  if(!s){s={id:newId(),name:"روابط جديدة",groups:[]};DATA.push(s)}
-  var gn=(r.grp||"").trim()||"روابط جديدة",grp=null;
-  for(var k=0;k<s.groups.length;k++)if(nrm(s.groups[k].g)===nrm(gn)){grp=s.groups[k];break}
-  if(!grp){grp={g:gn,items:[]};s.groups.push(grp)}
-  var item={u:r.url,d:r.date||"",a:new Date().toISOString()};
-  if(r.text)item.t=r.text;
-  if(r.dur)item.dur=r.dur;
-  grp.items.push(item);n++;
-  NEWADD.push({s:s,g:gn,it:item});
-  added.push({u:r.url,t:r.text||r.url,sec:s.name,grp:gn});
- });
- if(n)setDirty(true);
- BULK=[];fillRows(15);try{localStorage.removeItem(ROWKEY)}catch(e){}$("bulkOut").hidden=true;$("btnBulkClear").hidden=true;
- render();bulkRefresh();
- if(added.length)showLast(added);
- setBulkMsg("تمت إضافة "+n+" لينك"+(skip?(" (و"+skip+" كانوا موجودين قبل كده)"):"")+". متنساش تنزّل data.json وترفعه على الموقع.","ok");
-}
-
-(function(){
- var b=$("lockBtn"),i=$("lockIn"),m=$("lockMsg");
- if(!b)return;
- function go(){
-  if(normPass(i.value)==="افتحياسمسم"){
-   try{sessionStorage.setItem("dkUnlocked","1")}catch(e){}
-   i.value="";m.className="msg";m.textContent="";
-   render();
-   var lc=$("listCard");if(lc&&lc.scrollIntoView)lc.scrollIntoView({behavior:"smooth",block:"start"});
-  }else{
-   m.className="msg err";m.textContent="الكلمة غلط.";
-  }
- }
- b.onclick=go;
- i.addEventListener("keydown",function(e){if(e.key==="Enter")go()});
-})();
-function fillAllBar(){
- var sel=$("allSec");if(!sel)return;
- var keep=sel.value;
- sel.textContent="";
- var o0=document.createElement("option");o0.value="";o0.textContent="— من غير تغيير —";sel.appendChild(o0);
- DATA.forEach(function(sc){var o=document.createElement("option");o.value=sc.id;o.textContent=sc.name;sel.appendChild(o)});
- var on=document.createElement("option");on.value="__new";on.textContent="+ قسم جديد";sel.appendChild(on);
- if(keep&&Array.prototype.some.call(sel.options,function(x){return x.value===keep}))sel.value=keep;
-}
-$("btnAllApply").onclick=function(){
- var sid=$("allSec").value,gv=String($("allGrp").value||"").replace(/\s+/g," ").trim();
- if(!sid&&!gv){setBulkMsg("اختار قسم أو اكتب اسم مجموعة الأول.","err");return}
- var secId=sid;
- if(sid==="__new"){
-  var nm=prompt("اسم القسم الجديد","");
-  if(!nm||!nm.trim())return;
-  secId="__p:"+nm.trim();
- }
- BULK.forEach(function(r){if(r.dup)return;if(secId)r.secId=secId;if(gv)r.grp=gv});
- if(gv)fillAllBar();
- bulkRender();
- setBulkMsg("اتطبق على كل السطور.","ok");
-};
-/* ---------- مساعد Archive.org ---------- */
-(function(){
- var btn=$("arcAdd");if(!btn)return;
- btn.onclick=function(){
-  var u=$("arcUrl").value.trim(),d=$("arcDesc").value.trim(),m=$("arcMsg");
-  function say(t,k){m.className="msg "+(k||"");m.textContent=t}
-  if(!isArchiveUrl(u)){say("الصق رابط Archive.org الصح، شكله: https://archive.org/details/اسم-الفيديو","err");$("arcUrl").focus();return}
-  if(!d){say("اكتب وصف الفيديو الأول، ده اللي هيظهر للناس في الموقع.","err");$("arcDesc").focus();return}
-  var box=$("quickRows"),row=null;
-  if(box){
-   for(var i=0;i<box.children.length;i++){
-    var ins=box.children[i].querySelectorAll("input");
-    if(ins.length>=2&&!ins[0].value.trim()){row=ins;break}
-   }
-  }
-  if(!row){var nd=addQuickRow(true);row=nd?nd.querySelectorAll("input"):null}
-  if(!row||row.length<2){say("مش قادر أوصل لخانات الإضافة، انسخ الرابط وحطه يدوياً تحت.","err");return}
-  row[0].value=u;row[1].value=d;saveRows();
-  $("arcUrl").value="";$("arcDesc").value="";
-  say("تمام، حطيته في خانات الإضافة تحت. دلوقتي دوس «رتّب اللينكات» وبعدين «أضف الكل»، وفي الآخر «تنزيل الجديد بس».","ok");
-  var bc=$("bulkCard");if(bc&&bc.scrollIntoView)bc.scrollIntoView({behavior:"smooth",block:"start"});
- };
-})();
-$("btnBulkSort").onclick=bulkSort;
-$("btnBulkAdd").onclick=bulkAdd;
-$("btnBulkClear").onclick=function(){BULK=[];fillRows(15);try{localStorage.removeItem(ROWKEY)}catch(e){}$("bulkOut").hidden=true;$("btnBulkClear").hidden=true;setBulkMsg("")};
-/* ---------- التنزيل ---------- */
-function buildJSON(){return JSON.stringify(DATA,null,1)}
-function download(){
- var data=buildJSON();
- var blob=new Blob([data],{type:"application/json;charset=utf-8"});
- var a=document.createElement("a");
- a.href=URL.createObjectURL(blob);a.download="data.json";
- document.body.appendChild(a);a.click();
- setTimeout(function(){URL.revokeObjectURL(a.href);a.parentNode.removeChild(a)},4000);
- setDirty(false);
- setMsg("تم تنزيل data.json. دلوقتي ارفعه على الموقع مكان الملف القديم.","ok");
- setStatus("تم تنزيل ملف البيانات ("+countItems()+" رابط). ارفعه على الموقع مكان القديم.","ok");
-}
-$("btnDownload").onclick=download;
-function assembleNew(){
- var out=[];
- NEWADD.forEach(function(r){
-  var sn=r.s&&r.s.name?r.s.name:"",gn=r.g||"روابط جديدة",sec=null,i,j;
-  for(i=0;i<out.length;i++)if(out[i].name===sn)sec=out[i];
-  if(!sec){sec={id:(r.s&&r.s.id)||("s"+out.length),name:sn||"روابط جديدة",groups:[]};out.push(sec)}
-  var grp=null;
-  for(j=0;j<sec.groups.length;j++)if(sec.groups[j].g===gn)grp=sec.groups[j];
-  if(!grp){grp={g:gn,items:[]};sec.groups.push(grp)}
-  grp.items.push(r.it);
- });
- return out;
-}
-function buildNewJSON(){
- var base=[];
- try{base=JSON.parse(JSON.stringify(EXTRADATA||[]))}catch(e){base=[]}
- return JSON.stringify(mergeData(base,assembleNew()),null,1);
-}
-function downloadNew(){
- if(!NEWADD.length){setMsg("مفيش لينكات جديدة في الجلسة دي.","warn");return}
- var data=buildNewJSON();
- try{EXTRADATA=clean(JSON.parse(data))}catch(e){}
- var blob=new Blob([data],{type:"application/json;charset=utf-8"});
- var a=document.createElement("a");
- a.href=URL.createObjectURL(blob);a.download="extra.json";
- document.body.appendChild(a);a.click();
- setTimeout(function(){URL.revokeObjectURL(a.href);a.parentNode.removeChild(a)},4000);
- var n=0;try{JSON.parse(data).forEach(function(sc){(sc.groups||[]).forEach(function(g){n+=(g.items||[]).length})})}catch(e){n=NEWADD.length}
- setMsg("تم تنزيل extra.json فيه "+n+" لينك (اللي كان فيه + اللي ضفته دلوقتي). ارفعه على الموقع مكان القديم، مش محتاج تلمس data.json.","ok");
- NEWADD=[];
-}
-$("btnDownloadNew").onclick=downloadNew;
-
-
-/* ---------- التحميل ---------- */
-var _fi=$("fileInput");if(_fi)_fi.onchange=function(ev){
- var f=ev.target.files&&ev.target.files[0];
- if(!f)return;
- var fr=new FileReader();
- fr.onload=function(){
-  try{
-   var d=JSON.parse(String(fr.result).replace(/^\uFEFF/,""));
-   if(!Array.isArray(d))throw new Error("not array");
-   DATA=mergeData(DATA,clean(d));
-   var _ld=$("loader");if(_ld)_ld.hidden=true;
-   setDirty(true);
-   setStatus("تم دمج الملف مع اللي عندك: بقى عندك "+countItems()+" رابط. نزّل الملف وارفعه على الموقع.","ok");
-   render();resetForm(false);bulkRefresh();
-  }catch(e){
-   setStatus("الملف ده مش مقروء. اتأكد إنه ملف data.json الأصلي.","warn");
-  }
- };
- fr.readAsText(f,"utf-8");
-};
-var _plus=$("btnPlus");if(_plus)_plus.onclick=function(){addQuickRow()};
-fillRows(15);loadRows();
-var _bi=$("bulkIn");
-if(_bi){
- var grow=function(){_bi.style.height="auto";_bi.style.height=Math.max(560,_bi.scrollHeight+4)+"px"};
- _bi.addEventListener("input",grow);grow();
-}
-var _bf=$("btnFresh");if(_bf)_bf.onclick=function(){
- DATA=[];var _ld=$("loader");if(_ld)_ld.hidden=true;setDirty(true);
- setStatus("بدأت من الأول. أضف قسم جديد وابدأ تكتب الروابط.","ok");
- render();resetForm(false);bulkRefresh();
-};
-
-window.addEventListener("beforeunload",function(e){
- if(dirty){e.preventDefault();e.returnValue="";return ""}
-});
-
-fetch("data.json",{cache:"no-store"}).then(function(r){
- if(!r.ok)throw new Error("HTTP "+r.status);
- return r.json();
-}).then(function(d){
- if(!Array.isArray(d))throw new Error("bad");
- return fetch("extra.json",{cache:"no-store"}).then(function(r2){return r2.ok?r2.json():null}).catch(function(){return null}).then(function(x){
-  if(Array.isArray(x)&&x.length){EXTRADATA=clean(x);d=mergeData(clean(d),EXTRADATA)}
-  return d;
- });
-}).then(function(d){
- DATA=clean(d);cacheSave();
- setStatus("تم تحميل ملف البيانات من الموقع: "+countItems()+" رابط في "+DATA.length+" قسم.","ok");
- render();resetForm(false);bulkRefresh();
-}).catch(function(){
- var c=null;
- try{c=JSON.parse(localStorage.getItem("dkAdminData")||"null")}catch(e){c=null}
- if(Array.isArray(c)&&c.length){
-  DATA=clean(c);
-  setStatus("كمّلت على آخر شغل محفوظ على الجهاز: "+countItems()+" رابط. نزّل الملف وارفعه على الموقع.","ok");
-  render();resetForm(false);bulkRefresh();
-  return;
- }
- DATA=[];
- var _ld2=$("loader");if(_ld2)_ld2.hidden=true;
- setStatus("مفيش بيانات محمّلة. افتح الأدمن من لينك الموقع (netllife.github.io/Droos/admin.html) مش من الملف اللي على الجهاز، علشان يجيب الروابط اللي عندك ويعرف يوزّعها.","warn");
- render();resetForm(false);bulkRefresh();
-});
-
-/* ---- لوحة الشرف والشهادات ---- */
-(function(){
- var U="https://kkhdfgxaistdrfzavrlt.supabase.co",K="sb_publishable_tZSavRLOjnWZtrtztJuUuw_RujIYwd6";
- var box=document.getElementById("boardBox");
- if(!box)return;
- function H(){return {"apikey":K,"Authorization":"Bearer "+K,"Content-Type":"application/json"}}
- function ids(pat){
-  return fetch(U+"/rest/v1/item_rank?select=item_id,last_click&item_id="+encodeURIComponent(pat)+"&order=last_click.desc&limit=2000",{headers:H()})
-   .then(function(r){if(!r.ok)throw 0;return r.json()})
-   .then(function(a){return Array.isArray(a)?a:[]})
-   .catch(function(){return null});
- }
- function ins(id){
-  var h=H();h["Prefer"]="return=minimal";
-  return fetch(U+"/rest/v1/clicks",{method:"POST",headers:h,body:JSON.stringify([{item_id:id}])})
-   .then(function(r){if(!r.ok)throw 0;return r});
- }
- function nameKey(v){return nrm(String(v||"").replace(/\|/g," ")).replace(/\s+/g," ").trim()}
- function E(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
- function load(){
-  box.textContent="";
-  box.appendChild(E("div","empty","بيتحمّل..."));
-  Promise.all([ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert2|*")]).then(function(r){
-   if(!r[0]){
-    box.textContent="";
-    box.appendChild(E("div","empty","مش قادر أوصل للسيرفر. اتأكد إن النت شغال وافتح الأدمن من لينك الموقع."));
-    var rtry=E("button","btn small","حاول تاني");rtry.type="button";
-    rtry.onclick=function(){load()};
-    box.appendChild(rtry);
-    return;
-   }
-   var dead={},best={},cert={};
-   (r[1]||[]).forEach(function(x){
-    var p=String(x.item_id||"").split("|");
-    if(p[0]!=="b2del"||p.length<3)return;
-    var k=nameKey(p.slice(1,p.length-1).join("|")),t=Date.parse(x.last_click||"")||0;
-    if(!k)return;
-    if(!(k in dead)||t>dead[k])dead[k]=t;
-   });
-   (r[0]||[]).forEach(function(x){
-    var p=String(x.item_id||"").split("|");
-    if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g3")return;
-    var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
-    if(!n||!k||isNaN(d)||d<0)return;
-    var t=Date.parse(x.last_click||"")||0;
-    if(dead[k]&&t<=dead[k])return;
-    if(!best[k]||t>best[k].when||(t===best[k].when&&d>best[k].done))best[k]={name:n,done:d,when:t};
-   });
-   (r[2]||[]).forEach(function(x){
-    var p=String(x.item_id||"").split("|");
-    if(p[0]!=="cert2"||p.length<3)return;
-    var k=nameKey(p.slice(1,p.length-1).join("|")),v=parseInt(p[p.length-1],10);
-    if(!k||isNaN(v))return;
-    if(!cert[k]||v>cert[k])cert[k]=v;
-   });
-   var rows=[];
-   for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))rows.push({name:best[n2].name,done:best[n2].done,cert:cert[n2]||0});
-   rows.sort(function(a,b){return b.done-a.done||a.name.localeCompare(b.name,"ar")});
-   paint(rows);
-  });
- }
- function paint(rows){
-  box.textContent="";
-  var elig=rows.filter(function(r){return r.done>=100&&r.cert<Math.floor(r.done/100)}).slice(0,3);
-  if(elig.length){
-   var c=E("div","card");
-   c.style.borderInlineStart="5px solid #2f5a24";
-   c.appendChild(E("h3",null,"مستحقين الشهادة"));
-   c.appendChild(E("div","hint","عدّوا ١٠٠ خطبة. دوس تسليم الشهادة عشان تتحفظ في سجلهم."));
-   elig.forEach(function(r){
-    var row=E("div","item");
-    var m=E("div","it-main");
-    m.appendChild(E("div","it-title",r.name));
-    m.appendChild(E("div","it-meta",r.done+" درس — خد "+r.cert+" شهادة"));
-    row.appendChild(m);
-    var a=E("div","it-actions");
-    var b=E("button","btn small","تسليم الشهادة");b.type="button";
-    b.onclick=function(){
-     b.disabled=true;
-     ins("cert2|"+r.name.replace(/\|/g," ")+"|"+(r.cert+1)).then(function(){load()}).catch(function(){b.disabled=false;alert("مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.")});
-    };
-    a.appendChild(b);row.appendChild(a);
-    c.appendChild(row);
-   });
-   box.appendChild(c);
-  }
-  var list=rows.filter(function(r){return r.done>=100});
-  box.appendChild(E("div","summary","المستحقين: "+list.length));
-  if(!list.length)box.appendChild(E("div","empty","لسه محدش وصل ١٠٠ خطبة."));
-  list.forEach(function(r,i){
-   var row=E("div","item");
-   var m=E("div","it-main");
-   m.appendChild(E("div","it-title",(i+1)+". "+r.name));
-   m.appendChild(E("div","it-meta",r.done+" درس"+(r.cert?" — شهادات: "+r.cert:"")));
-   row.appendChild(m);
-   var a=E("div","it-actions");
-   var rf=E("button","btn small","تحديث");rf.type="button";
-   rf.onclick=function(){load()};
-   a.appendChild(rf);
-   row.appendChild(a);
-   box.appendChild(row);
-  });
-  box.appendChild(E("div","summary","كل الأسماء في لوحة الشرف: "+rows.length));
-  if(!rows.length)box.appendChild(E("div","empty","لسه مفيش أسماء مسجلة."));
-  rows.forEach(function(r,i){
-   var row=E("div","item");
-   var m=E("div","it-main");
-   m.appendChild(E("div","it-title",(i+1)+". "+r.name));
-   m.appendChild(E("div","it-meta",r.done+" درس"+(r.cert?" — شهادات: "+r.cert:"")));
-   row.appendChild(m);
-   var a=E("div","it-actions");
-   var del=E("button","btn small danger","حذف من اللوحة");del.type="button";
-   del.onclick=function(){
-    if(!confirm("متأكد إنك عايز تحذف \""+r.name+"\" من لوحة الشرف؟"))return;
-    del.disabled=true;
-    ins("b2del|"+r.name.replace(/\|/g," ")+"|"+Date.now()).then(function(){load()}).catch(function(){del.disabled=false;alert("مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.")});
-   };
-   a.appendChild(del);row.appendChild(a);
-   box.appendChild(row);
-  });
- }
- load();
-})();
-</script>
 <p style="text-align:center;opacity:.6;font-size:13px">نسخة الأدمن: تسجيل الإيميل — ١٢ ديسمبر</p>
+<script>
+"use strict";
+/* إدارة Droos — كود جديد نظيف */
+const $=id=>document.getElementById(id);
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const ar=n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
+const nrm=s=>String(s||"").replace(/[ً-ٰٟ]/g,"").replace(/[إأآا]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي").replace(/\s+/g," ").trim().toLowerCase();
+const nameKey=nrm;
+const SH=window.DK_SHARED||{};
+let DATA=[],EXTRA=[],NEW=[],loaded=false,unlocked=false,editRef=null;
+const countItems=d=>d.reduce((n,s)=>n+(s.groups||[]).reduce((m,g)=>m+(g.items||[]).length,0),0);
+function setStatus(t){$("status").textContent=t}
+function mergeData(base,add){
+  (add||[]).forEach(s=>{
+    let t=base.find(x=>String(x.name).trim()===String(s.name).trim());
+    if(!t){t={id:s.id||"s"+base.length,name:s.name,groups:[]};base.push(t)}
+    (s.groups||[]).forEach(g=>{
+      let tg=t.groups.find(x=>String(x.g).trim()===String(g.g).trim());
+      if(!tg){tg={g:g.g,items:[]};t.groups.push(tg)}
+      (g.items||[]).forEach(it=>{if(!tg.items.some(x=>String(x.u)===String(it.u)))tg.items.push(it)});
+    });
+  });
+  return base;
+}
+const clone=x=>JSON.parse(JSON.stringify(x||[]));
+async function load(){
+  try{
+    const r=await fetch("data.json",{cache:"no-store"});
+    if(!r.ok)throw new Error();
+    DATA=await r.json();
+    try{const r2=await fetch("extra.json",{cache:"no-store"});
+      if(r2.ok){EXTRA=await r2.json();mergeData(DATA,clone(EXTRA))}}catch(e){}
+    loaded=true;
+    setStatus("اتحمّلت البيانات: "+ar(countItems(DATA))+" رابط في "+ar(DATA.length)+" قسم.");
+  }catch(e){
+    DATA=[];EXTRA=[];loaded=false;
+    setStatus("مش قادر أحمّل data.json. افتح الأداة من لينك الموقع عشان البيانات تتحمّل، وما تنزّلش extra.json قبل ما تتحمّل.");
+  }
+  fillSections();bulkRender();renderList();loadBoardAdmin();
+}
+function ensureSec(name){
+  let s=DATA.find(x=>String(x.name).trim()===name);
+  if(!s){s={id:"s"+Date.now(),name,groups:[]};DATA.push(s)}
+  return s;
+}
+function ensureGroup(sec,gname){
+  let g=sec.groups.find(x=>String(x.g).trim()===gname);
+  if(!g){g={g:gname,items:[]};sec.groups.push(g)}
+  return g;
+}
+const isArchive=u=>/archive\.org\/(details|embed|download)\//i.test(u);
+const isVid=u=>isArchive(u)||/\.(mp4|webm|mov)(\?|#|$)/i.test(u);
+function classify(url,desc){
+  if(isVid(url))return{sec:"فيديوهات",grp:desc||"فيديوهات"};
+  const d=nrm(desc);
+  for(const s of DATA)for(const g of s.groups||[])
+    if(d&&nrm(g.g)&&d.includes(nrm(g.g)))return{sec:s.name,grp:g.g};
+  for(const s of DATA)if(d&&nrm(s.name)&&d.includes(nrm(s.name)))return{sec:s.name,grp:desc||"عام"};
+  if(/t\.me|telegram/i.test(url))return{sec:"خطبة جمعة",grp:desc||"عام"};
+  return{sec:DATA[0]?DATA[0].name:"دروس",grp:desc||"عام"};
+}
+function addItem(secName,grpName,item,intoNew){
+  if(DATA.some(s=>(s.groups||[]).some(g=>(g.items||[]).some(x=>String(x.u)===String(item.u)))))return false;
+  const sec=ensureSec(secName),grp=ensureGroup(sec,grpName||"عام");
+  grp.items.push(item);
+  if(intoNew){
+    const nsec=(()=>{let s=NEW.find(x=>x.name===secName);
+      if(!s){s={id:sec.id,name:secName,groups:[]};NEW.push(s)}return s})();
+    let ng=nsec.groups.find(x=>x.g===grp.g);
+    if(!ng){ng={g:grp.g,items:[]};nsec.groups.push(ng)}
+    ng.items.push(item);
+  }
+  return true;
+}
+/* ---------- إضافة كتير مرة واحدة ---------- */
+let bulkRowsData=[],draftLoaded=false;
+function bulkRender(){
+  const box=$("quickRows");box.textContent="";
+  if(!draftLoaded){draftLoaded=true;
+    try{const draft=JSON.parse(localStorage.getItem("dkBulkDraft")||"null");
+      if(draft&&draft.length)bulkRowsData=draft}catch(e){}}
+  if(!bulkRowsData.length)bulkRowsData=Array.from({length:15},()=>({u:"",d:""}));
+  bulkRowsData.forEach((r,i)=>{
+    const row=el("div","grid");
+    const fu=el("div","fld"),fd=el("div","fld");
+    const iu=document.createElement("input");iu.type="text";iu.dir="ltr";iu.placeholder="الرابط";iu.value=r.u;
+    iu.oninput=()=>{r.u=iu.value;saveDraft()};
+    const idd=document.createElement("input");idd.type="text";idd.placeholder="الوصف";idd.value=r.d;
+    idd.oninput=()=>{r.d=idd.value;saveDraft()};
+    fu.appendChild(iu);fd.appendChild(idd);row.append(fu,fd);box.appendChild(row);
+  });
+}
+function saveDraft(){try{localStorage.setItem("dkBulkDraft",JSON.stringify(bulkRowsData))}catch(e){}}
+let sortedRows=[];
+function fillSections(){
+  [$("allSec"),$("sec")].forEach(sel=>{
+    if(!sel)return;sel.textContent="";
+    DATA.forEach(s=>{const o=el("option",null,s.name);o.value=s.name;sel.appendChild(o)});
+  });
+  const dl=$("grpListAll");if(dl){dl.textContent="";
+    DATA.forEach(s=>(s.groups||[]).forEach(g=>{const o=document.createElement("option");o.value=g.g;dl.appendChild(o)}))}
+}
+function renderSorted(){
+  const box=$("bulkRows");box.textContent="";
+  sortedRows.forEach((r,i)=>{
+    const row=el("div","grid");
+    const d1=el("div","fld");d1.appendChild(el("div","hint",r.d||r.u));
+    const sel=document.createElement("select");
+    [...new Set([...DATA.map(s=>s.name),r.sec])].forEach(n=>{const o=el("option",null,n);o.value=n;sel.appendChild(o)});
+    sel.value=r.sec;sel.onchange=()=>r.sec=sel.value;
+    const gi=document.createElement("input");gi.type="text";gi.value=r.grp;gi.setAttribute("list","grpListAll");
+    gi.oninput=()=>r.grp=gi.value;
+    const d2=el("div","fld");d2.appendChild(sel);
+    const d3=el("div","fld");d3.appendChild(gi);
+    row.append(d1,d2,d3);box.appendChild(row);
+  });
+  $("bulkOut").hidden=!sortedRows.length;
+  $("bulkSum").textContent=sortedRows.length?("جاهز للإضافة: "+ar(sortedRows.length)+" رابط"):"";
+}
+/* ---------- قائمة الروابط ---------- */
+function renderList(){
+  const box=$("listBox");if(!box)return;box.textContent="";
+  $("count").textContent="كل الروابط: "+ar(countItems(DATA));
+  if(!unlocked){box.appendChild(el("div","hint","القائمة مقفولة. افتح القفل عشان تعدّل أو تحذف."));return}
+  DATA.forEach(s=>{
+    box.appendChild(el("h3",null,s.name));
+    (s.groups||[]).forEach(g=>{
+      box.appendChild(el("h4",null,g.g));
+      (g.items||[]).forEach(it=>{
+        const row=el("div","item");
+        row.appendChild(el("div","it-meta",(it.t||it.d||it.u)));
+        const ed=el("button","btn ghost small","تعديل");ed.type="button";
+        ed.onclick=()=>{editRef={s,g,it};$("formCard").hidden=false;
+          $("url").value=it.u;$("desc").value=it.t||"";$("date").value=it.d||"";
+          $("dur").value=it.dur||"";$("points").value=(it.p||[]).join("\n");$("verse").value=it.v||"";
+          $("sec").value=s.name;$("grp").value=g.g;$("msg").textContent="بتعدّل رابط موجود، دوس حفظ.";
+          $("formCard").scrollIntoView()};
+        const del=el("button","btn ghost small","حذف");del.type="button";
+        del.onclick=()=>{if(confirm("تحذف الرابط ده؟")){g.items=g.items.filter(x=>x!==it);renderList();fillSections()}};
+        row.append(ed,del);box.appendChild(row);
+      });
+    });
+  });
+}
+function download(name,obj){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,1)],{type:"application/json"}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+/* ---------- لوحة الشرف في الأدمن ---------- */
+const headers=()=>({apikey:SH.key,Authorization:"Bearer "+SH.key,"Content-Type":"application/json"});
+async function fetchIds(like){
+  try{const r=await fetch(SH.url+"/rest/v1/clicks?select=item_id,last_click&item_id="+encodeURIComponent(like)+"&limit=10000",{headers:headers()});
+    return r.ok?await r.json():null}catch(e){return null}
+}
+async function postId(item_id){
+  try{const h=headers();h.Prefer="return=minimal";
+    const r=await fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,body:JSON.stringify([{item_id}])});
+    return r.ok}catch(e){return false}
+}
+async function loadBoardAdmin(){
+  const box=$("boardBox");box.textContent="بيتحمّل...";
+  const [rows,dels,certs]=await Promise.all([fetchIds("like.b2|*"),fetchIds("like.b2del|*"),fetchIds("like.cert3|*")]);
+  box.textContent="";
+  if(!rows){box.appendChild(el("div","hint","مش قادر أحمّل لوحة الشرف دلوقتي."));return}
+  const dead={},best={},cert={};
+  (dels||[]).forEach(r=>{const p=String(r.item_id).split("|");if(p[0]!=="b2del")return;
+    const k=nameKey(p.slice(1,-1).join("|")),t=Date.parse(r.last_click)||0;
+    if(k&&t>(dead[k]||0))dead[k]=t});
+  rows.forEach(r=>{const p=String(r.item_id).split("|");
+    if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g3")return;
+    const n=p.slice(1,-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n),t=Date.parse(r.last_click)||0;
+    if(!n||isNaN(d)||(dead[k]&&t<=dead[k]))return;
+    if(!best[k]||t>best[k].when||(t===best[k].when&&d>best[k].done))best[k]={name:n,done:d,when:t}});
+  (certs||[]).forEach(r=>{const p=String(r.item_id).split("|");if(p[0]!=="cert3")return;
+    const k=nameKey(p.slice(1,-1).join("|")),v=parseInt(p[p.length-1],10);
+    if(k&&!isNaN(v)&&v>(cert[k]||0))cert[k]=v});
+  const list=Object.values(best).map(x=>({name:x.name,done:x.done,cert:cert[nameKey(x.name)]||0}))
+    .sort((a,b)=>b.done-a.done);
+  const due=list.filter(r=>r.done>=100*(r.cert+1));
+  box.appendChild(el("h3",null,"مستحقين الشهادة"));
+  box.appendChild(el("div","hint","عدّوا ١٠٠ خطبة. دوس تسليم الشهادة عشان تتحفظ في سجلهم."));
+  if(!due.length)box.appendChild(el("div","hint","مفيش مستحقين دلوقتي."));
+  due.forEach(r=>{
+    const row=el("div","item");
+    row.appendChild(el("b",null,r.name));
+    row.appendChild(el("div","it-meta",ar(r.done)+" درس — خد "+ar(r.cert)+" شهادة"));
+    const b=el("button","btn small","تسليم الشهادة");b.type="button";
+    b.onclick=async()=>{b.disabled=true;
+      const ok=await postId("cert3|"+r.name.replace(/\|/g," ")+"|"+(r.cert+1));
+      if(ok)loadBoardAdmin();else{b.disabled=false;alert("مش قادر أوصل للسيرفر، حاول تاني.")}};
+    row.appendChild(b);box.appendChild(row);
+  });
+  box.appendChild(el("div","summary","كل الأسماء في لوحة الشرف: "+ar(list.length)));
+  list.forEach(r=>{
+    const row=el("div","item");
+    row.appendChild(el("b",null,r.name));
+    row.appendChild(el("div","it-meta",ar(r.done)+" درس"+(r.cert?" — شهادات: "+ar(r.cert):"")));
+    const del=el("button","btn ghost small","حذف");del.type="button";
+    del.onclick=async()=>{
+      if(!confirm('متأكد إنك عايز تحذف "'+r.name+'" من لوحة الشرف؟'))return;
+      del.disabled=true;
+      const ok=await postId("b2del|"+r.name.replace(/\|/g," ")+"|"+Date.now());
+      if(ok)loadBoardAdmin();else{del.disabled=false;alert("مش قادر أوصل للسيرفر، حاول تاني.")}
+    };
+    row.appendChild(del);box.appendChild(row);
+  });
+}
+/* ---------- ربط الأزرار ---------- */
+function wire(){
+  $("arcAdd").onclick=()=>{
+    const u=$("arcUrl").value.trim(),d=$("arcDesc").value.trim();
+    if(!isArchive(u)){$("arcMsg").textContent="الصق رابط Archive.org صحيح شكله archive.org/details/...";return}
+    const empty=bulkRowsData.find(r=>!r.u)||bulkRowsData[0];
+    empty.u=u;empty.d=d;saveDraft();bulkRender();
+    $("arcMsg").textContent="اتحط في خانات الإضافة تحت، دوس رتّب اللينكات.";
+  };
+  $("btnPlus").onclick=()=>{bulkRowsData.push({u:"",d:""});bulkRender()};
+  $("btnBulkSort").onclick=async()=>{
+    saveDraft();
+    const seen=new Set(allUrls());
+    sortedRows=[];
+    for(const r of bulkRowsData){
+      const u=r.u.trim();if(!u)continue;
+      if(seen.has(u))continue;seen.add(u);
+      let d=r.d.trim();
+      if(!d){try{const res=await fetch("https://noembed.com/embed?url="+encodeURIComponent(u));
+        const j=await res.json();d=j.title||""}catch(e){}}
+      sortedRows.push({u,d,...classify(u,d)});
+    }
+    $("bulkMsg").textContent=sortedRows.length?"اترتّبت، راجع الأقسام والمجموعات ودوس أضف الكل.":"مفيش روابط جديدة، أو كلها مكررة.";
+    $("btnBulkClear").hidden=!sortedRows.length;
+    fillSections();renderSorted();
+  };
+  $("btnBulkClear").onclick=()=>{sortedRows=[];renderSorted();$("btnBulkClear").hidden=true};
+  $("btnAllApply").onclick=()=>{
+    sortedRows.forEach(r=>{r.sec=$("allSec").value;if($("allGrp").value.trim())r.grp=$("allGrp").value.trim()});
+    renderSorted();
+  };
+  $("btnBulkAdd").onclick=()=>{
+    let added=0;
+    sortedRows.forEach(r=>{if(addItem(r.sec,r.grp,{u:r.u,t:r.d||undefined},true))added++});
+    sortedRows=[];bulkRowsData=Array.from({length:15},()=>({u:"",d:""}));saveDraft();
+    bulkRender();renderSorted();fillSections();renderList();
+    $("bulkMsg").textContent="اتضاف "+ar(added)+" رابط. دوس تنزيل الجديد بس وارفع extra.json.";
+    $("dirtyNote").textContent="عندك إضافات جديدة لسه ما اتنزّلتش.";
+  };
+  $("btnDownloadNew").onclick=()=>{
+    if(!loaded){alert("البيانات ما اتحمّلتش، افتح الأداة من لينك الموقع الأول عشان ما تمسحش القديم.");return}
+    const out=mergeData(clone(EXTRA),clone(NEW));
+    download("extra.json",out);
+    EXTRA=out;NEW=[];$("dirtyNote").textContent="";
+  };
+  $("btnDownload").onclick=()=>{
+    if(!loaded){alert("البيانات ما اتحمّلتش، افتح الأداة من لينك الموقع الأول.");return}
+    download("data.json",DATA)};
+  $("lockBtn").onclick=()=>{
+    if(!unlocked&&$("lockIn").value.trim()!=="افتح يا سمسم"){
+      $("lockMsg").textContent="الكلمة غلط، انسخها زي ما هي وحطها في الخانة.";return;
+    }
+    unlocked=!unlocked;
+    $("lockBtn").textContent=unlocked?"اقفل القائمة":"افتح";
+    $("lockMsg").textContent="";
+    $("fullDl").hidden=!unlocked;
+    $("formCard").hidden=!unlocked;
+    renderList();
+  };
+  $("form").addEventListener("submit",e=>{
+    e.preventDefault();
+    const u=$("url").value.trim(),d=$("desc").value.trim();
+    if(!u){$("msg").textContent="اكتب الرابط الأول.";return}
+    const extra={t:d||undefined,d:$("date").value.trim()||undefined,
+      dur:$("dur").value.trim()||undefined,
+      p:$("points").value.split("\n").map(x=>x.trim()).filter(Boolean),
+      v:$("verse").value.trim()||undefined};
+    if(!extra.p.length)delete extra.p;
+    if(editRef){
+      Object.assign(editRef.it,{u,...extra});editRef=null;
+      $("msg").textContent="اتعدّل. نزّل data.json الكامل عشان التعديل يتحفظ.";
+      $("dirtyNote").textContent="عندك تعديلات لسه ما اتنزّلتش في data.json الكامل.";
+    }else{
+      const c=classify(u,d);
+      const sec=$("sec").value||c.sec,grp=$("grp").value.trim()||c.grp;
+      const ok=addItem(sec,grp,{u,...extra},true);
+      $("msg").textContent=ok?"اتضاف. دوس تنزيل الجديد بس.":"الرابط ده موجود قبل كده.";
+      if(ok)$("dirtyNote").textContent="عندك إضافات جديدة لسه ما اتنزّلتش.";
+    }
+    $("url").value="";$("desc").value="";
+    fillSections();renderList();
+  });
+  const cancel=$("btnCancel");
+  if(cancel)cancel.onclick=()=>{editRef=null;$("url").value="";$("desc").value="";$("msg").textContent=""};
+}
+const allUrls=()=>DATA.flatMap(s=>(s.groups||[]).flatMap(g=>(g.items||[]).map(it=>String(it.u))));
+document.addEventListener("DOMContentLoaded",()=>{wire();load()});
+
+</script>
 </body></html>
