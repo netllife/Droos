@@ -1243,7 +1243,7 @@ function renderBoard(){
   }
  }
  var bmsg=el("p","v2","");bmsg.style.cssText="color:#8a3519;font-weight:700;margin:6px 0 0";
- if(GUSER&&(!GLINKED||BOARDEDIT)){
+ if(GAUTH_READY&&GUSER&&(!GLINKED||BOARDEDIT)){
   var inp=el("input","bname");inp.type="text";inp.maxLength=40;
   inp.value=NAME||"";
   inp.setAttribute("placeholder","اكتب اسمك");
