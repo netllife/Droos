@@ -644,8 +644,9 @@ function handleGoogleUser(user){
    NAME=obj.name?String(obj.name):(localIsMine?NAME:"");
   }
   GLINKED=!!(obj&&obj.v>=5&&obj.name);
+  if(!GLINKED&&obj&&obj.v>=5&&localIsMine&&NAME&&lsGet("dkLinked","")==="1")GLINKED=true;
   GAUTH_READY=true;
-  lsSet("dkName",NAME||"");lsSet("dkOwner",GLINKED?id:"");lsSet("dkPushed","");lsSet("dkSyncSig","");
+  lsSet("dkName",NAME||"");lsSet("dkOwner",GLINKED?id:"");lsSet("dkLinked",GLINKED?"1":"");lsSet("dkPushed","");lsSet("dkSyncSig","");
   saveState();
   RESTORING=false;
   shPushMe();retrySync(3);
@@ -735,7 +736,7 @@ function signOutGoogle(){
   if(!saved&&!window.confirm("مش قادر أحفظ تقدمك على حسابك دلوقتي. لو خرجت دلوقتي ممكن آخر تقدم يضيع. تخرج برضه؟")){GLINKED=wasLinked;render();return}
   var done=function(){
    GUSER=null;GLOADED="";GLINKED=false;BOARDEDIT=false;BOARD_OLD="";NAME="";WATCH={};FAV=[];LAST=null;BASE=0;
-   lsSet("dkName","");lsSet("dkOwner","");lsSet("dkPushed","");lsSet("dkSyncSig","");
+   lsSet("dkName","");lsSet("dkOwner","");lsSet("dkLinked","");lsSet("dkPushed","");lsSet("dkSyncSig","");
    saveState();render();
   };
   var finishOut=function(){if(SB)SB.auth.signOut().then(done).catch(done);else done()};
@@ -1431,7 +1432,7 @@ function renderBoard(){
     }
     var oldName=BOARD_OLD||NAME;
     if(oldName&&nameKey(oldName)!==nameKey(v))BOARD_OLD=oldName;
-    NAME=v;GLINKED=true;lsSet("dkName",NAME);lsSet("dkOwner",GUSER?GUSER.id:"");lsSet("dkPushed","");lsSet("dkCertName","");
+    NAME=v;GLINKED=true;lsSet("dkLinked","1");lsSet("dkName",NAME);lsSet("dkOwner",GUSER?GUSER.id:"");lsSet("dkPushed","");lsSet("dkCertName","");
     shPushMe(true).then(function(boardOk){
      if(!boardOk){fail();return}
      /* الاسم نزل في القائمة، فالتسجيل نجح. حفظه على الحساب بيتحاول كذا مرة
