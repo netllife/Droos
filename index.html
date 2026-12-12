@@ -390,13 +390,13 @@ function shLoadRank(cb){
 }
 function boardCount(){return Object.keys(WATCH).length+(BASE||0)}
 function shPushMe(){
- if(!SH.on||!NAME)return;
- var d=boardCount(),sig=NAME+"|"+d;
+ if(!SH.on||!NAME||!GUSER||!GLINKED)return;
+ var d=boardCount(),sig="b4|"+NAME+"|"+d;
  try{if(lsGet("dkPushed","")===sig)return}catch(e){}
  try{
   var h=shHeaders();h["Prefer"]="return=minimal";
   fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,
-   body:JSON.stringify([{item_id:"b2|"+NAME.replace(/\|/g," ")+"|"+d}])})
+   body:JSON.stringify([{item_id:"b4|"+NAME.replace(/\|/g," ")+"|"+d}])})
    .then(function(r){if(r.ok)lsSet("dkPushed",sig)})
    .catch(function(){});
  }catch(e){}
@@ -417,7 +417,7 @@ function shDelName(n){
 }
 function shLoadBoard(cb){
  if(!SH.on){cb(null);return}
- Promise.all([shFetchIds("like.b2|*"),shFetchIds("like.b2del|*"),shFetchIds("like.cert|*")]).then(function(res){
+ Promise.all([shFetchIds("like.b4|*"),shFetchIds("like.b2del|*"),shFetchIds("like.cert|*")]).then(function(res){
   if(!res[0]){cb(null);return}
   var dead={},best={},cert={};
   (res[1]||[]).forEach(function(r){
@@ -429,7 +429,7 @@ function shLoadBoard(cb){
   });
   (res[0]||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
-   if(p.length<3||p[0]!=="b2")return;
+   if(p.length<3||p[0]!=="b4")return;
    var n=p.slice(1,p.length-1).join("|").trim(),d=parseInt(p[p.length-1],10),k=nameKey(n);
    if(!n||!k||isNaN(d)||d<0)return;
    var t=Date.parse(r.last_click||"")||0;
@@ -445,15 +445,15 @@ function shLoadBoard(cb){
   });
   CERTS=cert;
   var out=[];
-  for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2)&&n2!==nameKey("ahmed shreef"))out.push({name:best[n2].name,done:best[n2].done});
+  for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))out.push({name:best[n2].name,done:best[n2].done});
   out.sort(function(a,b){return b.done-a.done||a.name.localeCompare(b.name,"ar")});
-  cb(out.slice(0,50));
+  cb(out.slice(0,500));
  }).catch(function(){cb(null)});
 }
 
 
 /* ===== حفظ التقدم بحساب جوجل: الاسم والتقدم مربوطين بالحساب ويرجعوا على أي جهاز ===== */
-var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="";
+var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="",GAUTH_READY=false,GLINKED=false;
 function b64u(bytes){
  var bin="",b=new Uint8Array(bytes);
  for(var i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
@@ -542,7 +542,7 @@ function handleGoogleUser(user){
  var id=user?user.id:"";
  if(id&&id===GLOADED){GUSER=user;return}
  GUSER=user||null;
- if(!GUSER){GLOADED="";render();return}
+ if(!GUSER){GLOADED="";GAUTH_READY=true;GLINKED=false;render();return}
  GLOADED=id;
  fetchGoogleSnap().then(function(obj){
   if(!GUSER||GUSER.id!==id)return;
@@ -558,6 +558,8 @@ function handleGoogleUser(user){
    BASE=Math.max(BASE||0,Number(obj.base)||0);
    if(obj.name)NAME=String(obj.name);
   }
+  GLINKED=!!(obj&&obj.name);
+  GAUTH_READY=true;
   lsSet("dkName",NAME||"");lsSet("dkPushed","");lsSet("dkSyncSig","");
   saveState();
   RESTORING=false;
@@ -591,7 +593,7 @@ function signOutGoogle(){
  if(!window.confirm("هتخرج من حساب جوجل على الجهاز ده، واسمك وتقدمك هيتشالوا من المتصفح ده بس. هيرجعوا لما تدخل بحسابك تاني."))return;
  pushSync().then(function(){
   var done=function(){
-   GUSER=null;GLOADED="";NAME="";WATCH={};FAV=[];LAST=null;BASE=0;
+   GUSER=null;GLOADED="";GLINKED=false;NAME="";WATCH={};FAV=[];LAST=null;BASE=0;
    lsSet("dkName","");lsSet("dkPushed","");lsSet("dkSyncSig","");
    saveState();render();
   };
@@ -1008,7 +1010,19 @@ function newest(n){
 
 var SHOW_GOOGLE_NOTICE=true; /* لما تفعيل جوجل يخلص خليها true عشان التنبيه وزرار جوجل يرجعوا زي ما هما */
 function googleNoticeEl(board){
- if(!SHOW_GOOGLE_NOTICE||GUSER)return null;
+ if(!SHOW_GOOGLE_NOTICE||!GAUTH_READY)return null;
+ if(GUSER&&GLINKED)return null;
+ if(GUSER&&!GLINKED){
+  var li0=el("li"),c0=el("div","hcard");
+  c0.style.cssText="border:2px solid #b0522f;background:#fff6ec";
+  c0.appendChild(el("h4",null,"اكتب اسمك"));
+  c0.appendChild(el("p","v2","اكتب الاسم اللي هيظهر في لوحة الشرف"));
+  var hr0=el("div","hrow");
+  var b0=el("button","btn sm","اكتب اسمك");b0.type="button";
+  b0.onclick=function(){CUR="board";location.hash="board";render();window.scrollTo(0,0)};
+  hr0.appendChild(b0);c0.appendChild(hr0);li0.appendChild(c0);
+  return li0;
+ }
  var li=el("li"),c=el("div","hcard");
  c.style.cssText="border:2px solid #b0522f;background:#fff6ec";
  c.appendChild(el("h4",null,"تنبيه مهم للي سجّلوا اسمهم في لوحة الشرف"));
@@ -1212,8 +1226,10 @@ function renderBoard(){
   list.appendChild(el("li")).appendChild(c0);return;
  }
  var top=el("div","hcard");
- if(GUSER){
-  if(NAME){
+ if(!GAUTH_READY){
+  top.appendChild(el("p","v2","بيتحقق من تسجيل الدخول..."));
+ }else if(GUSER){
+  if(NAME&&GLINKED&&!BOARDEDIT){
    var bigName=el("div",null,NAME);
    bigName.style.cssText="font-size:32px;font-weight:800;text-align:center;color:var(--brown);line-height:1.3;margin:4px 0 6px;word-break:break-word";
    top.appendChild(bigName);
@@ -1227,14 +1243,14 @@ function renderBoard(){
   }
  }
  var bmsg=el("p","v2","");bmsg.style.cssText="color:#8a3519;font-weight:700;margin:6px 0 0";
- if(GUSER&&(!NAME||BOARDEDIT)){
+ if(GUSER&&(!GLINKED||BOARDEDIT)){
   var inp=el("input","bname");inp.type="text";inp.maxLength=40;
   inp.value=NAME||"";
   inp.setAttribute("placeholder","اكتب اسمك");
   inp.style.cssText="width:100%;font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:#fffefa;color:var(--ink);margin:6px 0 0";
   top.appendChild(inp);
   var hr=el("div","hrow");
-  var b=el("button","btn sm",NAME?"حفظ":"سجّل اسمي");b.type="button";
+  var b=el("button","btn sm",BOARDEDIT?"حفظ":"سجّل اسمي");b.type="button";
   b.onclick=function(){
    var v=String(inp.value||"").replace(/\s+/g," ").trim();
    if(v.length<2){bmsg.textContent="اكتب الاسم الأول";inp.focus();return}
@@ -1253,20 +1269,20 @@ function renderBoard(){
      shDelName(NAME);
      BASE=0;lsSet("dkSyncSig","");
     }
-    NAME=v;lsSet("dkName",NAME);lsSet("dkPushed","");lsSet("dkCertName","");BOARDEDIT=false;
-    shPushMe();scheduleSync();render();
+    NAME=v;GLINKED=true;lsSet("dkName",NAME);lsSet("dkPushed","");lsSet("dkCertName","");BOARDEDIT=false;
+    shPushMe();pushSync();render();
    });
   };
   inp.addEventListener("keydown",function(e){if(e.key==="Enter")b.click()});
   hr.appendChild(b);
-  if(NAME){
+  if(BOARDEDIT){
    var cb2=el("button","btn sm","إلغاء");cb2.type="button";
    cb2.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
    cb2.onclick=function(){BOARDEDIT=false;render()};
    hr.appendChild(cb2);
   }
   top.appendChild(hr);top.appendChild(bmsg);
- }else if(GUSER&&NAME){
+ }else if(GUSER&&NAME&&GLINKED){
   var hr2=el("div","hrow");
   var eb=el("button","btn sm","تغيير الاسم");eb.type="button";
   eb.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
@@ -1277,7 +1293,7 @@ function renderBoard(){
   db.onclick=function(){
    if(!window.confirm("متأكد؟ اسمك هيتشال من لوحة الشرف. تقدّمك على الجهاز ده هيفضل محفوظ، وتقدر تسجّل اسم جديد بعدين."))return;
    shDelName(NAME);
-   NAME="";BASE=0;lsSet("dkName","");lsSet("dkPushed","");lsSet("dkCertName","");lsSet("dkSyncSig","");BOARDEDIT=false;
+   NAME="";GLINKED=false;BASE=0;lsSet("dkName","");lsSet("dkPushed","");lsSet("dkCertName","");lsSet("dkSyncSig","");BOARDEDIT=false;
    saveState();scheduleSync();render();
   };
   hr2.appendChild(db);top.appendChild(hr2);
@@ -1290,12 +1306,12 @@ function renderBoard(){
   gob.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
   gob.onclick=signOutGoogle;
   grec.appendChild(gob);
- }else if(SHOW_GOOGLE_NOTICE){
+ }else if(SHOW_GOOGLE_NOTICE&&GAUTH_READY){
   var gib=el("button","btn sm","الدخول بحساب جوجل");gib.type="button";
   gib.onclick=signInGoogle;
   grec.appendChild(gib);
  }
- if(GUSER||SHOW_GOOGLE_NOTICE){
+ if(GUSER||SHOW_GOOGLE_NOTICE||!GAUTH_READY){
   top.appendChild(grec);
   list.appendChild(el("li")).appendChild(top);
  }
@@ -1304,7 +1320,8 @@ function renderBoard(){
  box.appendChild(el("div","lbrow","بيتحمّل..."));
  shLoadBoard(function(rows){
   box.textContent="";
-  if(!rows||!rows.length){li2.textContent="";return}
+  if(!rows)rows=[];
+  if(!rows.length&&!(NAME&&GLINKED)){li2.textContent="";return}
   var me=null;
   rows.forEach(function(r){if(NAME&&nameKey(r.name)===nameKey(NAME))me=r});
   if(me&&me.done>=100&&!document.getElementById("certBtn")){
@@ -1312,9 +1329,20 @@ function renderBoard(){
    cb.onclick=function(){CUR="cert";if(location.hash!=="#cert")location.hash="cert";render();window.scrollTo(0,0)};
    var hw=el("div","hrow");hw.appendChild(cb);top.appendChild(hw);
   }
-  rows.slice(0,30).forEach(function(r,i){
+  var shown=rows.slice(0,30);
+  if(NAME&&GLINKED&&!shown.some(function(r){return nameKey(r.name)===nameKey(NAME)})){
+   var myIdx=-1;
+   rows.forEach(function(r,i){if(nameKey(r.name)===nameKey(NAME))myIdx=i});
+   shown.push(myIdx>=0?rows[myIdx]:{name:NAME,done:boardCount()});
+  }
+  shown.forEach(function(r,i){
+   var rank=i+1;
+   if(NAME&&nameKey(r.name)===nameKey(NAME)){
+    var ri=rows.findIndex(function(x){return nameKey(x.name)===nameKey(NAME)});
+    if(ri>=0)rank=ri+1;
+   }
    var row=el("div","lbrow"+(NAME&&nameKey(r.name)===nameKey(NAME)?" me":""));
-   row.appendChild(el("span","lbn",ar(i+1)));
+   row.appendChild(el("span","lbn",ar(rank)));
    row.appendChild(el("span","lbname",String(r.name||"")));
    if(CERTS[nameKey(r.name)]){
     var bd=el("span","lbname","\uD83C\uDFC5");bd.style.cssText="font-size:15px;padding:0 4px";

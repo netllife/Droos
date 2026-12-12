@@ -1271,7 +1271,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  function load(){
   box.textContent="";
   box.appendChild(E("div","empty","بيتحمّل..."));
-  Promise.all([ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert|*")]).then(function(r){
+  Promise.all([ids("like.b4|*"),ids("like.b2del|*"),ids("like.cert|*")]).then(function(r){
    if(!r[0]){box.textContent="";box.appendChild(E("div","empty","مش قادر أوصل للسيرفر. افتح الأدمن من لينك الموقع."));return}
    var dead={},best={},when={},cert={};
    (r[1]||[]).forEach(function(x){
@@ -1283,7 +1283,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    });
    (r[0]||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
-    if(p.length<3||p[0]!=="b2")return;
+    if(p.length<3||p[0]!=="b4")return;
     var n=p.slice(1,p.length-1).join("|").trim(),d=parseInt(p[p.length-1],10);
     if(!n||isNaN(d))return;
     var t=Date.parse(x.last_click||"")||0;
@@ -1342,6 +1342,24 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    rf.onclick=function(){load()};
    a.appendChild(rf);
    row.appendChild(a);
+   box.appendChild(row);
+  });
+  box.appendChild(E("div","summary","كل الأسماء في لوحة الشرف: "+rows.length));
+  if(!rows.length)box.appendChild(E("div","empty","لسه مفيش أسماء مسجلة."));
+  rows.forEach(function(r,i){
+   var row=E("div","item");
+   var m=E("div","it-main");
+   m.appendChild(E("div","it-title",(i+1)+". "+r.name));
+   m.appendChild(E("div","it-meta",r.done+" درس"+(r.cert?" — شهادات: "+r.cert:"")));
+   row.appendChild(m);
+   var a=E("div","it-actions");
+   var del=E("button","btn small danger","حذف من اللوحة");del.type="button";
+   del.onclick=function(){
+    if(!confirm("متأكد إنك عايز تحذف \""+r.name+"\" من لوحة الشرف؟"))return;
+    del.disabled=true;
+    ins("b2del|"+r.name.replace(/\|/g," ")+"|"+Date.now()).then(function(){load()}).catch(function(){del.disabled=false});
+   };
+   a.appendChild(del);row.appendChild(a);
    box.appendChild(row);
   });
  }
