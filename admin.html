@@ -1297,7 +1297,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    });
    (r[0]||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
-    if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g2")return;
+    if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g3")return;
     var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
     if(!n||!k||isNaN(d)||d<0)return;
     var t=Date.parse(x.last_click||"")||0;
@@ -1380,4 +1380,5 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  load();
 })();
 </script>
+<p style="text-align:center;opacity:.6;font-size:13px">نسخة الأدمن: تسجيل الإيميل — ١٢ ديسمبر</p>
 </body></html>
