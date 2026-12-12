@@ -1006,7 +1006,7 @@ function newest(n){
  return a.slice(0,n);
 }
 
-var SHOW_GOOGLE_NOTICE=false; /* لما تفعيل جوجل يخلص خليها true عشان التنبيه وزرار جوجل يرجعوا زي ما هما */
+var SHOW_GOOGLE_NOTICE=true; /* لما تفعيل جوجل يخلص خليها true عشان التنبيه وزرار جوجل يرجعوا زي ما هما */
 function googleNoticeEl(board){
  if(!SHOW_GOOGLE_NOTICE||GUSER)return null;
  var li=el("li"),c=el("div","hcard");
