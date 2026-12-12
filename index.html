@@ -510,7 +510,7 @@ function shLoadBoard(cb){
 
 
 /* ===== حفظ التقدم بحساب جوجل: الاسم والتقدم مربوطين بالحساب ويرجعوا على أي جهاز ===== */
-var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="",GAUTH_READY=false,GLINKED=false,BOARD_OLD="",GSNAPERR=false,PROFILE={};
+var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="",GAUTH_READY=false,GLINKED=false,BOARD_OLD="",GSNAPERR=false,PROFILE={},AUTH_RECOVERY=false;
 function b64u(bytes){
  var bin="",b=new Uint8Array(bytes);
  for(var i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
@@ -557,7 +557,7 @@ function decryptSnap(secret,payload){
 function pushSync(){
  if(!SH.on||RESTORING||!GUSER||(GSNAPERR&&!GLINKED)||!window.crypto||!crypto.subtle)return Promise.resolve(false);
  var obj={v:5,name:(GLINKED?NAME:"")||"",watch:WATCH||{},fav:FAV||[],last:LAST||null,base:BASE||0,profile:PROFILE||{},ts:Date.now()};
- var plain=JSON.stringify({n:obj.name,w:obj.watch,f:obj.fav,l:obj.last,b:obj.base,u:GUSER.id});
+ var plain=JSON.stringify({n:obj.name,w:obj.watch,f:obj.fav,l:obj.last,b:obj.base,p:obj.profile,u:GUSER.id});
  return shaHex(plain).then(function(sig){
   if(lsGet("dkSyncSig","")===sig)return true;
   return googleSecret().then(function(secret){
@@ -612,10 +612,28 @@ function fetchGoogleSnap(attempt){
 }
 function handleGoogleUser(user){
  var id=user?user.id:"";
+ if(user&&lsGet("dkForceOut","")!=="1"){
+  lsSet("dkForceOut","1");lsSet("dkLinked","");
+  if(SB)SB.auth.signOut();
+  GUSER=null;GLOADED="";GAUTH_READY=true;GLINKED=false;NAME="";WATCH={};FAV=[];LAST=null;BASE=0;
+  lsSet("dkName","");lsSet("dkOwner","");
+  render();return;
+ }
  if(id&&id===GLOADED){GUSER=user;return}
+ var wasUser=!!GUSER;
  GUSER=user||null;
- if(!GUSER){GLOADED="";GAUTH_READY=true;GLINKED=false;render();return}
+ if(!GUSER){
+  GLOADED="";GAUTH_READY=true;GLINKED=false;
+  if(wasUser){NAME="";WATCH={};FAV=[];LAST=null;BASE=0;PROFILE={};BOARDEDIT=false;BOARD_OLD="";
+   lsSet("dkName","");lsSet("dkOwner","");lsSet("dkLinked","");lsSet("dkPushed","");lsSet("dkSyncSig","");saveState()}
+  render();return}
  GLOADED=id;
+ var meta=(user&&user.user_metadata)||{};
+ var metaName=String(meta.full_name||((meta.first_name||"")+" "+(meta.last_name||""))).replace(/\s+/g," ").trim();
+ var metaProfile={};
+ if(meta.gender)metaProfile.gender=meta.gender;
+ if(meta.country)metaProfile.country=meta.country;
+ if(meta.phone)metaProfile.phone=meta.phone;
  fetchGoogleSnap().then(function(obj){
   if(!GUSER||GUSER.id!==id)return;
   if(obj&&obj.__snapError){GSNAPERR=true;GLINKED=false;GAUTH_READY=true;render();return}
@@ -628,20 +646,21 @@ function handleGoogleUser(user){
   var localIsMine=!localOwner||localOwner===id;
   if(!obj){
    /* حساب جديد: بداية من الصفر، وتقدم المتصفح ما بيتنقلش للحساب */
-   WATCH={};FAV=[];BASE=0;LAST=null;
-   if(!localIsMine)NAME="";
+   WATCH={};FAV=[];BASE=0;LAST=null;PROFILE=metaProfile;
+   NAME=metaName||(localIsMine?NAME:"");
   }else if(!(obj.v>=5)){
    /* تسجيل قديم قبل البداية الجديدة: الاسم والتقدم والمفضلة من الأول،
       والاسم القديم يفضل مكتوب جاهز بس لحد ما يدوس سجّل اسمي */
-   WATCH={};FAV=[];BASE=0;LAST=null;
-   NAME=obj.name?String(obj.name):(localIsMine?NAME:"");
+   WATCH={};FAV=[];BASE=0;LAST=null;PROFILE=metaProfile;
+   NAME=obj.name?String(obj.name):(metaName||(localIsMine?NAME:""));
   }else{
    /* التقدم على الحساب بس: اللي جاي من الحساب هو الصح، ومفيش أي دمج مع المتصفح */
    WATCH=(obj.watch&&typeof obj.watch==="object")?obj.watch:{};
    FAV=Array.isArray(obj.fav)?obj.fav.slice():[];
    LAST=obj.last||null;
-   BASE=Number(obj.base)||0;PROFILE=obj.profile||{};
-   NAME=obj.name?String(obj.name):(localIsMine?NAME:"");
+   BASE=Number(obj.base)||0;
+   PROFILE=(obj.profile&&Object.keys(obj.profile).length)?obj.profile:metaProfile;
+   NAME=obj.name?String(obj.name):((PROFILE&&PROFILE.display_name)||metaName||(localIsMine?NAME:""));
   }
   GLINKED=!!(obj&&obj.v>=5&&obj.name);
   if(!GLINKED&&obj&&obj.v>=5&&localIsMine&&NAME&&lsGet("dkLinked","")==="1")GLINKED=true;
@@ -660,39 +679,63 @@ function initGoogle(){
   SB=window.supabase.createClient(SH.url,SH.key,{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
   var qs=new URLSearchParams(location.search);
   var authCode=qs.get("code");
+  if(qs.get("recovery")==="1"||/type=recovery/.test(location.hash))AUTH_RECOVERY=true;
+  var afterSession=function(user){
+   handleGoogleUser(user||null);
+   if(AUTH_RECOVERY){
+    AUTH_RECOVERY=false;
+    var ab=document.getElementById("authBox");
+    if(ab&&ab.dataset&&ab.dataset.mode==="reset")return;
+    if(user)openAuth("reset");
+    else openAuth("login","","لينك تغيير كلمة المرور انتهى أو اتستخدم قبل كده. اكتب بريدك ودوس نسيت كلمة المرور عشان يتبعت لينك جديد.");
+   }
+  };
   var startSession=function(){
    SB.auth.getSession().then(function(r){
    if(r&&r.error){authFail();return}
-   handleGoogleUser(r&&r.data&&r.data.session?r.data.session.user:null);
+   afterSession(r&&r.data&&r.data.session?r.data.session.user:null);
    }).catch(authFail);
   };
   if(authCode&&SB.auth.exchangeCodeForSession){
    SB.auth.exchangeCodeForSession(authCode).then(function(r){
     try{history.replaceState(null,"",location.pathname+"#board")}catch(e){}
-    if(r&&r.data&&r.data.session){handleGoogleUser(r.data.session.user)}
+    if(r&&r.data&&r.data.session){afterSession(r.data.session.user)}
     else{startSession()}
    }).catch(function(){startSession()});
   }else{startSession()}
   SB.auth.onAuthStateChange(function(ev,session){
+   if(ev==="PASSWORD_RECOVERY"&&session){
+    AUTH_RECOVERY=false;handleGoogleUser(session.user);
+    var ab2=document.getElementById("authBox");
+    if(!(ab2&&ab2.dataset&&ab2.dataset.mode==="reset"))openAuth("reset");
+    return;
+   }
    handleGoogleUser(session?session.user:null);
   });
  }catch(e){authFail()}
 }
+function showToast(t){
+ var old=document.getElementById("dkToast");if(old)old.remove();
+ var d=document.createElement("div");d.id="dkToast";d.textContent=t;
+ d.style.cssText="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:1100;background:var(--brown,#6b4423);color:#fff8ea;padding:12px 26px;border-radius:999px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.25)";
+ document.body.appendChild(d);
+ setTimeout(function(){d.remove()},3500);
+}
 function signInGoogle(){openAuth()}
-function openAuth(mode){
+function openAuth(mode,presetEmail,presetMsg){
  if(!SB){window.alert("الدخول مش جاهز، اتأكد إن الموقع مفتوح من لينكه والنت شغال.");return}
  mode=mode||"login";
  var old=document.getElementById("authBox");if(old)old.remove();
- var wrap=document.createElement("div");wrap.id="authBox";
+ var wrap=document.createElement("div");wrap.id="authBox";wrap.dataset.mode=mode;
  wrap.style.cssText="position:fixed;inset:0;z-index:1000;background:var(--bg,#fcf5e3);overflow-y:auto;padding:22px 16px 40px;box-sizing:border-box";
  var card=document.createElement("div");
  card.style.cssText="max-width:560px;margin:0 auto";
  var h=document.createElement("div");
- h.textContent=mode==="signup"?"إنشاء حساب جديد":"تسجيل الدخول";
+ h.textContent=mode==="signup"?"إنشاء حساب جديد":(mode==="reset"?"كلمة مرور جديدة":"تسجيل الدخول");
  h.style.cssText="font-size:30px;font-weight:800;color:var(--brown);text-align:center;margin:10px 0 6px";
  card.appendChild(h);
  var sub=document.createElement("p");
- sub.textContent=mode==="signup"?"أنشئ حساب جديد للاستفادة من ميزات الموقع":"قم بتسجيل الدخول لتتمكن من تتبع تقدمك";
+ sub.textContent=mode==="signup"?"أنشئ حساب جديد للاستفادة من ميزات الموقع":(mode==="reset"?"اكتب كلمة مرور جديدة لحسابك":"قم بتسجيل الدخول لتتمكن من تتبع تقدمك");
  sub.style.cssText="text-align:center;color:var(--muted,#5a4430);margin:0 0 22px";
  card.appendChild(sub);
  var lbl=function(t){var l=document.createElement("label");l.textContent=t;
@@ -705,10 +748,14 @@ function openAuth(mode){
  var first,last,gender,country,phone,pw2;
  if(mode==="signup"){
   first=inp("");last=inp("");
+  first.autocomplete="given-name";last.autocomplete="family-name";first.maxLength=20;last.maxLength=20;
   card.appendChild(two(col("الاسم الأول",first),col("الاسم الأخير",last)));
  }
- card.appendChild(lbl("البريد الإلكتروني"));
- var em=inp("أدخل بريدك الإلكتروني","email");card.appendChild(em);
+ var em=null;
+ if(mode!=="reset"){
+  card.appendChild(lbl("البريد الإلكتروني"));
+  em=inp("أدخل بريدك الإلكتروني","email");em.autocomplete="email";em.maxLength=254;em.value=presetEmail||"";card.appendChild(em);
+ }
  if(mode==="signup"){
   gender=document.createElement("select");
   gender.style.cssText="width:100%;font:inherit;font-size:16px;padding:13px 14px;border:2px solid var(--line);border-radius:12px;background:#fffefa;color:var(--ink);box-sizing:border-box";
@@ -718,7 +765,7 @@ function openAuth(mode){
   ["مصر","السعودية","الإمارات","الكويت","قطر","الأردن","فلسطين","سوريا","العراق","المغرب","الجزائر","تونس","ليبيا","السودان","اليمن","عُمان","البحرين","لبنان","أخرى"].forEach(function(c){var o=document.createElement("option");o.textContent=c;country.appendChild(o)});
   card.appendChild(two(col("الجنس *",gender),col("الدولة *",country)));
   card.appendChild(lbl("رقم الهاتف (اختياري)"));
-  phone=inp("أدخل رقم الهاتف","tel");card.appendChild(phone);
+  phone=inp("أدخل رقم الهاتف","tel");phone.autocomplete="tel";phone.maxLength=20;card.appendChild(phone);
  }
  var pwWrap=function(t){
   card.appendChild(lbl(t));
@@ -730,13 +777,15 @@ function openAuth(mode){
   eye.onclick=function(){pw.type=pw.type==="password"?"text":"password"};
   d.appendChild(pw);d.appendChild(eye);card.appendChild(d);return pw;
  };
- var pw=pwWrap("كلمة المرور");
- if(mode==="signup")pw2=pwWrap("تأكيد كلمة المرور");
+ var pw=pwWrap(mode==="reset"?"كلمة المرور الجديدة":"كلمة المرور");
+ pw.autocomplete=(mode==="login")?"current-password":"new-password";
+ if(mode==="signup"||mode==="reset"){pw2=pwWrap("تأكيد كلمة المرور");pw2.autocomplete="new-password"}
  var msg=document.createElement("p");
  msg.style.cssText="color:#8a3519;font-weight:700;margin:14px 0 0;min-height:20px;text-align:center";
+ if(presetMsg)msg.textContent=presetMsg;
  card.appendChild(msg);
  var main=document.createElement("button");main.type="button";main.className="btn";
- main.textContent=mode==="signup"?"إنشاء حساب":"تسجيل الدخول";
+ main.textContent=mode==="signup"?"إنشاء حساب":(mode==="reset"?"حفظ كلمة المرور":"تسجيل الدخول");
  main.style.cssText="width:100%;margin-top:16px;padding:14px;font-size:17px";
  card.appendChild(main);
  if(mode==="login"){
@@ -744,50 +793,83 @@ function openAuth(mode){
   forgot.style.cssText="display:block;margin:12px 0 0;background:none;border:none;font:inherit;font-weight:700;color:var(--brown);cursor:pointer;padding:0";
   forgot.onclick=function(){
    var e=em.value.trim();
-   if(!e){msg.textContent="اكتب بريدك الإلكتروني الأول وبعدين دوس نسيت كلمة المرور.";return}
-   SB.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname+"#board"})
-   .then(function(r){msg.textContent=(r&&r.error)?"حصلت مشكلة، حاول تاني.":"اتبعت لينك تغيير كلمة المرور على بريدك."})
-   .catch(function(){msg.textContent="حصلت مشكلة، حاول تاني."});
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){msg.textContent="اكتب بريدك الإلكتروني الصحيح الأول وبعدين دوس نسيت كلمة المرور.";em.focus();return}
+   forgot.disabled=true;msg.textContent="بيتبعت لينك تغيير كلمة المرور...";
+   SB.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname+"?recovery=1#board"})
+   .then(function(r){forgot.disabled=false;msg.textContent=(r&&r.error)?err(r.error):"اتبعت لينك تغيير كلمة المرور على بريدك. افتحه ودوس اللينك وهتكتب كلمة مرور جديدة هنا."})
+   .catch(function(){forgot.disabled=false;msg.textContent="حصلت مشكلة، اتأكد إن النت شغال وحاول تاني."});
   };
   card.insertBefore(forgot,msg);
  }
+ if(mode!=="reset"){
  var switchP=document.createElement("p");
  switchP.style.cssText="text-align:center;margin:16px 0 0;color:var(--muted,#5a4430)";
  var switchB=document.createElement("button");switchB.type="button";
  switchB.textContent=mode==="signup"?"عندك حساب؟ سجّل الدخول":"إنشاء حساب جديد";
  switchB.style.cssText="width:100%;padding:14px;font:inherit;font-size:17px;font-weight:800;color:var(--brown);background:transparent;border:2px solid #c5ae68;border-radius:999px;cursor:pointer";
- switchB.onclick=function(){openAuth(mode==="signup"?"login":"signup")};
+ switchB.onclick=function(){openAuth(mode==="signup"?"login":"signup",em?em.value.trim():"")};
  switchP.appendChild(switchB);card.appendChild(switchP);
+ }
  var close=document.createElement("button");close.type="button";close.textContent="إغلاق";
  close.style.cssText="display:block;margin:14px auto 0;background:none;border:none;font:inherit;color:var(--muted,#5a4430);cursor:pointer";
  close.onclick=function(){wrap.remove()};card.appendChild(close);
  wrap.appendChild(card);document.body.appendChild(wrap);
+ card.addEventListener("keydown",function(ev){
+  if(ev.key==="Enter"&&ev.target&&ev.target.tagName==="INPUT"){ev.preventDefault();main.click()}
+ });
  var err=function(e){var m=String(e&&e.message||"");
+  if(/not confirmed/i.test(m))return "حسابك لسه ما اتأكدش. افتح بريدك ودوس لينك التأكيد وبعدين ادخل.";
   if(/invalid login/i.test(m))return "الإيميل أو كلمة السر غلط.";
-  if(/already registered/i.test(m))return "الإيميل ده مسجل قبل كده، سجّل الدخول.";
+  if(/already registered|already exists/i.test(m))return "الإيميل ده مسجل قبل كده، سجّل الدخول.";
+  if(/rate limit|too many/i.test(m))return "حاولت كتير في وقت قصير. استنى شوية وحاول تاني.";
+  if(/signups? not allowed|signup.*disabled/i.test(m))return "إنشاء الحساب مقفول دلوقتي من إعدادات الموقع.";
   if(/password/i.test(m))return "كلمة السر لازم ٦ حروف أو أكتر.";
   if(/email/i.test(m))return "اكتب بريد إلكتروني صحيح.";
   return "حصلت مشكلة، اتأكد إن النت شغال وحاول تاني."};
  main.onclick=function(){
-  var e=em.value.trim(),w=pw.value;
+  var e=em?em.value.trim():"",w=pw.value;
   if(mode==="signup"&&(!first.value.trim()||!last.value.trim())){msg.textContent="اكتب الاسم الأول والأخير.";return}
-  if(!e||!w){msg.textContent="اكتب البريد الإلكتروني وكلمة المرور.";return}
-  if(mode==="signup"&&w!==pw2.value){msg.textContent="كلمة المرور والتأكيد مش زي بعض.";return}
-  main.disabled=true;msg.textContent="";
+  if(mode!=="reset"&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){msg.textContent="اكتب بريد إلكتروني صحيح.";if(em)em.focus();return}
+  if(!w){msg.textContent="اكتب كلمة المرور.";pw.focus();return}
+  if(mode!=="login"&&w.length<6){msg.textContent="كلمة السر لازم ٦ حروف أو أكتر.";pw.focus();return}
+  if((mode==="signup"||mode==="reset")&&w!==pw2.value){msg.textContent="كلمة المرور والتأكيد مش زي بعض.";return}
+  var oldMain=main.textContent;
+  main.disabled=true;main.textContent="استنى شوية...";msg.textContent="";
+  var restore=function(){main.disabled=false;main.textContent=oldMain};
   var done=function(r){
-   main.disabled=false;
-   if(r&&r.error){msg.textContent=err(r.error);return}
-   if(mode==="signup"&&r&&r.data&&!r.data.session){msg.textContent="اتعمل الحساب. افتح بريدك ودوس لينك التأكيد وبعدين ادخل.";return}
+   if(r&&r.error){restore();msg.textContent=err(r.error);return}
+   if(mode==="reset"){
+    wrap.remove();CUR="board";location.hash="board";render();window.scrollTo(0,0);
+    window.alert("اتغيرت كلمة المرور. ادخل بيها المرة الجاية.");
+    return;
+   }
+   if(mode==="signup"&&r&&r.data&&r.data.user&&Array.isArray(r.data.user.identities)&&!r.data.user.identities.length){
+    restore();msg.textContent="الإيميل ده مسجل قبل كده. دوس تسجيل الدخول، ولو نسيت كلمة السر دوس نسيت كلمة المرور.";return;
+   }
+   if(mode==="signup"&&r&&r.data&&!r.data.session){
+    restore();msg.textContent="اتعمل الحساب. افتح بريدك ودوس لينك التأكيد وبعدين ادخل، واسمك هيبقى مكتوب جاهز في لوحة الشرف.";return;
+   }
    if(mode==="signup"){
     NAME=(first.value.trim()+" "+last.value.trim()).replace(/\s+/g," ");
-    PROFILE={gender:gender.value,country:country.value,phone:phone.value.trim()};
+    PROFILE={gender:gender.value,country:country.value,phone:phone.value.trim(),display_name:NAME};
     lsSet("dkName",NAME);
    }
-   wrap.remove();
+   var u=r&&r.data&&(r.data.user||(r.data.session&&r.data.session.user));
+   if(u&&GLOADED!==u.id){GAUTH_READY=false;handleGoogleUser(u)}
+   else if(mode==="signup"&&GUSER){lsSet("dkSyncSig","");pushSync()}
+   wrap.remove();showToast("تم الاتصال");
    CUR="board";location.hash="board";render();window.scrollTo(0,0);
   };
-  var pr=mode==="signup"?SB.auth.signUp({email:e,password:w}):SB.auth.signInWithPassword({email:e,password:w});
-  pr.then(done).catch(function(){main.disabled=false;msg.textContent="حصلت مشكلة، اتأكد إن النت شغال وحاول تاني."});
+  var pr;
+  if(mode==="reset")pr=SB.auth.updateUser({password:w});
+  else if(mode==="signup")pr=SB.auth.signUp({email:e,password:w,options:{
+   emailRedirectTo:location.origin+location.pathname+"#board",
+   data:{first_name:first.value.trim(),last_name:last.value.trim(),
+    full_name:(first.value.trim()+" "+last.value.trim()).replace(/\s+/g," "),
+    gender:gender.value,country:country.value,phone:phone.value.trim()}
+  }});
+  else pr=SB.auth.signInWithPassword({email:e,password:w});
+  pr.then(done).catch(function(){restore();msg.textContent="حصلت مشكلة، اتأكد إن النت شغال وحاول تاني."});
  };
 }
 
@@ -831,7 +913,6 @@ function wireAccount(){
  if(mn)bar.appendChild(mn);
 }
 function signOutGoogle(){
- if(!window.confirm("هتخرج من حسابك. إنجازاتك هتفضل محفوظة على حسابك، ولما تدخل تاني هتكتب اسمك وتسجّله من جديد."))return;
  var outName=NAME,wasLinked=GLINKED;
  GLINKED=false;GSNAPERR=false;
  retrySync(2).then(function(saved){
@@ -1481,6 +1562,13 @@ function renderBoard(){
   var grb=el("button","btn sm","حاول تاني");grb.type="button";
   grb.onclick=function(){GLOADED="";GAUTH_READY=false;render();handleGoogleUser(GUSER)};
   var grh=el("div","hrow");grh.appendChild(grb);top.appendChild(grh);
+ }else if(GAUTH_READY&&!GUSER){
+  var needLogin=el("div",null,"يجب تسجيل الدخول لمشاهدة إنجازاتك");
+  needLogin.style.cssText="font-size:24px;font-weight:800;text-align:center;color:var(--brown);line-height:1.4;margin:4px 0 6px";
+  top.appendChild(needLogin);
+  var needP=el("p","v2","ادخل بإيميلك وكلمة السر عشان اسمك وتقدمك يتحفظوا");
+  needP.style.cssText="text-align:center;margin:2px 0 6px";
+  top.appendChild(needP);
  }else if(GUSER){
   if(NAME&&GLINKED&&!BOARDEDIT){
    var bigName=el("div",null,NAME);
@@ -1534,7 +1622,7 @@ function renderBoard(){
     }
     var oldName=BOARD_OLD||NAME;
     if(oldName&&nameKey(oldName)!==nameKey(v))BOARD_OLD=oldName;
-    NAME=v;GLINKED=true;lsSet("dkLinked","1");lsSet("dkName",NAME);lsSet("dkOwner",GUSER?GUSER.id:"");lsSet("dkPushed","");lsSet("dkCertName","");
+    NAME=v;GLINKED=true;PROFILE=PROFILE||{};PROFILE.display_name=v;lsSet("dkLinked","1");lsSet("dkName",NAME);lsSet("dkOwner",GUSER?GUSER.id:"");lsSet("dkPushed","");lsSet("dkCertName","");
     shPushMe(true).then(function(boardOk){
      if(!boardOk){fail();return}
      /* الاسم نزل في القائمة، فالتسجيل نجح. حفظه على الحساب بيتحاول كذا مرة
