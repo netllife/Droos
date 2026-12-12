@@ -379,7 +379,7 @@ function ukey(u){
 try{localStorage.removeItem("dkClosed")}catch(e){}
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-var SH={url:"",key:"",on:false},SUGTOK=0,NAME="",BOARDEDIT=false,CERTS={};
+var SH={url:"",key:"",on:false},SUGTOK=0,NAME="",BOARDEDIT=false,CERTS={},MEDELETED=false;
 function nameKey(v){return nrm(String(v||"").replace(/\|/g," ")).replace(/\s+/g," ").trim()}
 function shInit(){
  try{
@@ -415,14 +415,19 @@ function shLoadRank(cb){
 }
 function boardCount(){return Object.keys(WATCH).length+(BASE||0)}
 function shNameDeleted(n){
- /* الاسم محذوف لو حذف الأدمن/الحساب (b2del) أحدث من آخر تحديث لصف الحساب في profiles */
+ /* الحذف مربوط بالحساب نفسه: الاسم محذوف بس لو صف حسابي أنا في profiles
+    موجود بنفس الاسم وآخر تحديث له قبل حذف الأدمن (b2del).
+    حساب جديد لسه مالوش صف، أو اسم اتحذف زمان لحد تاني، ما يمنعش التسجيل. */
  return Promise.all([
   new Promise(function(res){profLoadBoard(function(r){res(r)})}),
   shFetchIds("like.b2del|"+String(n).replace(/\|/g," ")+"|*")
  ]).then(function(res){
-  if(res[0]===undefined||!res[1])return false;
-  var when=0,lastDel=0;
-  res[0].forEach(function(r){if(nameKey(r.name)===nameKey(n)&&r.when>when)when=r.when});
+  if(res[0]===undefined||!res[1]||!GUSER)return false;
+  var when=0,lastDel=0,mine=false;
+  res[0].forEach(function(r){
+   if(r.id===GUSER.id&&nameKey(r.name)===nameKey(n)){mine=true;if(r.when>when)when=r.when}
+  });
+  if(!mine)return false;
   res[1].forEach(function(r){
    var p=String(r.item_id||"").split("|");
    if(p[0]!=="b2del"||p.length<3)return;
@@ -449,30 +454,33 @@ function profUpsert(){
 }
 function profLoadBoard(cb){
  if(!SH.on){cb(undefined);return}
- fetch(SH.url+"/rest/v1/profiles?select=name,done,cert,updated_at&order=done.desc&limit=500",{headers:shHeaders()})
+ fetch(SH.url+"/rest/v1/profiles?select=id,name,done,cert,updated_at&order=done.desc&limit=500",{headers:shHeaders()})
   .then(function(r){if(!r.ok)throw 0;return r.json()})
   .then(function(rows){
    if(!Array.isArray(rows)){cb(undefined);return}
    cb(rows.filter(function(r){return r&&r.name}).map(function(r){
-    return {name:String(r.name),done:Number(r.done)||0,cert:Number(r.cert)||0,
+    return {id:r.id||"",name:String(r.name),done:Number(r.done)||0,cert:Number(r.cert)||0,
      when:Date.parse(r.updated_at||"")||0};
    }));
   }).catch(function(){cb(undefined)});
 }
 function profFetchMine(){
- /* الاسم المعدّل في جدول profiles في Supabase هو اللي يكسب عند الدخول */
- if(!SH.on||!GUSER||!SB)return Promise.resolve();
+ /* الاسم المعدّل في جدول profiles في Supabase هو اللي يكسب عند الدخول.
+    بترجع true لو الاسم اتغيّر فعلًا، عشان اللي بيناديها يحدّث صف الحساب
+    على طول وما يفضلش الاسم الجديد مخفي بسبب حذف قديم لنفس الاسم. */
+ if(!SH.on||!GUSER||!SB)return Promise.resolve(false);
  return SB.auth.getSession().then(function(r){
   var tok=r&&r.data&&r.data.session?r.data.session.access_token:"";
-  if(!tok)return;
+  if(!tok)return false;
   return fetch(SH.url+"/rest/v1/profiles?select=name&id=eq."+encodeURIComponent(GUSER.id),
    {headers:{"apikey":SH.key,"Authorization":"Bearer "+tok}})
    .then(function(res){return res.ok?res.json():null})
    .then(function(rows){
     var n=rows&&rows[0]&&rows[0].name?String(rows[0].name).replace(/\s+/g," ").trim():"";
-    if(n&&n!==NAME){NAME=n;PROFILE=PROFILE||{};PROFILE.display_name=n;lsSet("dkName",n)}
-   }).catch(function(){});
- }).catch(function(){});
+    if(n&&n!==NAME){NAME=n;PROFILE=PROFILE||{};PROFILE.display_name=n;lsSet("dkName",n);return true}
+    return false;
+   }).catch(function(){return false});
+ }).catch(function(){return false});
 }
 function shPushMe(force){
  if(!SH.on||!NAME||!GUSER||!GLINKED)return Promise.resolve(false);
@@ -532,9 +540,12 @@ function shLoadBoard(cb){
    if(!cert[k]||v>cert[k])cert[k]=v;
   });
   var best={};
+  MEDELETED=false;
   prows.forEach(function(r){
    var k=nameKey(r.name);if(!k)return;
    if(r.cert&&(!cert[k]||r.cert>cert[k]))cert[k]=r.cert;
+   /* حسابي أنا اتحذف من الأدمن: ما أظهرش لنفسي في القائمة كأني لسه موجود */
+   if(GUSER&&NAME&&r.id===GUSER.id&&k===nameKey(NAME)&&dead[k]&&r.when<=dead[k])MEDELETED=true;
    if(dead[k]&&r.when<=dead[k])return;
    if(!best[k]||r.when>=best[k].when)best[k]={name:r.name,done:r.done,when:r.when};
   });
@@ -593,7 +604,7 @@ function decryptSnap(secret,payload){
  });
 }
 function pushSync(){
- if(!SH.on||RESTORING||!GUSER||(GSNAPERR&&!GLINKED)||!window.crypto||!crypto.subtle)return Promise.resolve(false);
+ if(!SH.on||RESTORING||!GAUTH_READY||!GUSER||(GSNAPERR&&!GLINKED)||!window.crypto||!crypto.subtle)return Promise.resolve(false);
  var obj={v:5,name:(GLINKED?NAME:"")||"",watch:WATCH||{},fav:FAV||[],last:LAST||null,base:BASE||0,profile:PROFILE||{},ts:Date.now()};
  var plain=JSON.stringify({n:obj.name,w:obj.watch,f:obj.fav,l:obj.last,b:obj.base,p:obj.profile,u:GUSER.id});
  return shaHex(plain).then(function(sig){
@@ -659,6 +670,10 @@ function handleGoogleUser(user){
    lsSet("dkName","");lsSet("dkOwner","");lsSet("dkLinked","");lsSet("dkPushed","");lsSet("dkSyncSig","");saveState()}
   render();return}
  GLOADED=id;
+ /* لحد ما اسم الحساب وتقدمه يوصلوا، ما يظهرش نموذج «سجّل اسمك» ولا شاشة
+    اللي مش داخل ولو للحظة، حتى لو حدث الدخول وصل قبل زرار الدخول ما يخلص */
+ GAUTH_READY=false;GLINKED=false;
+ if(DATA.length)render();
  var meta=(user&&user.user_metadata)||{};
  var metaName=String(meta.full_name||((meta.first_name||"")+" "+(meta.last_name||""))).replace(/\s+/g," ").trim();
  var metaProfile={};
@@ -702,7 +717,10 @@ function handleGoogleUser(user){
   lsSet("dkName",NAME||"");lsSet("dkOwner",GLINKED?id:"");lsSet("dkLinked",GLINKED?"1":"");lsSet("dkPushed","");lsSet("dkSyncSig","");
   saveState();
   RESTORING=false;
-  profFetchMine().then(function(){saveState();shPushMe();retrySync(3);render()});
+  profFetchMine().then(function(nameChanged){
+   if(nameChanged&&NAME)GLINKED=true;
+   saveState();shPushMe(!!nameChanged);retrySync(3);render();
+  });
   render();
  });
 }
@@ -1016,6 +1034,19 @@ function mergeData(base,add){
  });
  return base;
 }
+function isNoGrp(sec,g){
+ /* «بدون مجموعة»: مجموعة اسمها اسم القسم نفسه، الدروس تحت القسم على طول */
+ return !!(sec&&g&&nrm(g.g).replace(/\s+/g," ").trim()===nrm(sec.name).replace(/\s+/g," ").trim());
+}
+function pruneEmpty(data){
+ /* المجموعات والأقسام الفاضية ما تظهرش خالص */
+ for(var i=(data||[]).length-1;i>=0;i--){
+  var sec=data[i];
+  sec.groups=(sec.groups||[]).filter(function(g){return g&&g.items&&g.items.length});
+  if(!sec.groups.length)data.splice(i,1);
+ }
+ return data;
+}
 function clean(d){
  var out=[];
  (Array.isArray(d)?d:[]).forEach(function(s){
@@ -1034,9 +1065,9 @@ function clean(d){
     if(i.dur!=null&&i.dur!=="")it.dur=i.dur;
     grp.items.push(it);
    });
-   sec.groups.push(grp);
+   if(grp.items.length)sec.groups.push(grp);
   });
-  out.push(sec);
+  if(sec.groups.length)out.push(sec);
  });
  return out;
 }
@@ -1060,6 +1091,7 @@ function dedupe(){
   });
   g.items=keep;
  })});
+ pruneEmpty(DATA);
 }
 function flatten(){
  ITEMS=[];
@@ -1171,7 +1203,7 @@ function vcardEl(x){
  sub.appendChild(el("span",0,aid?"فيديو — أرشيف الإنترنت":"فيديو"));
  if(it.d)sub.appendChild(el("span",0,it.d));
  if(it.dur)sub.appendChild(el("span",0,ar(it.dur)+" دقيقة"));
- if(x.showGrp&&x.grp)sub.appendChild(el("span",0,x.grp.g));
+ if(x.showGrp&&x.grp)sub.appendChild(el("span",0,isNoGrp(x.sec,x.grp)?x.sec.name:x.grp.g));
  info.appendChild(sub);
  li.appendChild(info);
  return li;
@@ -1238,7 +1270,7 @@ function cardEl(x){
  if(it.v)a.appendChild(el("blockquote","v",it.v));
  var f=el("div","ft");
  if(it.d)f.appendChild(el("span","d",it.d));
- if(x.showGrp)f.appendChild(el("span","go2",x.grp.g));
+ if(x.showGrp)f.appendChild(el("span","go2",isNoGrp(x.sec,x.grp)?x.sec.name:x.grp.g));
  if(it.dur)f.appendChild(el("span","go2",ar(it.dur)+" دقيقة"));
 
  a.appendChild(f);
@@ -1341,9 +1373,10 @@ function buildSide(){
   var b=el("button","dmain",sec.name);b.type="button";b.dataset.id=sec.id;b.onclick=function(){go(sec.id)};
   wrap.appendChild(b);
   wrap.appendChild(el("div","dline"));
-  if(sec.groups&&sec.groups.length>1){
+  var named=(sec.groups||[]).filter(function(g){return g.items&&g.items.length&&!isNoGrp(sec,g)});
+  if(named.length>1||(named.length===1&&(sec.groups||[]).length>1)){
    var box=el("div","dsubs");
-   sec.groups.forEach(function(g){
+   named.forEach(function(g){
     var sb=el("button","dsub",g.g);sb.type="button";
     sb.onclick=function(){goGroup(sec.id,g.g)};
     box.appendChild(sb);
@@ -1419,16 +1452,22 @@ function renderHome(){
 }
 function renderSection(sec){
  ttl.textContent=sec.name;
- if(!sec.groups.length){list.appendChild(el("li","empty","سيتم إضافة العناوين قريبًا."));return}
+ if(!sec.groups.some(function(g){return g.items&&g.items.length})){list.appendChild(el("li","empty","سيتم إضافة العناوين قريبًا."));return}
  sec.groups.forEach(function(g,gi){
-  var s=el("li","grp g"+(gi%5));
-  var h=el("h3","ghead",g.g);
-  h.setAttribute("role","button");h.tabIndex=0;
-  h.appendChild(el("small",null,ar(g.items.length)+(allv?" فيديو":" خطب")));
+  if(!g.items||!g.items.length)return;
+  var noGrp=isNoGrp(sec,g);
+  var s=el("li","grp g"+(gi%5)+(noGrp?" nogrp":""));
+  if(noGrp)s.style.cssText="background:transparent;border:0;padding:0";
   var seen=seenIn(g),allv=g.items.length>0&&g.items.every(function(z){return isVid(z.u)});
-  if(g.items.length>1&&!allv)h.appendChild(el("span","pg",ar(seen)+" من "+ar(g.items.length)));
-  h.insertAdjacentHTML("beforeend",'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
-  s.appendChild(h);
+  var h=null;
+  if(!noGrp){
+   h=el("h3","ghead",g.g);
+   h.setAttribute("role","button");h.tabIndex=0;
+   h.appendChild(el("small",null,ar(g.items.length)+(allv?" فيديو":" خطب")));
+   if(g.items.length>1&&!allv)h.appendChild(el("span","pg",ar(seen)+" من "+ar(g.items.length)));
+   h.insertAdjacentHTML("beforeend",'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
+   s.appendChild(h);
+  }
   var body=el("div","gbody");
   if(g.items.length>1&&seen&&!allv){
    var pb=el("div","pbar"),i2=el("i");i2.style.width=Math.round(seen/g.items.length*100)+"%";pb.appendChild(i2);body.appendChild(pb);
@@ -1443,15 +1482,17 @@ function renderSection(sec){
   var ul=el("ul","cards");
   g.items.forEach(function(it,ii){ul.appendChild(cardEl({it:it,sec:sec,grp:g,si:0,gi:gi,ii:ii,n:g.items.length}))});
   body.appendChild(ul);s.appendChild(body);
-  var ck="dkClosed";
+  var ck="dkClosed",key=sec.id+"|"+g.g;
   function toggle(){
    var c=lsGet(ck,{})||{};
    if(s.className.indexOf("closed")>-1){s.className=s.className.replace(" closed","");delete c[key]}
    else{s.className+=" closed";c[key]=1}
    lsSet(ck,c);
   }
-  h.addEventListener("click",toggle);
-  h.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();toggle()}});
+  if(h){
+   h.addEventListener("click",toggle);
+   h.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();toggle()}});
+  }
   list.appendChild(s);
  });
 }
@@ -1500,7 +1541,7 @@ function shCertMark(nm){
  if(!SH.on||!nm||!GLINKED)return;
  shLoadBoard(function(rows){
   var me=null;(rows||[]).forEach(function(r){if(nameKey(r.name)===nameKey(nm))me=r});
-  var done=me?me.done:0,c=CERTS[nameKey(nm)]||0;
+  var done=Math.max(me?me.done:0,boardCount()),c=CERTS[nameKey(nm)]||0;
   if(done<100||c>=Math.floor(done/100))return;
   try{
    var h=shHeaders();h["Prefer"]="return=minimal";
@@ -1711,6 +1752,11 @@ function renderBoard(){
  var box=el("div","lb");li2.appendChild(box);
  box.appendChild(el("div","lbrow","بيتحمّل..."));
  shLoadBoard(function(rows){
+  if(rows&&MEDELETED&&GLINKED&&!BOARDEDIT){
+   /* الأدمن حذف اسمي والموقع مفتوح: أخرج من اللوحة على طول،
+      وأقدر أسجّل تاني بنفسي من نفس الصفحة وتقدمي محفوظ على حسابي */
+   GLINKED=false;lsSet("dkOwner","");lsSet("dkPushed","");render();return;
+  }
   box.textContent="";
   if(!rows){
    box.appendChild(el("div","lbrow","مش قادر أحمّل القائمة دلوقتي. اتأكد إن النت شغال."));
@@ -1723,7 +1769,7 @@ function renderBoard(){
   if(!rows.length&&!(NAME&&GLINKED)){li2.textContent="";return}
   var me=null;
   rows.forEach(function(r){if(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME))me=r});
-  if(me&&me.done>=100&&!document.getElementById("certBtn")){
+  if(((me&&me.done>=100)||boardCount()>=100)&&NAME&&GLINKED&&!document.getElementById("certBtn")){
    var cb=el("button","btn sm","استلم شهادتك");cb.id="certBtn";cb.type="button";
    cb.onclick=function(){CUR="cert";if(location.hash!=="#cert")location.hash="cert";render();window.scrollTo(0,0)};
    var hw=el("div","hrow");hw.appendChild(cb);top.appendChild(hw);
@@ -1747,7 +1793,9 @@ function renderBoard(){
     var bd=el("span","lbname","شهادة");bd.style.cssText="font-size:15px;padding:0 4px";
     row.appendChild(bd);
    }
-   row.appendChild(el("span","lbcount",ar(Number(r.done)||0)+" درس"));
+   /* عددي أنا يظهر بعددي الحالي على طول، مش برقم قديم لسه ما وصلش للسيرفر */
+   var dispDone=(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME))?boardCount():(Number(r.done)||0);
+   row.appendChild(el("span","lbcount",ar(dispDone)+" درس"));
    box.appendChild(row);
   });
  });
