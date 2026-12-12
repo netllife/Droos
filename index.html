@@ -445,7 +445,7 @@ function shLoadBoard(cb){
   });
   CERTS=cert;
   var out=[];
-  for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))out.push({name:best[n2].name,done:best[n2].done});
+  for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2)&&n2!==nameKey("ahmed shreef"))out.push({name:best[n2].name,done:best[n2].done});
   out.sort(function(a,b){return b.done-a.done||a.name.localeCompare(b.name,"ar")});
   cb(out.slice(0,50));
  }).catch(function(){cb(null)});
@@ -542,7 +542,7 @@ function handleGoogleUser(user){
  var id=user?user.id:"";
  if(id&&id===GLOADED){GUSER=user;return}
  GUSER=user||null;
- if(!GUSER){GLOADED="";if(CUR==="board")render();return}
+ if(!GUSER){GLOADED="";render();return}
  GLOADED=id;
  fetchGoogleSnap().then(function(obj){
   if(!GUSER||GUSER.id!==id)return;
@@ -562,7 +562,7 @@ function handleGoogleUser(user){
   saveState();
   RESTORING=false;
   shPushMe();scheduleSync();
-  if(CUR==="board"||CUR==="cert")render();
+  render();
  });
 }
 function initGoogle(){
@@ -1213,8 +1213,18 @@ function renderBoard(){
  }
  var top=el("div","hcard");
  if(GUSER){
-  top.appendChild(el("h4",null,NAME?("اسمك: "+NAME):"اكتب اسمك"));
-  if(NAME)top.appendChild(el("p","v2","خلصت "+ar(boardCount())+" درس."));
+  if(NAME){
+   var bigName=el("div",null,NAME);
+   bigName.style.cssText="font-size:32px;font-weight:800;text-align:center;color:var(--brown);line-height:1.3;margin:4px 0 6px;word-break:break-word";
+   top.appendChild(bigName);
+   var doneP=el("p","v2","خلصت "+ar(boardCount())+" درس.");
+   doneP.style.cssText="text-align:center;margin:0 0 6px";
+   top.appendChild(doneP);
+  }else{
+   var writeName=el("div",null,"اكتب اسمك");
+   writeName.style.cssText="font-size:26px;font-weight:800;text-align:center;color:var(--brown);margin:4px 0 6px";
+   top.appendChild(writeName);
+  }
  }
  var bmsg=el("p","v2","");bmsg.style.cssText="color:#8a3519;font-weight:700;margin:6px 0 0";
  if(GUSER&&(!NAME||BOARDEDIT)){
