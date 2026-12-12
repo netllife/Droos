@@ -1278,7 +1278,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  function load(){
   box.textContent="";
   box.appendChild(E("div","empty","بيتحمّل..."));
-  Promise.all([ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert|*")]).then(function(r){
+  Promise.all([ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert2|*")]).then(function(r){
    if(!r[0]){
     box.textContent="";
     box.appendChild(E("div","empty","مش قادر أوصل للسيرفر. اتأكد إن النت شغال وافتح الأدمن من لينك الموقع."));
@@ -1297,7 +1297,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    });
    (r[0]||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
-    if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g")return;
+    if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g2")return;
     var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
     if(!n||!k||isNaN(d)||d<0)return;
     var t=Date.parse(x.last_click||"")||0;
@@ -1306,7 +1306,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    });
    (r[2]||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
-    if(p[0]!=="cert"||p.length<3)return;
+    if(p[0]!=="cert2"||p.length<3)return;
     var k=nameKey(p.slice(1,p.length-1).join("|")),v=parseInt(p[p.length-1],10);
     if(!k||isNaN(v))return;
     if(!cert[k]||v>cert[k])cert[k]=v;
@@ -1335,7 +1335,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
     var b=E("button","btn small","تسليم الشهادة");b.type="button";
     b.onclick=function(){
      b.disabled=true;
-     ins("cert|"+r.name.replace(/\|/g," ")+"|"+(r.cert+1)).then(function(){load()}).catch(function(){b.disabled=false;alert("مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.")});
+     ins("cert2|"+r.name.replace(/\|/g," ")+"|"+(r.cert+1)).then(function(){load()}).catch(function(){b.disabled=false;alert("مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.")});
     };
     a.appendChild(b);row.appendChild(a);
     c.appendChild(row);

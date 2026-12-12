@@ -268,7 +268,11 @@ body.dark .bar .iconbtn[aria-expanded="true"]{background:rgba(230,210,154,.16)}
 @media(max-width:700px){.drawer .side{flex-direction:column}}
 .ghead small,.ghead .pg{white-space:nowrap}
 
-.themebar{display:flex;justify-content:center;margin:4px 0 16px}
+.themebar{position:relative;display:flex;justify-content:center;align-items:center;gap:2px;margin:4px 0 16px}
+.themebar .themebtn,.themebar .iconbtn{width:42px;height:42px;padding:0;border:0;background:transparent;color:inherit;display:grid;place-items:center;border-radius:12px;cursor:pointer;opacity:1}
+.themebar .themebtn svg{width:23px;height:23px}
+.themebar .iconbtn .aa{font-size:20px;font-weight:700;line-height:1;font-family:inherit}
+.themebar .fsmenu{top:auto;bottom:calc(100% + 6px);left:50%;right:auto;transform:translateX(-50%);width:min(320px,90vw)}
 .themebtn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:14px;font-weight:700;background:transparent;border:1px solid currentColor;color:inherit;opacity:.75;border-radius:999px;padding:8px 18px;cursor:pointer}
 .themebtn:hover{opacity:1}
 .themebtn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -409,17 +413,49 @@ function shLoadRank(cb){
  }catch(e){cb(null)}
 }
 function boardCount(){return Object.keys(WATCH).length+(BASE||0)}
-function shPushMe(){
+function shNameDeleted(n){
+ /* هل الأدمن حذف الاسم ده بعد آخر مرة نزل فيها في القائمة؟ */
+ var clean=String(n).replace(/\|/g," ");
+ return Promise.all([shFetchIds("like.b2|"+clean+"|*"),shFetchIds("like.b2del|"+clean+"|*")]).then(function(res){
+  if(!res[0]||!res[1])return false;
+  var lastEntry=0,lastDel=0;
+  res[0].forEach(function(r){
+   var p=String(r.item_id||"").split("|");
+   if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g2")return;
+   if(nameKey(p.slice(1,p.length-2).join("|"))!==nameKey(n))return;
+   var t=Date.parse(r.last_click||"")||0;if(t>lastEntry)lastEntry=t;
+  });
+  res[1].forEach(function(r){
+   var p=String(r.item_id||"").split("|");
+   if(p[0]!=="b2del"||p.length<3)return;
+   if(nameKey(p.slice(1,p.length-1).join("|"))!==nameKey(n))return;
+   var t=Date.parse(r.last_click||"")||0;if(t>lastDel)lastDel=t;
+  });
+  return lastDel>lastEntry;
+ }).catch(function(){return false});
+}
+function shPushMe(force){
  if(!SH.on||!NAME||!GUSER||!GLINKED)return Promise.resolve(false);
  var d=boardCount(),sig="b2g|"+NAME+"|"+d;
- try{if(lsGet("dkPushed","")===sig)return Promise.resolve(true)}catch(e){}
- try{
-  var h=shHeaders();h["Prefer"]="return=minimal";
-  return fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,
-   body:JSON.stringify([{item_id:"b2|"+NAME.replace(/\|/g," ")+"|"+d+"|g"}])})
-   .then(function(r){if(r.ok)lsSet("dkPushed",sig);return r.ok})
-   .catch(function(){return false});
- }catch(e){return Promise.resolve(false)}
+ try{if(!force&&lsGet("dkPushed","")===sig)return Promise.resolve(true)}catch(e){}
+ var doPush=function(){
+  try{
+   var h=shHeaders();h["Prefer"]="return=minimal";
+   return fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,
+    body:JSON.stringify([{item_id:"b2|"+NAME.replace(/\|/g," ")+"|"+d+"|g2"}])})
+    .then(function(r){if(r.ok)lsSet("dkPushed",sig);return r.ok})
+    .catch(function(){return false});
+  }catch(e){return Promise.resolve(false)}
+ };
+ if(force)return doPush();
+ /* من غير force: لو الأدمن حذف الاسم، ما يرجعش لوحده بمجرد فتح الموقع أو إكمال درس.
+    صاحبه يرجع يسجّل بنفسه من خانة اكتب اسمك، وتقدمه على حسابه زي ما هو. */
+ return shNameDeleted(NAME).then(function(deleted){
+  if(!deleted)return doPush();
+  GLINKED=false;lsSet("dkOwner","");lsSet("dkPushed","");
+  pushSync();render();
+  return false;
+ });
 }
 function shFetchIds(pat){
  return fetch(SH.url+"/rest/v1/item_rank?select=item_id,last_click&item_id="+encodeURIComponent(pat)+"&order=last_click.desc&limit=2000",{headers:shHeaders()})
@@ -438,7 +474,7 @@ function shDelName(n){
 }
 function shLoadBoard(cb){
  if(!SH.on){cb(null);return}
- Promise.all([shFetchIds("like.b2|*"),shFetchIds("like.b2del|*"),shFetchIds("like.cert|*")]).then(function(res){
+ Promise.all([shFetchIds("like.b2|*"),shFetchIds("like.b2del|*"),shFetchIds("like.cert2|*")]).then(function(res){
   if(!res[0]){cb(null);return}
   var dead={},best={},cert={};
   (res[1]||[]).forEach(function(r){
@@ -450,7 +486,7 @@ function shLoadBoard(cb){
   });
   (res[0]||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
-   if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g")return;
+   if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g2")return;
    var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
    if(!n||!k||isNaN(d)||d<0)return;
    var t=Date.parse(r.last_click||"")||0;
@@ -459,7 +495,7 @@ function shLoadBoard(cb){
   });
   (res[2]||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
-   if(p[0]!=="cert"||p.length<3)return;
+   if(p[0]!=="cert2"||p.length<3)return;
    var k=nameKey(p.slice(1,p.length-1).join("|")),v=parseInt(p[p.length-1],10);
    if(!k||isNaN(v))return;
    if(!cert[k]||v>cert[k])cert[k]=v;
@@ -520,7 +556,7 @@ function decryptSnap(secret,payload){
 }
 function pushSync(){
  if(!SH.on||RESTORING||!GUSER||(GSNAPERR&&!GLINKED)||!window.crypto||!crypto.subtle)return Promise.resolve(false);
- var obj={v:4,name:(GLINKED?NAME:"")||"",watch:WATCH||{},fav:FAV||[],last:LAST||null,base:BASE||0,ts:Date.now()};
+ var obj={v:5,name:(GLINKED?NAME:"")||"",watch:WATCH||{},fav:FAV||[],last:LAST||null,base:BASE||0,ts:Date.now()};
  var plain=JSON.stringify({n:obj.name,w:obj.watch,f:obj.fav,l:obj.last,b:obj.base,u:GUSER.id});
  return shaHex(plain).then(function(sig){
   if(lsGet("dkSyncSig","")===sig)return true;
@@ -590,28 +626,24 @@ function handleGoogleUser(user){
      ولو اللي على الجهاز بتاع حساب تاني، بيتمسح ومبيتنقلش. */
   var localOwner=lsGet("dkOwner","");
   var localIsMine=!localOwner||localOwner===id;
-  var firstLink=!obj||!obj.name;
-  if(obj&&obj.name){
+  if(!obj){
+   /* حساب جديد: بداية من الصفر، وتقدم المتصفح ما بيتنقلش للحساب */
+   WATCH={};FAV=[];BASE=0;LAST=null;
+   if(!localIsMine)NAME="";
+  }else if(!(obj.v>=5)){
+   /* تسجيل قديم قبل البداية الجديدة: الاسم والتقدم والمفضلة من الأول،
+      والاسم القديم يفضل مكتوب جاهز بس لحد ما يدوس سجّل اسمي */
+   WATCH={};FAV=[];BASE=0;LAST=null;
+   NAME=obj.name?String(obj.name):(localIsMine?NAME:"");
+  }else{
+   /* التقدم على الحساب بس: اللي جاي من الحساب هو الصح، ومفيش أي دمج مع المتصفح */
    WATCH=(obj.watch&&typeof obj.watch==="object")?obj.watch:{};
    FAV=Array.isArray(obj.fav)?obj.fav.slice():[];
    LAST=obj.last||null;
    BASE=Number(obj.base)||0;
-   NAME=String(obj.name);
-  }else if(firstLink&&localIsMine&&(Object.keys(WATCH||{}).length||FAV.length||BASE||NAME)){
-   /* أول ربط: خلي تقدم واسم الجهاز زي ما هما، وهيتحفظوا على الحساب.
-      الاسم نفسه مبيتربطش غير لما يدوس سجّل اسمي. */
-   if(obj){
-    var aw=(obj.watch&&typeof obj.watch==="object")?obj.watch:{};
-    if(Object.keys(aw).length>Object.keys(WATCH||{}).length){WATCH=aw;FAV=Array.isArray(obj.fav)?obj.fav.slice():FAV;LAST=obj.last||LAST;BASE=Number(obj.base)||BASE}
-   }
-  }else{
-   WATCH=(obj&&obj.watch&&typeof obj.watch==="object")?obj.watch:{};
-   FAV=(obj&&Array.isArray(obj.fav))?obj.fav.slice():[];
-   LAST=(obj&&obj.last)?obj.last:null;
-   BASE=Number(obj&&obj.base)||0;
-   if(!localIsMine)NAME="";
+   NAME=obj.name?String(obj.name):(localIsMine?NAME:"");
   }
-  GLINKED=!!(obj&&obj.name);
+  GLINKED=!!(obj&&obj.v>=5&&obj.name);
   GAUTH_READY=true;
   lsSet("dkName",NAME||"");lsSet("dkOwner",GLINKED?id:"");lsSet("dkPushed","");lsSet("dkSyncSig","");
   saveState();
@@ -655,16 +687,62 @@ function signInGoogle(){
   window.alert("مش قادر أفتح دخول جوجل، حاول تاني.");
  });
 }
+
+function wireAccount(){
+ var bar=document.querySelector(".bar .l");if(!bar)return;
+ var fs=document.getElementById("btnFs"),tb=document.querySelector(".themebar"),fsm=document.getElementById("fsMenu");
+ if(fs&&tb&&fs.parentNode!==tb)tb.appendChild(fs);
+ if(fsm&&tb&&fsm.parentNode!==tb)tb.appendChild(fsm);
+ var mn=document.getElementById("btnMenu"),sr=document.getElementById("btnSearch");
+ var btn=document.getElementById("btnAccount");
+ if(!btn){
+  btn=document.createElement("button");btn.id="btnAccount";btn.type="button";btn.className="iconbtn";
+  btn.setAttribute("aria-label","الحساب");
+  btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
+  bar.appendChild(btn);
+  var menu=document.createElement("div");menu.id="acctMenu";
+  menu.style.cssText="position:fixed;top:64px;left:12px;right:auto;z-index:999;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:200px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:none";
+  document.body.appendChild(menu);
+  btn.onclick=function(){
+   menu.innerHTML="";
+   var hi=document.createElement("div");
+   hi.textContent=GUSER?("مرحباً"+(NAME?" "+NAME:"")):"مرحباً";
+   hi.style.cssText="font-weight:800;color:var(--brown);margin-bottom:10px";
+   menu.appendChild(hi);
+   if(GUSER&&GLINKED){
+    var ren=document.createElement("button");ren.type="button";ren.className="btn sm";
+    ren.textContent="تغيير الاسم";ren.style.cssText="display:block;margin-bottom:10px;background:transparent;border:2px solid #c5ae68;color:#6b4423";
+    ren.onclick=function(){menu.style.display="none";BOARDEDIT=true;CUR="board";location.hash="board";render();window.scrollTo(0,0)};
+    menu.appendChild(ren);
+   }
+   var act=document.createElement("button");act.type="button";act.className="btn sm";
+   act.textContent=GUSER?"تسجيل الخروج":"الدخول بحساب جوجل";
+   act.onclick=function(){menu.style.display="none";if(GUSER)signOutGoogle();else signInGoogle()};
+   menu.appendChild(act);
+   menu.style.display=(menu.style.display==="none")?"block":"none";
+  };
+  document.addEventListener("click",function(e){if(menu.style.display!=="none"&&!menu.contains(e.target)&&e.target!==btn&&!btn.contains(e.target))menu.style.display="none"});
+ }
+ if(sr)bar.appendChild(sr);
+ bar.appendChild(btn);
+ if(mn)bar.appendChild(mn);
+}
 function signOutGoogle(){
- if(!window.confirm("هتخرج من حساب جوجل على الجهاز ده، واسمك وتقدمك هيتشالوا من المتصفح ده بس. هيرجعوا لما تدخل بحسابك تاني."))return;
+ if(!window.confirm("هتخرج من حساب جوجل. إنجازاتك هتفضل محفوظة على حسابك، ولما تدخل تاني هتكتب اسمك وتسجّله من جديد."))return;
+ var outName=NAME,wasLinked=GLINKED;
+ GLINKED=false;
  retrySync(2).then(function(saved){
-  if(!saved&&!window.confirm("مش قادر أحفظ تقدمك على حسابك دلوقتي. لو خرجت دلوقتي ممكن آخر تقدم يضيع. تخرج برضه؟"))return;
+  if(!saved&&!window.confirm("مش قادر أحفظ تقدمك على حسابك دلوقتي. لو خرجت دلوقتي ممكن آخر تقدم يضيع. تخرج برضه؟")){GLINKED=wasLinked;render();return}
   var done=function(){
-   GUSER=null;GLOADED="";GLINKED=false;NAME="";WATCH={};FAV=[];LAST=null;BASE=0;
+   GUSER=null;GLOADED="";GLINKED=false;BOARDEDIT=false;BOARD_OLD="";NAME="";WATCH={};FAV=[];LAST=null;BASE=0;
    lsSet("dkName","");lsSet("dkOwner","");lsSet("dkPushed","");lsSet("dkSyncSig","");
    saveState();render();
   };
-  if(SB)SB.auth.signOut().then(done).catch(done);else done();
+  var finishOut=function(){if(SB)SB.auth.signOut().then(done).catch(done);else done()};
+  if(outName&&wasLinked){
+   var delOut=function(n){return shDelName(outName).then(function(ok){if(ok||n<=1)return ok;return new Promise(function(r){setTimeout(r,1200)}).then(function(){return delOut(n-1)})})};
+   delOut(3).then(finishOut).catch(finishOut);
+  }else finishOut();
  });
 }
 shInit();
@@ -675,7 +753,7 @@ function loadState(){
 function saveState(){if(GUSER){lsSet("dkWatch",{});lsSet("dkFav",[]);lsSet("dkLast",null);lsSet("dkBase",0);if(GLINKED)lsSet("dkOwner",GUSER.id)}else{lsSet("dkWatch",WATCH);lsSet("dkFav",FAV);lsSet("dkLast",LAST);lsSet("dkBase",BASE||0);lsSet("dkOwner","")}lsSet("dkSet",SET);scheduleSync()}
 function wireTheme(){
  var bd=$("btnDark");if(!bd)return;
- bd.innerHTML=(SET.dark?ICO.sun:ICO.moon)+"<span>"+(SET.dark?"الوضع النهاري":"الوضع الليلي")+"</span>";
+ bd.innerHTML=(SET.dark?ICO.sun:ICO.moon);
  bd.setAttribute("aria-pressed",String(SET.dark));
  bd.onclick=function(){SET.dark=!SET.dark;saveState();applySet()};
 }
@@ -812,7 +890,7 @@ function markSeen(it,ctx){
  var nx=null;
  if(ctx&&ctx.grp&&ctx.n>1&&ctx.ii<ctx.n-1){var n=ctx.grp.items[ctx.ii+1];nx={u:n.u,t:n.t||"",d:n.d||""}}
  LAST={u:it.u,t:it.t||(it.p&&it.p[0])||"",g:(ctx&&ctx.grp)?ctx.grp.g:"",s:(ctx&&ctx.sec)?ctx.sec.name:"",next:nx,ts:Date.now()};
- saveState();
+ saveState();shPushMe();
 }
 function durMin(it){
  if(it.dur==null||it.dur==="")return null;
@@ -1079,6 +1157,7 @@ var SHOW_GOOGLE_NOTICE=true; /* لما تفعيل جوجل يخلص خليها t
 function googleNoticeEl(board){
  if(!SHOW_GOOGLE_NOTICE||!GAUTH_READY)return null;
  if(GUSER&&GLINKED)return null;
+ if(GUSER&&GSNAPERR)return null;
  if(GUSER&&!GLINKED){
   var li0=el("li"),c0=el("div","hcard");
   c0.style.cssText="border:2px solid #b0522f;background:#fff6ec";
@@ -1185,9 +1264,9 @@ function renderSrc(){
 }
 
 /* ---------- شهادة التقدير ---------- */
-function certName(){return NAME||""}
+function certName(){return (GLINKED&&NAME)?NAME:""}
 function shCertMark(nm){
- if(!SH.on||!nm)return;
+ if(!SH.on||!nm||!GLINKED)return;
  shLoadBoard(function(rows){
   var me=null;(rows||[]).forEach(function(r){if(nameKey(r.name)===nameKey(nm))me=r});
   var done=me?me.done:0,c=CERTS[nameKey(nm)]||0;
@@ -1195,7 +1274,7 @@ function shCertMark(nm){
   try{
    var h=shHeaders();h["Prefer"]="return=minimal";
    fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,
-    body:JSON.stringify([{item_id:"cert|"+String(nm).replace(/\|/g," ")+"|"+(c+1)}])}).catch(function(){});
+    body:JSON.stringify([{item_id:"cert2|"+String(nm).replace(/\|/g," ")+"|"+(c+1)}])}).catch(function(){});
   }catch(e){}
  });
 }
@@ -1260,8 +1339,8 @@ function renderCert(){
  var hr=el("div","hrow");
  var dl=el("button","btn sm","تحميل الشهادة");dl.type="button";
  dl.onclick=function(){
-  var nm=NAME;
-  if(!nm){CUR="board";location.hash="board";render();window.scrollTo(0,0);return}
+  var nm=certName();
+  if(!nm||boardCount()<100){CUR="board";location.hash="board";render();window.scrollTo(0,0);return}
   drawCert(cv,nm);
   try{
    cv.toBlob(function(bl){
@@ -1285,7 +1364,6 @@ function renderCert(){
 
 function renderBoard(){
  ttl.textContent="لوحة الشرف";
- list.appendChild(el("li","hint2","أسمع ١٠٠ درس وخذ شهادة"));
  if(!SH.on){
   var c0=el("div","hcard");
   c0.appendChild(el("h4",null,"لوحة الشرف"));
@@ -1305,13 +1383,14 @@ function renderBoard(){
    var bigName=el("div",null,NAME);
    bigName.style.cssText="font-size:32px;font-weight:800;text-align:center;color:var(--brown);line-height:1.3;margin:4px 0 6px;word-break:break-word";
    top.appendChild(bigName);
-   var doneP=el("p","v2","خلصت "+ar(boardCount())+" درس.");
-   doneP.style.cssText="text-align:center;margin:0 0 6px";
-   top.appendChild(doneP);
+   var certP=el("p","v2","كمل ١٠٠ خطبة وخذ شهادة");
+   certP.style.cssText="text-align:center;margin:2px 0 6px";
+   top.appendChild(certP);
    var sg=el("div","statgrid");
    var sc1=el("div","statcard");sc1.appendChild(el("div","statnum",ar(boardCount())));sc1.appendChild(el("div","statlbl","دروس مكتملة"));sg.appendChild(sc1);
-   var left100=100-(boardCount()%100);
-   var sc2=el("div","statcard");sc2.appendChild(el("div","statnum",ar(left100)));sc2.appendChild(el("div","statlbl","باقي على الشهادة الجاية"));sg.appendChild(sc2);
+   var seriesDone=0;
+   DATA.forEach(function(sec){(sec.groups||[]).forEach(function(g){if(g.items&&g.items.length&&seenIn(g)===g.items.length)seriesDone++})});
+   var sc3=el("div","statcard");sc3.appendChild(el("div","statnum",ar(seriesDone)));sc3.appendChild(el("div","statlbl","سلاسل مكتملة"));sg.appendChild(sc3);
    top.appendChild(sg);
   }else{
    var writeName=el("div",null,"اكتب اسمك");
@@ -1353,7 +1432,7 @@ function renderBoard(){
     var oldName=BOARD_OLD||NAME;
     if(oldName&&nameKey(oldName)!==nameKey(v))BOARD_OLD=oldName;
     NAME=v;GLINKED=true;lsSet("dkName",NAME);lsSet("dkOwner",GUSER?GUSER.id:"");lsSet("dkPushed","");lsSet("dkCertName","");
-    shPushMe().then(function(boardOk){
+    shPushMe(true).then(function(boardOk){
      if(!boardOk){fail();return}
      /* الاسم نزل في القائمة، فالتسجيل نجح. حفظه على الحساب بيتحاول كذا مرة
         عشان الاسم ميفضلش في القائمة من غير ما يتربط بالحساب. */
@@ -1377,52 +1456,17 @@ function renderBoard(){
    hr.appendChild(cb2);
   }
   top.appendChild(hr);top.appendChild(bmsg);
- }else if(GUSER&&NAME&&GLINKED){
-  var hr2=el("div","hrow");
-  var eb=el("button","btn sm","تغيير الاسم");eb.type="button";
-  eb.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
-  eb.onclick=function(){BOARDEDIT=true;render()};
-  hr2.appendChild(eb);
-  var db=el("button","btn sm","حذف اسمي من اللوحة");db.type="button";
-  db.style.cssText="background:transparent;border:2px solid #b0522f;color:#8a3519";
-  db.onclick=function(){
-   if(!window.confirm("متأكد؟ اسمك هيتشال من لوحة الشرف. تقدّمك على حسابك هيفضل محفوظ، وتقدر تسجّل اسم جديد بعدين."))return;
-   var oldName=NAME;
-   db.disabled=true;
-   NAME="";GLINKED=false;lsSet("dkName","");lsSet("dkOwner","");lsSet("dkPushed","");lsSet("dkCertName","");BOARDEDIT=false;BOARD_OLD="";
-   pushSync().then(function(ok){
-    if(!ok){
-     NAME=oldName;GLINKED=true;lsSet("dkName",NAME);db.disabled=false;
-     window.alert("مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.");
-     return;
-    }
-    shDelName(oldName).then(function(ok2){
-     if(!ok2){
-      NAME=oldName;GLINKED=true;lsSet("dkName",NAME);db.disabled=false;pushSync();
-      window.alert("مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.");
-      return;
-     }
-     saveState();render();
-    });
-   });
-  };
-  hr2.appendChild(db);top.appendChild(hr2);
  }
  
 
- var grec=el("div","hrow");grec.style.cssText="margin-top:14px";
- if(GUSER){
-  var gob=el("button","btn sm","تسجيل الخروج");gob.type="button";
-  gob.style.cssText="background:transparent;border:2px solid #c5ae68;color:#6b4423";
-  gob.onclick=signOutGoogle;
-  grec.appendChild(gob);
- }else if(SHOW_GOOGLE_NOTICE&&GAUTH_READY){
+ if(!GUSER&&SHOW_GOOGLE_NOTICE&&GAUTH_READY){
+  var grec=el("div","hrow");grec.style.cssText="margin-top:14px";
   var gib=el("button","btn sm","الدخول بحساب جوجل");gib.type="button";
   gib.onclick=signInGoogle;
   grec.appendChild(gib);
+  top.appendChild(grec);
  }
  if(GUSER||SHOW_GOOGLE_NOTICE||!GAUTH_READY){
-  top.appendChild(grec);
   list.appendChild(el("li")).appendChild(top);
  }
  var li2=el("li");list.appendChild(li2);
@@ -1440,7 +1484,7 @@ function renderBoard(){
   }
   if(!rows.length&&!(NAME&&GLINKED)){li2.textContent="";return}
   var me=null;
-  rows.forEach(function(r){if(NAME&&nameKey(r.name)===nameKey(NAME))me=r});
+  rows.forEach(function(r){if(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME))me=r});
   if(me&&me.done>=100&&!document.getElementById("certBtn")){
    var cb=el("button","btn sm","استلم شهادتك");cb.id="certBtn";cb.type="button";
    cb.onclick=function(){CUR="cert";if(location.hash!=="#cert")location.hash="cert";render();window.scrollTo(0,0)};
@@ -1454,11 +1498,11 @@ function renderBoard(){
   }
   shown.forEach(function(r,i){
    var rank=i+1;
-   if(NAME&&nameKey(r.name)===nameKey(NAME)){
+   if(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME)){
     var ri=rows.findIndex(function(x){return nameKey(x.name)===nameKey(NAME)});
     if(ri>=0)rank=ri+1;
    }
-   var row=el("div","lbrow"+(NAME&&nameKey(r.name)===nameKey(NAME)?" me":""));
+   var row=el("div","lbrow"+(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME)?" me":""));
    row.appendChild(el("span","lbn",ar(rank)));
    row.appendChild(el("span","lbname",String(r.name||"")));
    if(CERTS[nameKey(r.name)]){
@@ -1568,7 +1612,7 @@ function renderSearch(q){
  list.appendChild(el("li","srch",hits.length?("لقيت "+ar(hits.length)+" نتيجة عن «"+q+"»"):"مفيش نتائج عن «"+q+"». جرّب كلمة تانية."));
  hits.forEach(function(x){x.showGrp=true;list.appendChild(cardEl(x))});
 }
-function render(){
+function render(){wireAccount();
  home.textContent="";list.textContent="";
  if(!DATA.length){ttl.textContent="لا توجد بيانات";list.appendChild(el("li","empty","مفيش بيانات لسه."));return}
  Array.prototype.forEach.call(side.children,function(b){b.setAttribute("aria-current",String(b.dataset.id===CUR))});
@@ -1663,7 +1707,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
 }).catch(function(){
  boot(FALLBACK);warnNote();
 });
-if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){applySet()})}else{applySet()}
+if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){applySet();wireAccount()})}else{applySet();wireAccount()}
 </script>
 <div class="vplayer" id="vplayer" hidden><div class="vtop"><button type="button" class="vclose" id="vclose" aria-label="إغلاق">×</button><b id="vtitle"></b></div><video id="vvid" controls playsinline preload="metadata"></video><iframe id="vframe" title="مشغّل الفيديو" allowfullscreen allow="autoplay; fullscreen" hidden></iframe></div>
 <footer><h3>صفحاتنا الرسمية</h3><div class="soc"><a href="https://t.me/Samehismail1" target="_blank" rel="noopener" aria-label="تيليجرام"><svg viewBox="0 0 24 24"><path d="M20.7 4.2 2.9 11.1c-.8.3-.8 1.4 0 1.7l4.5 1.6 1.7 5.3c.2.6.9.7 1.3.3l2.5-2.4 4.6 3.4c.6.4 1.4.1 1.6-.6L22 5.5c.2-.9-.5-1.5-1.3-1.3z"/></svg></a><a href="https://www.youtube.com/@DrSamehMohamedIsmail" target="_blank" rel="noopener" aria-label="يوتيوب"><svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.5 2.5 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/></svg></a><a href="https://www.facebook.com/share/16dKPrPUTK/" target="_blank" rel="noopener" aria-label="فيسبوك"><svg viewBox="0 0 24 24"><path d="M14 8.5V7c0-.6.4-1 1-1h2V3h-3a4 4 0 0 0-4 4v1.5H8V12h2v9h4v-9h2.7l.6-3.5z"/></svg></a><a href="https://www.instagram.com/d.smhmhmdsmyl?igsh=aWkwOWphbGhoeWlw" target="_blank" rel="noopener" aria-label="إنستجرام"><svg class="o" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg></a><a href="https://www.tiktok.com/@samehmohamedismail0?_r=1&amp;_t=ZS-91Vtk7OEBF9" target="_blank" rel="noopener" aria-label="تيك توك"><svg viewBox="0 0 24 24"><path d="M16.5 2h-3.2v13a2.7 2.7 0 1 1-2.7-2.7c.3 0 .6 0 .8.1V9.1a6 6 0 1 0 5.1 5.9V8.6A7.200 7.200 0 0 0 21 10V6.800a4.300 4.300 0 0 1-4.500-4.800z"/></svg></a></div><div class="themebar"><button type="button" id="btnDark" class="themebtn" aria-pressed="false" aria-label="الوضع الليلي"></button></div>جميع الحقوق محفوظة</footer>
