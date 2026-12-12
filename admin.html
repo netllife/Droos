@@ -1279,8 +1279,13 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  function load(){
   box.textContent="";
   box.appendChild(E("div","empty","بيتحمّل..."));
-  Promise.all([ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert3|*")]).then(function(r){
-   if(!r[0]){
+  var profP=fetch(U+"/rest/v1/profiles?select=id,name,done,cert,updated_at&order=done.desc&limit=500",{headers:H()})
+   .then(function(r){if(!r.ok)throw 0;return r.json()})
+   .then(function(rows){return Array.isArray(rows)?rows:undefined})
+   .catch(function(){return undefined});
+  Promise.all([profP,ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert3|*")]).then(function(all){
+   var prows=all[0],entries=all[1],dels=all[2],certRows=all[3];
+   if(prows===undefined&&!entries){
     box.textContent="";
     box.appendChild(E("div","empty","مش قادر أوصل للسيرفر. اتأكد إن النت شغال وافتح الأدمن من لينك الموقع."));
     var rtry=E("button","btn small","حاول تاني");rtry.type="button";
@@ -1289,31 +1294,39 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
     return;
    }
    var dead={},best={},cert={};
-   (r[1]||[]).forEach(function(x){
+   (dels||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
     if(p[0]!=="b2del"||p.length<3)return;
-    var k=nameKey(p.slice(1,p.length-1).join("|")),t=Date.parse(x.last_click||"")||0;
-    if(!k)return;
-    if(!(k in dead)||t>dead[k])dead[k]=t;
+    var k=nameKey(p.slice(1,p.length-1).join("|"));
+    var t=Math.max(Date.parse(x.last_click||"")||0,parseInt(p[p.length-1],10)||0);
+    if(k&&(!(k in dead)||t>dead[k]))dead[k]=t;
    });
-   (r[0]||[]).forEach(function(x){
+   (entries||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
     if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g3")return;
     var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
     if(!n||!k||isNaN(d)||d<0)return;
     var t=Date.parse(x.last_click||"")||0;
     if(dead[k]&&t<=dead[k])return;
-    if(!best[k]||t>best[k].when||(t===best[k].when&&d>best[k].done))best[k]={name:n,done:d,when:t};
+    if(!best[k]||t>best[k].when||(t===best[k].when&&d>best[k].done))best[k]={name:n,done:d,cert:0,when:t};
    });
-   (r[2]||[]).forEach(function(x){
+   (certRows||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
     if(p[0]!=="cert3"||p.length<3)return;
     var k=nameKey(p.slice(1,p.length-1).join("|")),v=parseInt(p[p.length-1],10);
     if(!k||isNaN(v))return;
     if(!cert[k]||v>cert[k])cert[k]=v;
    });
+   (prows||[]).forEach(function(r){
+    if(!r||!r.name)return;
+    var k=nameKey(r.name),when=Date.parse(r.updated_at||"")||0;
+    if(!k)return;
+    if((Number(r.cert)||0)>(cert[k]||0))cert[k]=Number(r.cert)||0;
+    if(dead[k]&&when<=dead[k]){delete best[k];return}
+    if(!best[k]||when>=best[k].when)best[k]={id:r.id,name:String(r.name),done:Number(r.done)||0,cert:0,when:when};
+   });
    var rows=[];
-   for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))rows.push({name:best[n2].name,done:best[n2].done,cert:cert[n2]||0});
+   for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2)){best[n2].cert=cert[n2]||0;rows.push(best[n2])}
    rows.sort(function(a,b){return b.done-a.done||a.name.localeCompare(b.name,"ar")});
    paint(rows);
   });
@@ -1350,7 +1363,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    var row=E("div","item");
    var m=E("div","it-main");
    m.appendChild(E("div","it-title",(i+1)+". "+r.name));
-   m.appendChild(E("div","it-meta",r.done+" درس"+(r.cert?" — شهادات: "+r.cert:"")));
+   m.appendChild(E("div","it-meta",r.done+" درس"+(r.cert?" — شهادات: "+r.cert:"")+(r.email?" — "+r.email:"")));
    row.appendChild(m);
    var a=E("div","it-actions");
    var rf=E("button","btn small","تحديث");rf.type="button";
@@ -1365,7 +1378,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    var row=E("div","item");
    var m=E("div","it-main");
    m.appendChild(E("div","it-title",(i+1)+". "+r.name));
-   m.appendChild(E("div","it-meta",r.done+" درس"+(r.cert?" — شهادات: "+r.cert:"")));
+   m.appendChild(E("div","it-meta",r.done+" درس"+(r.cert?" — شهادات: "+r.cert:"")+(r.email?" — "+r.email:"")));
    row.appendChild(m);
    var a=E("div","it-actions");
    var del=E("button","btn small danger","حذف من اللوحة");del.type="button";
