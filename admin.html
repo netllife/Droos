@@ -386,6 +386,121 @@ function showLast(list){
  if(list&&list.length)card.scrollIntoView({behavior:"smooth",block:"center"});
 }
 
+
+/* ---------- النقل بين الأقسام والمجموعات ---------- */
+function movePanelStyle(el){el.style.cssText="background:#fffaf0;border:1px solid var(--line,#d2bc84);border-radius:12px;padding:12px;margin:8px 0"}
+function moveSelect(){var sel=document.createElement("select");sel.style.cssText="font:inherit;font-size:15px;padding:8px 10px;border:2px solid var(--line,#d2bc84);border-radius:10px;background:#fffefa;max-width:100%";return sel}
+function moveInput(ph){var i=document.createElement("input");i.type="text";i.placeholder=ph;i.style.cssText="font:inherit;font-size:15px;padding:8px 10px;border:2px solid var(--line,#d2bc84);border-radius:10px;background:#fffefa;max-width:100%";return i}
+function moveLabel(t){var l=document.createElement("div");l.textContent=t;l.style.cssText="font-weight:700;margin:8px 0 4px";return l}
+function ensureGroup(sec,name){
+ var g=null;
+ sec.groups.forEach(function(x){if(!g&&nrm(x.g)===nrm(name))g=x});
+ if(!g){g={g:name,items:[]};sec.groups.push(g)}
+ return g;
+}
+function openMoveItem(si,gi,ii,row){
+ var old=document.getElementById("movePanel");if(old)old.remove();
+ var sec=DATA[si],grp=sec.groups[gi],it=grp.items[ii];
+ var panel=document.createElement("div");panel.id="movePanel";movePanelStyle(panel);
+ var title=document.createElement("div");
+ title.textContent="نقل: "+(it.t||it.u);
+ title.style.cssText="font-weight:800;margin-bottom:4px";
+ panel.appendChild(title);
+ panel.appendChild(moveLabel("القسم اللي هيتنقل ليه"));
+ var secSel=moveSelect();
+ DATA.forEach(function(x){var o=document.createElement("option");o.value=x.id;o.textContent=x.name;secSel.appendChild(o)});
+ var oNew=document.createElement("option");oNew.value="__new";oNew.textContent="+ قسم جديد";secSel.appendChild(oNew);
+ secSel.value=sec.id;
+ panel.appendChild(secSel);
+ var newSecInp=moveInput("اسم القسم الجديد");newSecInp.style.display="none";newSecInp.style.marginTop="6px";
+ panel.appendChild(newSecInp);
+ panel.appendChild(moveLabel("المجموعة"));
+ var grpSel=moveSelect();
+ panel.appendChild(grpSel);
+ var newGrpInp=moveInput("اسم المجموعة الجديدة");newGrpInp.style.display="none";newGrpInp.style.marginTop="6px";
+ panel.appendChild(newGrpInp);
+ var fillGroups=function(){
+  grpSel.textContent="";
+  var target=findSec(secSel.value);
+  if(target)(target.groups||[]).forEach(function(g){var o=document.createElement("option");o.value=g.g;o.textContent=g.g;grpSel.appendChild(o)});
+  var o=document.createElement("option");o.value="__new";o.textContent="+ مجموعة جديدة";grpSel.appendChild(o);
+  if(target===sec)grpSel.value=grp.g;
+  newGrpInp.style.display=(grpSel.value==="__new")?"":"none";
+ };
+ secSel.onchange=function(){newSecInp.style.display=(secSel.value==="__new")?"":"none";fillGroups()};
+ grpSel.onchange=function(){newGrpInp.style.display=(grpSel.value==="__new")?"":"none";if(grpSel.value==="__new")newGrpInp.focus()};
+ fillGroups();
+ var rowBtns=document.createElement("div");rowBtns.style.cssText="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap";
+ var ok=document.createElement("button");ok.type="button";ok.className="btn small";ok.textContent="نقل هنا";
+ var cancel=document.createElement("button");cancel.type="button";cancel.className="btn small ghost";cancel.textContent="إلغاء";
+ cancel.onclick=function(){panel.remove()};
+ ok.onclick=function(){
+  var target;
+  if(secSel.value==="__new"){
+   var nm=newSecInp.value.replace(/\s+/g," ").trim();
+   if(!nm){newSecInp.focus();return}
+   target=secByName(nm)||null;
+   if(!target){target={id:newId(),name:nm,groups:[]};DATA.push(target)}
+  }else target=findSec(secSel.value);
+  if(!target)return;
+  var grpName=(grpSel.value==="__new")?newGrpInp.value.replace(/\s+/g," ").trim():grpSel.value;
+  if(!grpName){newGrpInp.focus();return}
+  if(target===sec&&nrm(grpName)===nrm(grp.g)){panel.remove();setMsg("الدرس أصلًا في نفس القسم والمجموعة.","");return}
+  if(!confirm("تنقل الدرس ده لقسم «"+target.name+"» مجموعة «"+grpName+"»؟"))return;
+  var dest=ensureGroup(target,grpName);
+  grp.items.splice(ii,1);
+  if(!grp.items.length)sec.groups.splice(sec.groups.indexOf(grp),1);
+  dest.items.push(it);
+  setDirty(true);render();
+  setMsg("تم نقل الدرس لقسم «"+target.name+"» مجموعة «"+grpName+"». الحفظ: نزّل data.json الكامل وارفعه مكان القديم، لأن النقل تعديل على القديم وextra.json مش بيحفظه.","ok");
+ };
+ rowBtns.appendChild(ok);rowBtns.appendChild(cancel);panel.appendChild(rowBtns);
+ row.parentNode.insertBefore(panel,row.nextSibling);
+ panel.scrollIntoView({behavior:"smooth",block:"center"});
+}
+function openMoveGroup(si,gi,anchor){
+ var old=document.getElementById("movePanel");if(old)old.remove();
+ var sec=DATA[si],grp=sec.groups[gi];
+ var panel=document.createElement("div");panel.id="movePanel";movePanelStyle(panel);
+ var title=document.createElement("div");
+ title.textContent="نقل مجموعة «"+grp.g+"» كلها ("+grp.items.length+" درس) لقسم تاني";
+ title.style.cssText="font-weight:800;margin-bottom:4px";
+ panel.appendChild(title);
+ panel.appendChild(moveLabel("القسم اللي هتتنقل ليه"));
+ var secSel=moveSelect();
+ DATA.forEach(function(x){if(x!==sec){var o=document.createElement("option");o.value=x.id;o.textContent=x.name;secSel.appendChild(o)}});
+ var oNew=document.createElement("option");oNew.value="__new";oNew.textContent="+ قسم جديد";secSel.appendChild(oNew);
+ panel.appendChild(secSel);
+ var newSecInp=moveInput("اسم القسم الجديد");newSecInp.style.display="none";newSecInp.style.marginTop="6px";
+ panel.appendChild(newSecInp);
+ secSel.onchange=function(){newSecInp.style.display=(secSel.value==="__new")?"":"none";if(secSel.value==="__new")newSecInp.focus()};
+ var rowBtns=document.createElement("div");rowBtns.style.cssText="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap";
+ var ok=document.createElement("button");ok.type="button";ok.className="btn small";ok.textContent="نقل المجموعة هنا";
+ var cancel=document.createElement("button");cancel.type="button";cancel.className="btn small ghost";cancel.textContent="إلغاء";
+ cancel.onclick=function(){panel.remove()};
+ ok.onclick=function(){
+  var target;
+  if(secSel.value==="__new"){
+   var nm=newSecInp.value.replace(/\s+/g," ").trim();
+   if(!nm){newSecInp.focus();return}
+   target=secByName(nm)||null;
+   if(!target){target={id:newId(),name:nm,groups:[]};DATA.push(target)}
+  }else target=findSec(secSel.value);
+  if(!target||target===sec)return;
+  if(!confirm("تنقل مجموعة «"+grp.g+"» كلها لقسم «"+target.name+"»؟"))return;
+  sec.groups.splice(sec.groups.indexOf(grp),1);
+  var dest=null;
+  target.groups.forEach(function(x){if(!dest&&nrm(x.g)===nrm(grp.g))dest=x});
+  if(dest)dest.items=dest.items.concat(grp.items);
+  else target.groups.push(grp);
+  setDirty(true);render();
+  setMsg("تم نقل مجموعة «"+grp.g+"» لقسم «"+target.name+"». الحفظ: نزّل data.json الكامل وارفعه مكان القديم، لأن النقل تعديل على القديم وextra.json مش بيحفظه.","ok");
+ };
+ rowBtns.appendChild(ok);rowBtns.appendChild(cancel);panel.appendChild(rowBtns);
+ anchor.parentNode.insertBefore(panel,anchor.nextSibling);
+ panel.scrollIntoView({behavior:"smooth",block:"center"});
+}
+
 function renderList(){
  var box=$("listBox");box.textContent="";
  if(!DATA.length){var p=document.createElement("div");p.className="empty";p.textContent="مفيش روابط لسه. أضف أول رابط من الفورم اللي فوق.";box.appendChild(p);return}
@@ -435,7 +550,11 @@ function renderList(){
     };
     inp.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()});
    }})(s,g);
-   gh.appendChild(rb);gb.appendChild(gh);
+   gh.appendChild(rb);
+   var mg=document.createElement("button");mg.type="button";mg.className="btn small ghost";mg.textContent="نقل المجموعة";
+   mg.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:6px";
+   mg.onclick=(function(si2,gi2,gb2){return function(){openMoveGroup(si2,gi2,gb2)}})(si,gi,gb);
+   gh.appendChild(mg);gb.appendChild(gh);
    g.items.forEach(function(it,ii){
     var row=document.createElement("div");row.className="item";
     var main=document.createElement("div");main.className="it-main";
@@ -449,7 +568,9 @@ function renderList(){
     be.onclick=function(){startEdit(si,gi,ii)};
     var bd=document.createElement("button");bd.type="button";bd.className="btn small danger";bd.textContent="حذف";
     bd.onclick=function(){removeItem(si,gi,ii)};
-    acts.appendChild(be);acts.appendChild(bd);row.appendChild(acts);
+    var bm=document.createElement("button");bm.type="button";bm.className="btn small ghost";bm.textContent="نقل";
+    bm.onclick=(function(si2,gi2,ii2,row2){return function(){openMoveItem(si2,gi2,ii2,row2)}})(si,gi,ii,row);
+    acts.appendChild(be);acts.appendChild(bm);acts.appendChild(bd);row.appendChild(acts);
     gb.appendChild(row);
    });
    sb.appendChild(gb);
@@ -1388,5 +1509,5 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  load();
 })();
 </script>
-<p style="text-align:center;opacity:.6;font-size:13px">نسخة الأدمن: تسجيل الإيميل — ١٢ ديسمبر</p>
+<p style="text-align:center;opacity:.6;font-size:13px">نسخة الأدمن: لوحة الحسابات فقط — ١٢ ديسمبر</p>
 </body></html>
