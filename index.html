@@ -402,12 +402,12 @@ function shLoadRank(cb){
 function boardCount(){return Object.keys(WATCH).length+(BASE||0)}
 function shPushMe(){
  if(!SH.on||!NAME||!GUSER||!GLINKED)return Promise.resolve(false);
- var d=boardCount(),sig="b4|"+NAME+"|"+d;
+ var d=boardCount(),sig="b2g|"+NAME+"|"+d;
  try{if(lsGet("dkPushed","")===sig)return Promise.resolve(true)}catch(e){}
  try{
   var h=shHeaders();h["Prefer"]="return=minimal";
   return fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,
-   body:JSON.stringify([{item_id:"b4|"+NAME.replace(/\|/g," ")+"|"+d}])})
+   body:JSON.stringify([{item_id:"b2|"+NAME.replace(/\|/g," ")+"|"+d+"|g"}])})
    .then(function(r){if(r.ok)lsSet("dkPushed",sig);return r.ok})
    .catch(function(){return false});
  }catch(e){return Promise.resolve(false)}
@@ -429,7 +429,7 @@ function shDelName(n){
 }
 function shLoadBoard(cb){
  if(!SH.on){cb(null);return}
- Promise.all([shFetchIds("like.b4|*"),shFetchIds("like.b2del|*"),shFetchIds("like.cert|*")]).then(function(res){
+ Promise.all([shFetchIds("like.b2|*"),shFetchIds("like.b2del|*"),shFetchIds("like.cert|*")]).then(function(res){
   if(!res[0]){cb(null);return}
   var dead={},best={},cert={};
   (res[1]||[]).forEach(function(r){
@@ -441,8 +441,8 @@ function shLoadBoard(cb){
   });
   (res[0]||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
-   if(p.length<3||p[0]!=="b4")return;
-   var n=p.slice(1,p.length-1).join("|").trim(),d=parseInt(p[p.length-1],10),k=nameKey(n);
+   if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g")return;
+   var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
    if(!n||!k||isNaN(d)||d<0)return;
    var t=Date.parse(r.last_click||"")||0;
    if(dead[k]&&t<=dead[k])return;

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<!-- This site is hosted on Netlify. Anyone can build and deploy a site
-     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=d8266c13-58b4-40f8-8b90-c85330697f22
-     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>إدارة الروابط — دروس وخطب</title>
 <style>
 :root{--brown:#956535;--head:#6b4423;--soft:#5a4430;--deep:#5c3a1b;--gold:#c5ae68;--gold2:#e8d28a;--cream:#fcf5e3;--ink:#2e1c0c;--card:#fffaf0;--line:#d2bc84}
@@ -89,6 +89,11 @@ textarea{min-height:88px;resize:vertical}
 .bulkbar{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:14px}
 .bulkbar .fld{min-width:210px;flex:1}
 .summary{font-size:16px;font-weight:700;color:var(--head);margin:12px 0 2px}
+html,body{overflow-x:clip;max-width:100%}
+input,button,select,textarea{max-width:100%}
+.item{flex-wrap:wrap}.it-actions{flex-wrap:wrap}
+.it-title,.it-meta{overflow-wrap:anywhere}
+.bulkbar .fld{min-width:min(210px,100%)}
 </style></head>
 <body>
 
@@ -1265,40 +1270,49 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  }
  function ins(id){
   var h=H();h["Prefer"]="return=minimal";
-  return fetch(U+"/rest/v1/clicks",{method:"POST",headers:h,body:JSON.stringify([{item_id:id}])});
+  return fetch(U+"/rest/v1/clicks",{method:"POST",headers:h,body:JSON.stringify([{item_id:id}])})
+   .then(function(r){if(!r.ok)throw 0;return r});
  }
+ function nameKey(v){return nrm(String(v||"").replace(/\|/g," ")).replace(/\s+/g," ").trim()}
  function E(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
  function load(){
   box.textContent="";
   box.appendChild(E("div","empty","بيتحمّل..."));
-  Promise.all([ids("like.b4|*"),ids("like.b2del|*"),ids("like.cert|*")]).then(function(r){
-   if(!r[0]){box.textContent="";box.appendChild(E("div","empty","مش قادر أوصل للسيرفر. افتح الأدمن من لينك الموقع."));return}
-   var dead={},best={},when={},cert={};
+  Promise.all([ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert|*")]).then(function(r){
+   if(!r[0]){
+    box.textContent="";
+    box.appendChild(E("div","empty","مش قادر أوصل للسيرفر. اتأكد إن النت شغال وافتح الأدمن من لينك الموقع."));
+    var rtry=E("button","btn small","حاول تاني");rtry.type="button";
+    rtry.onclick=function(){load()};
+    box.appendChild(rtry);
+    return;
+   }
+   var dead={},best={},cert={};
    (r[1]||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
     if(p[0]!=="b2del"||p.length<3)return;
-    var k=p.slice(1,p.length-1).join("|").trim(),t=Date.parse(x.last_click||"")||0;
+    var k=nameKey(p.slice(1,p.length-1).join("|")),t=Date.parse(x.last_click||"")||0;
     if(!k)return;
     if(!(k in dead)||t>dead[k])dead[k]=t;
    });
    (r[0]||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
-    if(p.length<3||p[0]!=="b4")return;
-    var n=p.slice(1,p.length-1).join("|").trim(),d=parseInt(p[p.length-1],10);
-    if(!n||isNaN(d))return;
+    if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g")return;
+    var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
+    if(!n||!k||isNaN(d)||d<0)return;
     var t=Date.parse(x.last_click||"")||0;
-    if(dead[n]&&t<=dead[n])return;
-    if(!(n in best)||t>(when[n]||0)){best[n]=d;when[n]=t}
+    if(dead[k]&&t<=dead[k])return;
+    if(!best[k]||t>best[k].when||(t===best[k].when&&d>best[k].done))best[k]={name:n,done:d,when:t};
    });
    (r[2]||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
     if(p[0]!=="cert"||p.length<3)return;
-    var n=p.slice(1,p.length-1).join("|").trim(),k=parseInt(p[p.length-1],10);
-    if(!n||isNaN(k))return;
-    if(!cert[n]||k>cert[n])cert[n]=k;
+    var k=nameKey(p.slice(1,p.length-1).join("|")),v=parseInt(p[p.length-1],10);
+    if(!k||isNaN(v))return;
+    if(!cert[k]||v>cert[k])cert[k]=v;
    });
    var rows=[];
-   for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))rows.push({name:n2,done:best[n2],cert:cert[n2]||0});
+   for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))rows.push({name:best[n2].name,done:best[n2].done,cert:cert[n2]||0});
    rows.sort(function(a,b){return b.done-a.done||a.name.localeCompare(b.name,"ar")});
    paint(rows);
   });
@@ -1321,7 +1335,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
     var b=E("button","btn small","تسليم الشهادة");b.type="button";
     b.onclick=function(){
      b.disabled=true;
-     ins("cert|"+r.name.replace(/\|/g," ")+"|"+(r.cert+1)).then(function(){load()}).catch(function(){b.disabled=false});
+     ins("cert|"+r.name.replace(/\|/g," ")+"|"+(r.cert+1)).then(function(){load()}).catch(function(){b.disabled=false;alert("مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.")});
     };
     a.appendChild(b);row.appendChild(a);
     c.appendChild(row);
@@ -1357,7 +1371,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    del.onclick=function(){
     if(!confirm("متأكد إنك عايز تحذف \""+r.name+"\" من لوحة الشرف؟"))return;
     del.disabled=true;
-    ins("b2del|"+r.name.replace(/\|/g," ")+"|"+Date.now()).then(function(){load()}).catch(function(){del.disabled=false});
+    ins("b2del|"+r.name.replace(/\|/g," ")+"|"+Date.now()).then(function(){load()}).catch(function(){del.disabled=false;alert("مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.")});
    };
    a.appendChild(del);row.appendChild(a);
    box.appendChild(row);
@@ -1367,4 +1381,3 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
 })();
 </script>
 </body></html>
-<script async src="/.netlify/scripts/hud?variant=public" data-nf-variant="public" data-netlify-site-id="d8266c13-58b4-40f8-8b90-c85330697f22" data-app-host="app.netlify.com" data-account-tier="free"></script>
