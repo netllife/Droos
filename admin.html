@@ -1279,13 +1279,15 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  function load(){
   box.textContent="";
   box.appendChild(E("div","empty","بيتحمّل..."));
+  /* لوحة الشرف تعرض فقط الأسماء المسجلة بحساب في جدول profiles.
+     لا رجوع ولا دمج مع القائمة القديمة. */
   var profP=fetch(U+"/rest/v1/profiles?select=id,name,done,cert,updated_at&order=done.desc&limit=500",{headers:H()})
    .then(function(r){if(!r.ok)throw 0;return r.json()})
    .then(function(rows){return Array.isArray(rows)?rows:undefined})
    .catch(function(){return undefined});
-  Promise.all([profP,ids("like.b2|*"),ids("like.b2del|*"),ids("like.cert3|*")]).then(function(all){
-   var prows=all[0],entries=all[1],dels=all[2],certRows=all[3];
-   if(prows===undefined&&!entries){
+  Promise.all([profP,ids("like.b2del|*"),ids("like.cert3|*")]).then(function(all){
+   var prows=all[0],dels=all[1],certRows=all[2];
+   if(prows===undefined){
     box.textContent="";
     box.appendChild(E("div","empty","مش قادر أوصل للسيرفر. اتأكد إن النت شغال وافتح الأدمن من لينك الموقع."));
     var rtry=E("button","btn small","حاول تاني");rtry.type="button";
@@ -1293,22 +1295,13 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
     box.appendChild(rtry);
     return;
    }
-   var dead={},best={},cert={};
+   var dead={},cert={};
    (dels||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
     if(p[0]!=="b2del"||p.length<3)return;
     var k=nameKey(p.slice(1,p.length-1).join("|"));
     var t=Math.max(Date.parse(x.last_click||"")||0,parseInt(p[p.length-1],10)||0);
     if(k&&(!(k in dead)||t>dead[k]))dead[k]=t;
-   });
-   (entries||[]).forEach(function(x){
-    var p=String(x.item_id||"").split("|");
-    if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g3")return;
-    var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
-    if(!n||!k||isNaN(d)||d<0)return;
-    var t=Date.parse(x.last_click||"")||0;
-    if(dead[k]&&t<=dead[k])return;
-    if(!best[k]||t>best[k].when||(t===best[k].when&&d>best[k].done))best[k]={name:n,done:d,cert:0,when:t};
    });
    (certRows||[]).forEach(function(x){
     var p=String(x.item_id||"").split("|");
@@ -1317,12 +1310,13 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
     if(!k||isNaN(v))return;
     if(!cert[k]||v>cert[k])cert[k]=v;
    });
-   (prows||[]).forEach(function(r){
+   var best={};
+   prows.forEach(function(r){
     if(!r||!r.name)return;
     var k=nameKey(r.name),when=Date.parse(r.updated_at||"")||0;
     if(!k)return;
     if((Number(r.cert)||0)>(cert[k]||0))cert[k]=Number(r.cert)||0;
-    if(dead[k]&&when<=dead[k]){delete best[k];return}
+    if(dead[k]&&when<=dead[k])return;
     if(!best[k]||when>=best[k].when)best[k]={id:r.id,name:String(r.name),done:Number(r.done)||0,cert:0,when:when};
    });
    var rows=[];

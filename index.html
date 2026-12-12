@@ -415,24 +415,22 @@ function shLoadRank(cb){
 }
 function boardCount(){return Object.keys(WATCH).length+(BASE||0)}
 function shNameDeleted(n){
- /* هل الأدمن حذف الاسم ده بعد آخر مرة نزل فيها في القائمة؟ */
- var clean=String(n).replace(/\|/g," ");
- return Promise.all([shFetchIds("like.b2|"+clean+"|*"),shFetchIds("like.b2del|"+clean+"|*")]).then(function(res){
-  if(!res[0]||!res[1])return false;
-  var lastEntry=0,lastDel=0;
-  res[0].forEach(function(r){
-   var p=String(r.item_id||"").split("|");
-   if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g3")return;
-   if(nameKey(p.slice(1,p.length-2).join("|"))!==nameKey(n))return;
-   var t=Date.parse(r.last_click||"")||0;if(t>lastEntry)lastEntry=t;
-  });
+ /* الاسم محذوف لو حذف الأدمن/الحساب (b2del) أحدث من آخر تحديث لصف الحساب في profiles */
+ return Promise.all([
+  new Promise(function(res){profLoadBoard(function(r){res(r)})}),
+  shFetchIds("like.b2del|"+String(n).replace(/\|/g," ")+"|*")
+ ]).then(function(res){
+  if(res[0]===undefined||!res[1])return false;
+  var when=0,lastDel=0;
+  res[0].forEach(function(r){if(nameKey(r.name)===nameKey(n)&&r.when>when)when=r.when});
   res[1].forEach(function(r){
    var p=String(r.item_id||"").split("|");
    if(p[0]!=="b2del"||p.length<3)return;
    if(nameKey(p.slice(1,p.length-1).join("|"))!==nameKey(n))return;
-   var t=Date.parse(r.last_click||"")||0;if(t>lastDel)lastDel=t;
+   var t=Math.max(Date.parse(r.last_click||"")||0,parseInt(p[p.length-1],10)||0);
+   if(t>lastDel)lastDel=t;
   });
-  return lastDel>lastEntry;
+  return lastDel>when;
  }).catch(function(){return false});
 }
 
@@ -478,21 +476,14 @@ function profFetchMine(){
 }
 function shPushMe(force){
  if(!SH.on||!NAME||!GUSER||!GLINKED)return Promise.resolve(false);
- var d=boardCount(),sig="b2g|"+NAME+"|"+d;
+ var d=boardCount(),sig="prof|"+NAME+"|"+d;
  try{if(!force&&lsGet("dkPushed","")===sig)return Promise.resolve(true)}catch(e){}
  var doPush=function(){
-  try{
-   var h=shHeaders();h["Prefer"]="return=minimal";
-   profUpsert();
-   return fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,
-    body:JSON.stringify([{item_id:"b2|"+NAME.replace(/\|/g," ")+"|"+d+"|g3"}])})
-    .then(function(r){if(r.ok)lsSet("dkPushed",sig);return r.ok})
-    .catch(function(){return false});
-  }catch(e){return Promise.resolve(false)}
+  return profUpsert().then(function(ok){if(ok)lsSet("dkPushed",sig);return ok});
  };
  if(force)return doPush();
  /* من غير force: لو الأدمن حذف الاسم، ما يرجعش لوحده بمجرد فتح الموقع أو إكمال درس.
-    صاحبه يرجع يسجّل بنفسه من خانة اكتب اسمك، وتقدمه على حسابه زي ما هو. */
+    صاحبه يرجع يسجّل بنفسه، وتقدمه على حسابه زي ما هو. */
  return shNameDeleted(NAME).then(function(deleted){
   if(!deleted)return doPush();
   GLINKED=false;lsSet("dkOwner","");lsSet("dkPushed","");
@@ -517,28 +508,21 @@ function shDelName(n){
 }
 function shLoadBoard(cb){
  if(!SH.on){cb(null);return}
+ /* لوحة الشرف تعرض فقط الأسماء المسجلة بحساب في جدول profiles.
+    لا رجوع ولا دمج مع القائمة القديمة: اللي ما دخلش بحسابه ما يظهرش. */
  Promise.all([
   new Promise(function(res){profLoadBoard(function(r){res(r)})}),
-  shFetchIds("like.b2|*"),shFetchIds("like.b2del|*"),shFetchIds("like.cert3|*")
+  shFetchIds("like.b2del|*"),shFetchIds("like.cert3|*")
  ]).then(function(all){
-  var prows=all[0],entries=all[1],dels=all[2],certRows=all[3];
-  if(prows===undefined&&!entries){cb(null);return}
-  var dead={},best={},cert={};
+  var prows=all[0],dels=all[1],certRows=all[2];
+  if(prows===undefined){cb(null);return}
+  var dead={},cert={};
   (dels||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
    if(p[0]!=="b2del"||p.length<3)return;
    var k=nameKey(p.slice(1,p.length-1).join("|"));
    var t=Math.max(Date.parse(r.last_click||"")||0,parseInt(p[p.length-1],10)||0);
    if(k&&(!(k in dead)||t>dead[k]))dead[k]=t;
-  });
-  (entries||[]).forEach(function(r){
-   var p=String(r.item_id||"").split("|");
-   if(p.length<4||p[0]!=="b2"||p[p.length-1]!=="g3")return;
-   var n=p.slice(1,p.length-2).join("|").trim(),d=parseInt(p[p.length-2],10),k=nameKey(n);
-   if(!n||!k||isNaN(d)||d<0)return;
-   var t=Date.parse(r.last_click||"")||0;
-   if(dead[k]&&t<=dead[k])return;
-   if(!best[k]||t>best[k].when||(t===best[k].when&&d>best[k].done))best[k]={name:n,done:d,when:t};
   });
   (certRows||[]).forEach(function(r){
    var p=String(r.item_id||"").split("|");
@@ -547,13 +531,11 @@ function shLoadBoard(cb){
    if(!k||isNaN(v))return;
    if(!cert[k]||v>cert[k])cert[k]=v;
   });
-  /* صفوف profiles تكسب على القائمة القديمة لنفس الاسم، والقائمة القديمة
-     تفضل ظاهرة للي لسه ما دخلش بحسابه بعد إنشاء الجدول، فمحدش يختفي فجأة.
-     وحذف الأدمن أو حذف الحساب (b2del) يخفي الاسم لحد ما صاحبه يسجل بنفسه تاني. */
-  (prows||[]).forEach(function(r){
+  var best={};
+  prows.forEach(function(r){
    var k=nameKey(r.name);if(!k)return;
    if(r.cert&&(!cert[k]||r.cert>cert[k]))cert[k]=r.cert;
-   if(dead[k]&&r.when<=dead[k]){delete best[k];return}
+   if(dead[k]&&r.when<=dead[k])return;
    if(!best[k]||r.when>=best[k].when)best[k]={name:r.name,done:r.done,when:r.when};
   });
   CERTS=cert;
