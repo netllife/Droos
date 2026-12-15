@@ -14,6 +14,14 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>دروس وخطب</title>
+<meta name="theme-color" content="#956535">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="دروس وخطب">
+
 
 <style>
 @font-face{font-family:"Lama Sans";font-weight:400;font-style:normal;font-display:swap;src:url("fonts/lama-400.otf") format("opentype")}
@@ -308,10 +316,18 @@ body.dark .dclose{color:#dcc79b}
 .vinfo .vt{display:block;font-size:19px;line-height:1.5;color:var(--ink);font-weight:700}
 .vsub{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:14px;color:var(--soft)}
 .vstage{width:min(96vw,760px);max-height:92dvh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(92,58,27,.28)}
-.vtop{display:flex;align-items:center;gap:10px;padding:16px 12px 24px;color:var(--head);background:linear-gradient(180deg,#f3e3b5,var(--cream));border-bottom:1px solid var(--line)}
-.vtop b{font-size:25px;font-weight:800;flex:1;text-align:start;line-height:1.5;min-width:0}
+.vplayer{position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;align-items:center;padding:calc(20px + env(safe-area-inset-top)) 12px calc(20px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#f7e8bd,var(--cream) 45%,#f7e8bd)}
+.vplayer[hidden]{display:none}
+body.dark .vplayer{background:linear-gradient(180deg,#211a12,#151009 45%,#211a12)}
+.vtop{width:min(96vw,760px);display:flex;align-items:center;gap:10px;color:var(--head)}
+body.dark .vtop{color:#f4e8c9}
+.vstage{margin:auto 0}
+#vvid{width:100%;max-height:55dvh;display:block;background:var(--deep)}
+#vvid[hidden],#vaud[hidden],#vframe[hidden]{display:none}
+#vframe{width:100%;aspect-ratio:16/9;border:0;display:block}
+.vtop b{font-size:30px;font-weight:800;flex:1;text-align:center;line-height:1.5;min-width:0;padding-inline-end:54px}
 .vclose{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:var(--brown);border:1px solid var(--deep);color:#fff;padding:0;cursor:pointer;display:grid;place-items:center}.vclose svg{width:20px;height:20px}
-.vdone{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;gap:10px;width:min(92vw,430px);margin:0;box-shadow:0 10px 28px rgba(92,58,27,.22);padding:11px 16px;border:2px solid var(--line);border-radius:999px;background:#fffefa;color:var(--deep);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+.vdone{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;width:min(92vw,430px);margin:0;box-shadow:0 10px 28px rgba(92,58,27,.22);padding:11px 16px;border:2px solid var(--line);border-radius:999px;background:#fffefa;color:var(--deep);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
 .vdone .vchk{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;border:2px solid var(--line);background:var(--card);color:var(--deep)}
 .vdone .vchk svg{width:20px;height:20px;opacity:0}
 .vdone[aria-pressed="true"]{background:#e6f0dc;border-color:#7fae5e;color:#2f5a24}
@@ -1368,7 +1384,7 @@ function updateVDone(){
  var done=!!WATCH[ukey(VCUR.it.u)];
  b.setAttribute("aria-pressed",done?"true":"false");
  var t=b.querySelector(".vdone-t");
- if(t)t.textContent=(VCUR.kind==="audio"?"أتممت المقطع الصوتي":"أتممت الفيديو");
+ if(t)t.textContent="أتممت المحاضرة";
 }
 function closeVideo(){
  var p=$("vplayer"),vv=$("vvid"),va=$("vaud"),fr=$("vframe");
@@ -2132,7 +2148,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
 });
 if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){applySet();wireAccount()})}else{applySet();wireAccount()}
 </script>
-<div class="vplayer" id="vplayer" hidden><div class="vstage"><div class="vtop"><button type="button" class="vclose" id="vclose" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button><b id="vtitle"></b></div><video id="vvid" playsinline preload="metadata"></video><audio id="vaud" preload="metadata" hidden></audio><div class="vcontrols" id="vcontrols"><button type="button" class="vpp" id="vpp" aria-label="شغل"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.52.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></button><input type="range" class="vseek" id="vseek" min="0" max="1000" value="0" aria-label="الوقت"><span class="vtime" id="vtime">0:00 / 0:00</span></div><iframe id="vframe" title="مشغّل الفيديو" allowfullscreen allow="autoplay; fullscreen" hidden></iframe></div><button type="button" class="vdone" id="vdone" aria-pressed="false"><span class="vchk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8"/></svg></span><span class="vdone-t">أتممت الفيديو</span></button></div>
+<div class="vplayer" id="vplayer" hidden><div class="vtop"><button type="button" class="vclose" id="vclose" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button><b id="vtitle"></b></div><div class="vstage"><video id="vvid" playsinline preload="metadata"></video><audio id="vaud" preload="metadata" hidden></audio><div class="vcontrols" id="vcontrols"><button type="button" class="vpp" id="vpp" aria-label="شغل"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.52.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></button><input type="range" class="vseek" id="vseek" min="0" max="1000" value="0" aria-label="الوقت"><span class="vtime" id="vtime">0:00 / 0:00</span></div><iframe id="vframe" title="مشغّل الفيديو" allowfullscreen allow="autoplay; fullscreen" hidden></iframe></div><button type="button" class="vdone" id="vdone" aria-pressed="false"><span class="vchk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8"/></svg></span><span class="vdone-t">أتممت المحاضرة</span></button></div>
 <footer><h3>صفحاتنا الرسمية</h3><div class="soc"><a href="https://t.me/Samehismail1" target="_blank" rel="noopener" aria-label="تيليجرام"><svg viewBox="0 0 24 24"><path d="M20.7 4.2 2.9 11.1c-.8.3-.8 1.4 0 1.7l4.5 1.6 1.7 5.3c.2.6.9.7 1.3.3l2.5-2.4 4.6 3.4c.6.4 1.4.1 1.6-.6L22 5.5c.2-.9-.5-1.5-1.3-1.3z"/></svg></a><a href="https://www.youtube.com/@DrSamehMohamedIsmail" target="_blank" rel="noopener" aria-label="يوتيوب"><svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.5 2.5 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/></svg></a><a href="https://www.facebook.com/share/16dKPrPUTK/" target="_blank" rel="noopener" aria-label="فيسبوك"><svg viewBox="0 0 24 24"><path d="M14 8.5V7c0-.6.4-1 1-1h2V3h-3a4 4 0 0 0-4 4v1.5H8V12h2v9h4v-9h2.7l.6-3.5z"/></svg></a><a href="https://www.instagram.com/d.smhmhmdsmyl?igsh=aWkwOWphbGhoeWlw" target="_blank" rel="noopener" aria-label="إنستجرام"><svg class="o" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg></a><a href="https://www.tiktok.com/@samehmohamedismail0?_r=1&amp;_t=ZS-91Vtk7OEBF9" target="_blank" rel="noopener" aria-label="تيك توك"><svg viewBox="0 0 24 24"><path d="M16.5 2h-3.2v13a2.7 2.7 0 1 1-2.7-2.7c.3 0 .6 0 .8.1V9.1a6 6 0 1 0 5.1 5.9V8.6A7.200 7.200 0 0 0 21 10V6.800a4.300 4.300 0 0 1-4.500-4.800z"/></svg></a></div><div class="themebar"><button type="button" id="btnDark" class="themebtn" aria-pressed="false" aria-label="الوضع الليلي"></button></div>جميع الحقوق محفوظة</footer>
 <script>
 (function(){
@@ -2160,4 +2176,5 @@ if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded"
  window.appAlert=function(msg){return show(msg,false)};
 })();
 </script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body></html>
