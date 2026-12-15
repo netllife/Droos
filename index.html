@@ -308,12 +308,18 @@ body.dark .dclose{color:#dcc79b}
 .vinfo{padding:12px 14px 14px}
 .vinfo .vt{display:block;font-size:19px;line-height:1.5;color:var(--ink);font-weight:700}
 .vsub{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:14px;color:var(--soft)}
-.vplayer{position:fixed;inset:0;z-index:120;background:#000;display:flex;flex-direction:column}
+.vplayer{position:fixed;inset:0;z-index:120;background:linear-gradient(180deg,#f3e3b5,var(--cream));display:grid;place-items:center;padding:16px}
 .vplayer[hidden]{display:none}
-.vtop{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff;background:#000}
-.vtop b{font-size:16px;font-weight:700;flex:1;text-align:start;line-height:1.4}
-.vclose{background:transparent;border:0;color:#fff;font-size:30px;line-height:1;padding:4px 10px;cursor:pointer;font-family:inherit}
-.vplayer video,.vplayer iframe{flex:1;width:100%;min-height:0;background:#000;object-fit:contain;border:0}
+.vstage{width:min(96vw,760px);max-height:92dvh;display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 18px 50px rgba(92,58,27,.28)}
+.vtop{display:flex;align-items:center;gap:10px;padding:10px 12px;color:var(--head);background:linear-gradient(180deg,#f3e3b5,var(--cream));border-bottom:1px solid var(--line)}
+.vtop b{font-size:25px;font-weight:800;flex:1;text-align:start;line-height:1.5;min-width:0}
+.vclose{flex:0 0 auto;width:44px;height:44px;border-radius:50%;background:var(--brown);border:1px solid var(--deep);color:#fff;font-size:28px;line-height:1;padding:0;cursor:pointer;font-family:inherit}
+.vplayer video,.vplayer iframe{display:block;width:100%;aspect-ratio:16/9;max-height:72dvh;background:var(--deep);object-fit:contain;border:0}
+.vplayer[data-mode="audio"] .vstage,.vplayer[data-mode="embed-audio"] .vstage{width:min(96vw,560px)}
+.vplayer audio{display:block;width:calc(100% - 24px);height:56px;margin:22px 12px;background:var(--card)}
+.vplayer[data-mode="embed-audio"] iframe{aspect-ratio:auto;height:170px;max-height:40dvh}
+.vplayer video[hidden],.vplayer audio[hidden],.vplayer iframe[hidden]{display:none}
+.vthumb .aph{display:block;width:100%;aspect-ratio:16/9;background:#000}
 body.vopen{overflow:hidden}
 body.dark .vcd{background:#211a12;border-color:#3d3020}
 /* حماية العرض على الموبايل: مفيش عنصر يوسّع الصفحة ويخليها تبان كأنها وضع كمبيوتر */
@@ -1140,7 +1146,7 @@ function buildSources(){
 }
 function goText(u){
  var s=String(u||"").toLowerCase();
- if(s.indexOf("archive.org")>=0)return "شاهد الفيديو";
+ if(s.indexOf("archive.org")>=0)return "استمع أو شاهد";
  if(s.indexOf("t.me/")>=0||s.indexOf("telegram")>=0)return "الاستماع على تلجرام";
  if(s.indexOf("youtu")>=0)return "شاهد على يوتيوب";
  if(s.indexOf("drive.google")>=0)return "افتح الملف";
@@ -1176,16 +1182,47 @@ function archiveId(u){
  try{return decodeURIComponent(m[1])}catch(e){return m[1]}
 }
 function isDirectVid(u){return /\.(mp4|webm|m4v|ogv|mov)(\?|#|$)/i.test(String(u||""))}
-function isVid(u){return isDirectVid(u)||!!archiveId(u)}
+function isDirectAud(u){return /\.(mp3|m4a|ogg|oga|wav|opus)(\?|#|$)/i.test(String(u||""))}
+function isVid(u){return isDirectVid(u)||isDirectAud(u)||!!archiveId(u)}
+var ARCTYPE={};try{ARCTYPE=JSON.parse(localStorage.getItem("dkArcType")||"{}")||{}}catch(e){ARCTYPE={}}
+function arcTypeSave(){try{localStorage.setItem("dkArcType",JSON.stringify(ARCTYPE))}catch(e){}}
+function archiveKind(j){
+ var mt=String((j&&j.metadata&&j.metadata.mediatype)||"").toLowerCase();
+ if(mt==="audio")return "audio";
+ if(mt==="movies"||mt==="video")return "video";
+ var files=(j&&j.files)||[],hasAud=false,hasVid=false;
+ files.forEach(function(f){var n=String(f&&f.name||"");
+  if(/\.(mp3|m4a|ogg|oga|wav|opus|flac)$/i.test(n))hasAud=true;
+  if(/\.(mp4|m4v|webm|ogv|mov)$/i.test(n))hasVid=true;});
+ if(hasAud&&!hasVid)return "audio";
+ if(hasVid)return "video";
+ return "";
+}
+function pickArchiveAudio(files,aid){
+ var cand=(files||[]).filter(function(f){return /\.(mp3|m4a|ogg|oga|wav|opus)$/i.test(String(f&&f.name||""))});
+ if(!cand.length)return "";
+ function score(f){
+  var fmt=String(f.format||""),n=String(f.name||""),sc=0;
+  if(/\.mp3$/i.test(n))sc+=40;else if(/\.m4a$/i.test(n))sc+=30;else if(/\.(ogg|oga|opus)$/i.test(n))sc+=20;
+  if(/vbr/i.test(fmt))sc+=25;
+  if(/64\s?kbps|_64kb/i.test(fmt+" "+n))sc-=30;
+  if(String(f.source||"")==="original")sc+=5;
+  return sc;
+ }
+ cand.sort(function(a,b){return score(b)-score(a)});
+ return "https://archive.org/download/"+encodeURIComponent(aid)+"/"+String(cand[0].name).split("/").map(encodeURIComponent).join("/");
+}
 function vcardEl(x){
  var it=x.it,aid=archiveId(it.u);
  var li=el("li","vcd");
  var b=el("button","vthumb");b.type="button";
- if(aid&&!isDirectVid(it.u)){
+ if(aid&&!isDirectVid(it.u)&&!isDirectAud(it.u)){
   var im=document.createElement("img");
   im.src="https://archive.org/services/img/"+encodeURIComponent(aid);
   im.alt="";im.loading="lazy";
   b.appendChild(im);
+ }else if(isDirectAud(it.u)){
+  b.appendChild(el("span","aph"));
  }else{
   var v=document.createElement("video");
   v.preload="metadata";v.muted=true;v.playsInline=true;v.setAttribute("muted","");
@@ -1198,9 +1235,17 @@ function vcardEl(x){
  b.onclick=function(){openVideo(it,x)};
  li.appendChild(b);
  var info=el("div","vinfo");
- info.appendChild(el("strong","vt",it.t||(x.grp&&x.grp.g)||"فيديو"));
+ info.appendChild(el("strong","vt",it.t||(x.grp&&x.grp.g)||(isDirectAud(it.u)?"صوتي":"فيديو")));
  var sub=el("span","vsub");
- sub.appendChild(el("span",0,aid?"فيديو — أرشيف الإنترنت":"فيديو"));
+ var kindSpan=el("span",0,isDirectAud(it.u)?"صوتي":(aid?((ARCTYPE[aid]==="audio"?"صوتي":ARCTYPE[aid]==="video"?"فيديو":"تشغيل")+" — أرشيف الإنترنت"):"فيديو"));
+ sub.appendChild(kindSpan);
+ if(aid&&!ARCTYPE[aid]){
+  fetch("https://archive.org/metadata/"+encodeURIComponent(aid))
+   .then(function(r){return r.ok?r.json():null})
+   .then(function(j){var k=archiveKind(j);if(!k)return;ARCTYPE[aid]=k;arcTypeSave();
+    kindSpan.textContent=(k==="audio"?"صوتي":"فيديو")+" — أرشيف الإنترنت";})
+   .catch(function(){});
+ }
  if(it.d)sub.appendChild(el("span",0,it.d));
  if(it.dur)sub.appendChild(el("span",0,ar(it.dur)+" دقيقة"));
  if(x.showGrp&&x.grp)sub.appendChild(el("span",0,isNoGrp(x.sec,x.grp)?x.sec.name:x.grp.g));
@@ -1222,38 +1267,63 @@ function pickArchiveFile(files,aid){
  cand.sort(function(a,b){return score(b)-score(a)});
  return "https://archive.org/download/"+encodeURIComponent(aid)+"/"+String(cand[0].name).split("/").map(encodeURIComponent).join("/");
 }
+var VTOKEN=0;
 function openVideo(it,x){
- var p=$("vplayer"),vv=$("vvid"),fr=$("vframe"),aid=archiveId(it.u);
+ var p=$("vplayer"),vv=$("vvid"),va=$("vaud"),fr=$("vframe"),aid=archiveId(it.u);
  if(!p||!vv)return;
- $("vtitle").textContent=it.t||(x&&x.grp?x.grp.g:"فيديو");
- p.hidden=false;document.body.classList.add("vopen");
+ var token=++VTOKEN;
+ $("vtitle").textContent=it.t||(x&&x.grp?x.grp.g:(isDirectAud(it.u)?"صوتي":"فيديو"));
+ p.dataset.mode="video";p.hidden=false;document.body.classList.add("vopen");
  markSeen(it,x);bump(it.u);
- if(!aid||isDirectVid(it.u)){
+ function hideAll(){
+  try{vv.pause()}catch(e){}
+  if(va){try{va.pause()}catch(e){}va.removeAttribute("src");va.hidden=true}
+  vv.removeAttribute("src");vv.hidden=true;
   if(fr){fr.hidden=true;fr.removeAttribute("src")}
-  vv.hidden=false;vv.src=it.u;
-  try{vv.play()}catch(e){}
-  return;
  }
- /* نشغّل مشغّل Archive فوراً، وبعدين نبدّل لملف mp4 مباشر بمشغّل الموقع لو لقيناه */
- try{vv.pause()}catch(e){}
- vv.removeAttribute("src");vv.hidden=true;
- if(fr){fr.hidden=false;fr.src="https://archive.org/embed/"+encodeURIComponent(aid)+"?autoplay=1"}
+ function playAudio(src){
+  hideAll();p.dataset.mode="audio";
+  if(!va)return;
+  va.hidden=false;va.src=src;
+  try{var pr=va.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}
+ }
+ function playVideo(src){
+  hideAll();p.dataset.mode="video";
+  vv.hidden=false;vv.src=src;
+  try{var pr=vv.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}
+ }
+ function playEmbed(kind){
+  hideAll();p.dataset.mode=(kind==="audio"?"embed-audio":"embed-video");
+  if(fr){fr.hidden=false;fr.src="https://archive.org/embed/"+encodeURIComponent(aid)+"?autoplay=1"}
+ }
+ if(isDirectAud(it.u)){playAudio(it.u);return}
+ if(!aid||isDirectVid(it.u)){playVideo(it.u);return}
+ /* Archive: نعرف النوع الأول من بياناته، الصوتي يشتغل بمشغّل صوت والفيديو بمشغّل فيديو، ولو البيانات ما وصلتش نشغّل مشغّل Archive نفسه */
+ hideAll();
  fetch("https://archive.org/metadata/"+encodeURIComponent(aid))
   .then(function(r){return r.ok?r.json():null})
   .then(function(j){
-   if(!j||p.hidden)return;
+   if(token!==VTOKEN||p.hidden)return;
+   if(!j){playEmbed();return}
+   var kind=archiveKind(j);
+   if(kind){ARCTYPE[aid]=kind;arcTypeSave()}
+   if(kind==="audio"){
+    var aud=pickArchiveAudio(j.files,aid);
+    if(aud){playAudio(aud);return}
+    playEmbed("audio");return;
+   }
    var direct=pickArchiveFile(j.files,aid);
-   if(!direct)return;
-   if(fr){fr.hidden=true;fr.removeAttribute("src")}
-   vv.hidden=false;vv.src=direct;
-   try{vv.play()}catch(e){}
-  }).catch(function(){});
+   if(direct){playVideo(direct);return}
+   playEmbed();
+  }).catch(function(){if(token===VTOKEN&&!p.hidden)playEmbed()});
 }
 function closeVideo(){
- var p=$("vplayer"),vv=$("vvid"),fr=$("vframe");
+ var p=$("vplayer"),vv=$("vvid"),va=$("vaud"),fr=$("vframe");
+ VTOKEN++;
  if(!p)return;
  try{vv.pause()}catch(e){}
  vv.removeAttribute("src");vv.load();vv.hidden=false;
+ if(va){try{va.pause()}catch(e){}va.removeAttribute("src");va.load();va.hidden=true}
  if(fr){fr.hidden=true;fr.removeAttribute("src")}
  p.hidden=true;document.body.classList.remove("vopen");
 }
@@ -1463,7 +1533,7 @@ function renderSection(sec){
   if(!noGrp){
    h=el("h3","ghead",g.g);
    h.setAttribute("role","button");h.tabIndex=0;
-   h.appendChild(el("small",null,ar(g.items.length)+(allv?" فيديو":" خطب")));
+   h.appendChild(el("small",null,ar(g.items.length)+(allv?" درس":" خطب")));
    if(g.items.length>1&&!allv)h.appendChild(el("span","pg",ar(seen)+" من "+ar(g.items.length)));
    h.insertAdjacentHTML("beforeend",'<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
    s.appendChild(h);
@@ -1995,6 +2065,6 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
 });
 if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){applySet();wireAccount()})}else{applySet();wireAccount()}
 </script>
-<div class="vplayer" id="vplayer" hidden><div class="vtop"><button type="button" class="vclose" id="vclose" aria-label="إغلاق">×</button><b id="vtitle"></b></div><video id="vvid" controls playsinline preload="metadata"></video><iframe id="vframe" title="مشغّل الفيديو" allowfullscreen allow="autoplay; fullscreen" hidden></iframe></div>
+<div class="vplayer" id="vplayer" hidden><div class="vstage"><div class="vtop"><button type="button" class="vclose" id="vclose" aria-label="إغلاق">×</button><b id="vtitle"></b></div><video id="vvid" controls playsinline preload="metadata"></video><audio id="vaud" controls preload="metadata" hidden></audio><iframe id="vframe" title="مشغّل الفيديو" allowfullscreen allow="autoplay; fullscreen" hidden></iframe></div></div>
 <footer><h3>صفحاتنا الرسمية</h3><div class="soc"><a href="https://t.me/Samehismail1" target="_blank" rel="noopener" aria-label="تيليجرام"><svg viewBox="0 0 24 24"><path d="M20.7 4.2 2.9 11.1c-.8.3-.8 1.4 0 1.7l4.5 1.6 1.7 5.3c.2.6.9.7 1.3.3l2.5-2.4 4.6 3.4c.6.4 1.4.1 1.6-.6L22 5.5c.2-.9-.5-1.5-1.3-1.3z"/></svg></a><a href="https://www.youtube.com/@DrSamehMohamedIsmail" target="_blank" rel="noopener" aria-label="يوتيوب"><svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.5 2.5 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/></svg></a><a href="https://www.facebook.com/share/16dKPrPUTK/" target="_blank" rel="noopener" aria-label="فيسبوك"><svg viewBox="0 0 24 24"><path d="M14 8.5V7c0-.6.4-1 1-1h2V3h-3a4 4 0 0 0-4 4v1.5H8V12h2v9h4v-9h2.7l.6-3.5z"/></svg></a><a href="https://www.instagram.com/d.smhmhmdsmyl?igsh=aWkwOWphbGhoeWlw" target="_blank" rel="noopener" aria-label="إنستجرام"><svg class="o" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg></a><a href="https://www.tiktok.com/@samehmohamedismail0?_r=1&amp;_t=ZS-91Vtk7OEBF9" target="_blank" rel="noopener" aria-label="تيك توك"><svg viewBox="0 0 24 24"><path d="M16.5 2h-3.2v13a2.7 2.7 0 1 1-2.7-2.7c.3 0 .6 0 .8.1V9.1a6 6 0 1 0 5.1 5.9V8.6A7.200 7.200 0 0 0 21 10V6.800a4.300 4.300 0 0 1-4.500-4.800z"/></svg></a></div><div class="themebar"><button type="button" id="btnDark" class="themebtn" aria-pressed="false" aria-label="الوضع الليلي"></button></div>جميع الحقوق محفوظة</footer>
 </body></html>
