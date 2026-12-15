@@ -150,6 +150,32 @@ h1,h2,h3,h4{overflow-wrap:anywhere}
 .item,.trrow,.brow,.sec-block,.grp-block{min-width:0;max-width:100%}
 .gwrap{min-width:0}
 @media(max-width:640px){.btn{padding:10px 18px}.actions{gap:8px}.it-actions .btn{padding:6px 11px}}
+
+/* قوائم كبيرة + كلام كامل + افتح يا سمسم */
+body{font-size:14px}
+.btn{white-space:nowrap}
+.cs-menu{position:fixed;left:8px;right:8px;inset-inline:8px;width:auto;max-height:min(72vh,540px);padding:6px;border-radius:14px;z-index:200}
+.cs-item{gap:14px;padding:2px 6px;border-bottom:1px solid #efe3c2}
+.cs-item:last-child{border-bottom:0}
+.cs-item.sel{background:transparent}
+.cs-item:hover{background:#fdf6e0}
+.cs-pick{gap:12px;font-size:16px;padding:13px 8px;line-height:1.5}
+.cs-pick .cs-name{overflow-wrap:normal;word-break:normal;white-space:normal}
+.cs-dot{width:20px;height:20px}
+.cs-item.sel .cs-dot::after{width:10px;height:10px}
+.cs-del{width:40px;height:44px;font-size:23px;margin-inline-start:14px}
+.cs-btn{font-size:14px;min-height:42px}
+h1,h2,h3,h4,.it-title,.cs-name{overflow-wrap:normal;word-break:normal}
+.sec-block h3{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:16px}
+.grp-block h4{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:14px;line-height:1.6}
+.grp-block h4 .gname{flex:0 1 auto;min-width:0;white-space:normal}
+.grp-block h4 small{white-space:nowrap}
+.grp-block h4 .btn,.sec-block h3 .btn{flex:none;white-space:nowrap}
+.it-title{font-size:14px}
+.sesame-gate{margin-top:10px}
+.sesame-gate input{width:100%;min-width:0;font:inherit;font-size:14px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-height:42px}
+.gate-title{font-size:16px;font-weight:700;color:var(--head)}
+.gate-title small{font-size:13px;font-weight:500;color:var(--soft)}
 </style></head>
 <body>
 
@@ -249,21 +275,25 @@ h1,h2,h3,h4{overflow-wrap:anywhere}
     </form>
   </section>
 
-  <details class="card logcard foldcard" id="listCard">
-    <summary>افتح يا سمسم <small id="count"></small></summary>
-    <div id="listBox"></div>
-    <div id="fullDl" style="margin-top:18px;text-align:center">
-      <button class="btn redjson" type="button" id="btnDownload">زر جيسون تعديل</button>
+  <section class="card foldcard" id="listCard">
+    <div class="gate-title">الروابط الموجودة <small id="count"></small></div>
+    <div class="sesame-gate" id="listGate"><input type="text" id="listGateIn" placeholder="افتح يا سمسم" autocomplete="off"></div>
+    <div id="listBody" hidden>
+      <div id="listBox"></div>
+      <div id="fullDl" style="margin-top:18px;text-align:center">
+        <button class="btn redjson" type="button" id="btnDownload">زر جيسون تعديل</button>
+      </div>
     </div>
-  </details>
+  </section>
   <section class="card" id="boardCard">
     <h2>لوحة الشرف والشهادات</h2>
     <div id="boardBox"><div class="empty">بيتحمّل...</div></div>
   </section>
 
-  <details class="card logcard foldcard" id="transferCard">
-    <summary>نقل من جيسون لينكات لجيسون تعديل</summary>
-    <div class="sesame">افتح يا سمسم</div>
+  <section class="card foldcard" id="transferCard">
+    <div class="gate-title">نقل من جيسون لينكات لجيسون تعديل</div>
+    <div class="sesame-gate" id="trGate"><input type="text" id="trGateIn" placeholder="افتح يا سمسم" autocomplete="off"></div>
+    <div id="trBody" hidden>
     <div class="tr-head" style="margin-top:12px">
       <label class="tr-all"><input type="checkbox" id="trAll">تحديد الكل</label>
     </div>
@@ -272,7 +302,8 @@ h1,h2,h3,h4{overflow-wrap:anywhere}
       <button class="btn ghost" type="button" id="btnTransferSel">نقل المحدد</button>
     </div>
     <div class="msg" id="transferMsg"></div>
-  </details>
+    </div>
+  </section>
 
 </main>
 
@@ -715,7 +746,7 @@ function renderList(){
   if(!s.groups.length){var e=document.createElement("div");e.className="empty";e.textContent="مفيش مجموعات في القسم ده.";sb.appendChild(e)}
   s.groups.forEach(function(g,gi){
    var gb=document.createElement("div");gb.className="grp-block";
-   var gh=document.createElement("h4");gh.textContent=grpLabel(s,g);
+   var gh=document.createElement("h4");var gn=document.createElement("span");gn.className="gname";gn.textContent=grpLabel(s,g);gh.appendChild(gn);
    var sm=document.createElement("small");sm.textContent="("+g.items.length+" خطب)";gh.appendChild(sm);
    var rb=document.createElement("button");rb.type="button";rb.className="btn small ghost";rb.textContent="✏️";rb.setAttribute("aria-label","تسمية");
    rb.style.cssText="padding:4px 12px;font-size:13px;margin-inline-start:8px";
@@ -1967,6 +1998,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
   if(!e.target.closest||!e.target.closest(".cs-wrap"))closeAll(null);
  });
  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAll(null)});
+  window.addEventListener("scroll",function(e){if(e.target&&e.target.classList&&e.target.classList.contains("cs-menu"))return;closeAll(null)},true);
  function enhance(sel){
   if(sel.__cs)return;sel.__cs=1;
   var wrap=document.createElement("div");wrap.className="cs-wrap";
@@ -2026,7 +2058,13 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
   btn.onclick=function(){
    var open=menu.style.display!=="none";
    closeAll(null);
-   if(!open){sync();menu.style.display=""}
+   if(!open){
+    sync();menu.style.display="";
+    var r=btn.getBoundingClientRect();
+    var below=window.innerHeight-r.bottom, above=r.top;
+    if(below<280&&above>below){menu.style.top="auto";menu.style.bottom=(window.innerHeight-r.top+4)+"px";menu.style.maxHeight=Math.min(above-16,540)+"px"}
+    else{menu.style.bottom="auto";menu.style.top=(r.bottom+4)+"px";menu.style.maxHeight=Math.min(below-16,540)+"px"}
+   }
   };
   new MutationObserver(function(){sync()}).observe(sel,{childList:true,attributes:true,attributeFilter:["style","disabled"]});
   sync();
@@ -2043,4 +2081,20 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
 })();
 </script>
 <p style="text-align:center;opacity:.6;font-size:13px">نسخة الأدمن — ١٥ ديسمبر</p>
+<script>
+(function(){
+ function norm(v){return String(v||"").replace(/[\u064B-\u0652]/g,"").replace(/أ|إ|آ/g,"ا").replace(/\s+/g," ").trim()}
+ function gate(inpId,gateId,bodyId){
+  var inp=document.getElementById(inpId),g=document.getElementById(gateId),b=document.getElementById(bodyId);
+  if(!inp||!g||!b)return;
+  function check(){
+   if(norm(inp.value)==="افتح يا سمسم"){b.hidden=false;g.style.display="none"}
+  }
+  inp.addEventListener("input",check);
+  inp.addEventListener("paste",function(){setTimeout(check,0)});
+ }
+ gate("listGateIn","listGate","listBody");
+ gate("trGateIn","trGate","trBody");
+})();
+</script>
 </body></html>
