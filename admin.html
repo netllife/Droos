@@ -1630,9 +1630,16 @@ function updateArcBtn(){
  b.disabled=!n;
  b.textContent=n?("إضافة "+arNum(n)):"إضافة";
 }
+function renumArcRows(){
+ var box=$("arcRows");if(!box)return;
+ Array.prototype.forEach.call(box.children,function(d,i){
+  var q=d.querySelector(".qnum");if(q)q.textContent=arNum(i+1);
+ });
+}
 function addArcRow(noFocus){
  var box=$("arcRows");if(!box)return null;
  var d=document.createElement("div");d.className="arcrow";
+ var q=document.createElement("div");q.className="qnum";
  var l1=document.createElement("label");l1.textContent="رابط الفيديو أو الصوتي على Archive.org";
  var u=document.createElement("input");u.type="text";u.className="arc-url";u.inputMode="url";u.dir="ltr";u.placeholder="https://archive.org/details/my-video-name";
  var l2=document.createElement("label");l2.textContent="الوصف اللي هيظهر للناس";
@@ -1647,8 +1654,8 @@ function addArcRow(noFocus){
  var gs=document.createElement("select");gs.className="qgrp";gs.setAttribute("aria-label","المجموعة");
  gw.appendChild(lab);gw.appendChild(gs);
  dest.appendChild(ss);dest.appendChild(gw);dest.appendChild(makeKindSelect());
- d.appendChild(l1);d.appendChild(u);d.appendChild(l2);d.appendChild(t);d.appendChild(dest);
- box.appendChild(d);
+ d.appendChild(q);d.appendChild(l1);d.appendChild(u);d.appendChild(l2);d.appendChild(t);d.appendChild(dest);
+ box.appendChild(d);renumArcRows();
  u.addEventListener("input",updateArcBtn);
  bindDest(d,updateArcBtn);
  fillQuickDest(d,"","");
@@ -1682,7 +1689,7 @@ function addArcRow(noFocus){
   var n=0,skip=0;
   rows.forEach(function(r){
    var k=ukey(r.url);
-   if(existing[k]||seen[k]){skip++;return}
+   if(existing[k]||seen[k]){skip++;r.d.querySelector(".arc-url").value="";r.d.querySelector(".arc-desc").value="";var _dks=r.d.querySelector(".qkind");if(_dks)_dks.value="";return}
    seen[k]=1;
    var sec=(r.secId.indexOf("__p:")===0)?ensureSecByName(r.secId.slice(4)):(findSec(r.secId)||DATA[0]);
    if(!sec){sec={id:newId(),name:"روابط جديدة",groups:[]};DATA.push(sec)}
@@ -1702,6 +1709,7 @@ function addArcRow(noFocus){
    var _ks=r.d.querySelector(".qkind");if(_ks)_ks.value="";
   });
   if(n)setDirty(true);
+  renumArcRows();
   render();updateArcBtn();
   say("تمت إضافة "+arNum(n)+" لينك"+(skip?(" (و"+arNum(skip)+" كانوا موجودين قبل كده)"):"")+".","ok");
  };
