@@ -134,9 +134,6 @@ body.dark .list .howto{background:rgba(230,210,154,.1);border-color:#5c4a2e;colo
 .cdbar a.nextbig:hover,.cdbar button.nextbig:hover{filter:brightness(1.04)}
 .cdbar .nextbig{display:inline-flex;align-items:center;gap:8px;font-family:inherit;cursor:pointer}
 .cdbar .nextbig svg{width:17px;height:17px;flex:0 0 auto}
-.vshell{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card);box-shadow:0 6px 20px rgba(92,58,27,.10)}
-.list .vshell .card{border:0;border-radius:0;box-shadow:none}
-body.dark .vshell{background:#211a12;border-color:#3d3020}
 .card .cn{display:block;font-size:0.77778rem;font-weight:700;color:var(--soft);margin-bottom:6px}
 .card.seen{border-inline-start-color:#7fae5e}
 .card.seen .cn::after{content:" سمعتها";color:#4e7a34}
@@ -306,14 +303,7 @@ body.dark .dclose{color:#dcc79b}
 
 /* ===== كارت الفيديو والمشغّل ===== */
 .vcd{list-style:none;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0 0 14px;box-shadow:0 6px 20px rgba(92,58,27,.10)}
-.vthumb{position:relative;display:block;width:100%;height:120px;padding:0;border:0;background:linear-gradient(135deg,#f7e7bd,#e8d28a 55%,#d9bd76);cursor:pointer;line-height:1;overflow:hidden}
-.vthumb::before,.vthumb::after{content:"";position:absolute;border-radius:50%;background:rgba(255,250,240,.45)}
-.vthumb::before{width:190px;height:190px;inset-inline-start:-70px;top:-95px}
-.vthumb::after{width:150px;height:150px;inset-inline-end:-55px;bottom:-90px}
-.vthumb:active .vbar{display:flex;align-items:center;gap:10px;padding:0 14px 14px}
 .vbar .nextbig{margin-inline-start:auto}
-.vkind{display:inline-flex;align-items:center;gap:6px;background:#f3e3b5;color:var(--deep);border:1px solid var(--line);border-radius:999px;padding:2px 11px;font-weight:700}
-body.dark .vkind{background:#3a2c1a;color:#f4e8c9}
 .vinfo{padding:12px 14px 14px}
 .vinfo .vt{display:block;font-size:19px;line-height:1.5;color:var(--ink);font-weight:700}
 .vsub{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;font-size:14px;color:var(--soft)}
@@ -1245,31 +1235,23 @@ function pickArchiveAudio(files,aid){
  return "https://archive.org/download/"+encodeURIComponent(aid)+"/"+String(cand[0].name).split("/").map(encodeURIComponent).join("/");
 }
 function vcardEl(x){
- var it=x.it,aid=archiveId(it.u),kind=itemKind(it);
- var li=el("li","cd");
- var shell=el("div","vshell");
- if(aid){
-  var b=el("button","vthumb");b.type="button";
-  b.setAttribute("aria-label","شغل: "+(it.t||(kind==="audio"?"صوتي":"فيديو")));
-  b.onclick=function(){openVideo(it,x)};
-  shell.appendChild(b);
- }
- var a=el("div","card");
+ var it=x.it,aid=archiveId(it.u);
+ var li=el("li","cd"),a=el("div","card");
  if(WATCH[ukey(it.u)])a.className+=" seen";
+ if(!it.t)a.className+=" nt";
  if(x.n>1)a.appendChild(el("span","cn","الحلقة "+ar(x.ii+1)));
- a.appendChild(el("strong","t",it.t||(x.grp&&x.grp.g)||(kind==="audio"?"صوتي":"فيديو")));
+ if(it.t)a.appendChild(el("strong","t",it.t));
+ if(it.p){var ul=el("ul","pts");it.p.forEach(function(y){ul.appendChild(el("li",0,y))});a.appendChild(ul)}
+ if(it.v)a.appendChild(el("blockquote","v",it.v));
  var f=el("div","ft");
- var kindSpan=el("span","vkind",kind==="audio"?"صوتي":kind==="video"?"فيديو":"تشغيل");
- f.appendChild(kindSpan);
- if(aid&&!kind){
-  fetch("https://archive.org/metadata/"+encodeURIComponent(aid))
-   .then(function(r){return r.ok?r.json():null})
-   .then(function(j){var k=archiveKind(j);if(!k)return;ARCTYPE[aid]=k;arcTypeSave();it.k=k;
-    kindSpan.textContent=(k==="audio"?"صوتي":"فيديو");})
-   .catch(function(){});
- }
  if(it.d)f.appendChild(el("span","d",it.d));
- if(x.showGrp&&x.grp)f.appendChild(el("span","go2",isNoGrp(x.sec,x.grp)?x.sec.name:x.grp.g));
+ if(aid){
+  var kind=itemKind(it),kt=el("span","go2",kind==="video"?"فيديو":kind==="audio"?"صوتي":"");
+  f.appendChild(kt);
+  if(!kind)fetch("https://archive.org/metadata/"+encodeURIComponent(aid)).then(function(r){return r.json()}).then(function(j){
+   var k=archiveKind(j);if(k){ARCTYPE[aid]=k;arcTypeSave();it.k=k;kt.textContent=k==="video"?"فيديو":"صوتي"}
+  }).catch(function(){});
+ }else if(x.showGrp)f.appendChild(el("span","go2",isNoGrp(x.sec,x.grp)?x.sec.name:x.grp.g));
  if(it.dur)f.appendChild(el("span","go2",ar(it.dur)+" دقيقة"));
  a.appendChild(f);
  var wrap=el("div","cdwrap");wrap.appendChild(a);
@@ -1278,7 +1260,7 @@ function vcardEl(x){
  dn.setAttribute("aria-label",WATCH[ukey(it.u)]?"خلصتها — دوس لإلغاء العلامة":"علّم إنك خلصتها");
  dn.innerHTML=ICO.check;
  dn.onclick=function(){toggleDone(it,x)};
- wrap.appendChild(dn);shell.appendChild(wrap);li.appendChild(shell);
+ wrap.appendChild(dn);li.appendChild(wrap);
  var bar=el("div","cdbar");
  var bf=el("button","ico"+(isFav(it.u)?" on":""),"");
  bf.type="button";
@@ -1297,7 +1279,7 @@ function vcardEl(x){
  };
  bar.appendChild(sh);
  var go=el("button","nextbig");go.type="button";
- go.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.52.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 8 5.5z"/></svg><span>'+(aid?"شغل":"اضغط هنا")+"</span>";
+ if(aid)go.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.52.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 8 5.5z"/></svg><span>شغل</span>';else go.textContent="اضغط هنا";
  go.onclick=function(){openVideo(it,x)};
  bar.appendChild(go);
  li.appendChild(bar);
