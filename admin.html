@@ -176,6 +176,10 @@ h1,h2,h3,h4,.it-title,.cs-name{overflow-wrap:normal;word-break:normal}
 .sesame-gate input{width:100%;min-width:0;font:inherit;font-size:14px;padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);min-height:42px}
 .gate-title{font-size:16px;font-weight:700;color:var(--head)}
 .gate-title small{font-size:13px;font-weight:500;color:var(--soft)}
+.sesame-word{text-align:center;font-weight:700;font-size:16px;color:var(--head);margin:2px 0 8px;user-select:text;-webkit-user-select:text;cursor:text}
+.cs-backbar{display:flex;justify-content:flex-start;padding:2px 2px 6px;border-bottom:1px solid #efe3c2;margin-bottom:4px}
+.cs-back{flex:none;width:44px;height:40px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--brown);font-size:20px;cursor:pointer;line-height:1;padding:0}
+.cs-sep{flex:none;align-self:stretch;width:0;border-inline-start:1.5px solid var(--line);margin:6px 2px}
 </style></head>
 <body>
 
@@ -277,7 +281,7 @@ h1,h2,h3,h4,.it-title,.cs-name{overflow-wrap:normal;word-break:normal}
 
   <section class="card foldcard" id="listCard">
     <div class="gate-title">الروابط الموجودة <small id="count"></small></div>
-    <div class="sesame-gate" id="listGate"><input type="text" id="listGateIn" placeholder="افتح يا سمسم" autocomplete="off"></div>
+    <div class="sesame-gate" id="listGate"><div class="sesame-word">افتح يا سمسم</div><input type="text" id="listGateIn" autocomplete="off"></div>
     <div id="listBody" hidden>
       <div id="listBox"></div>
       <div id="fullDl" style="margin-top:18px;text-align:center">
@@ -292,7 +296,7 @@ h1,h2,h3,h4,.it-title,.cs-name{overflow-wrap:normal;word-break:normal}
 
   <section class="card foldcard" id="transferCard">
     <div class="gate-title">نقل من جيسون لينكات لجيسون تعديل</div>
-    <div class="sesame-gate" id="trGate"><input type="text" id="trGateIn" placeholder="افتح يا سمسم" autocomplete="off"></div>
+    <div class="sesame-gate" id="trGate"><div class="sesame-word">افتح يا سمسم</div><input type="text" id="trGateIn" autocomplete="off"></div>
     <div id="trBody" hidden>
     <div class="tr-head" style="margin-top:12px">
       <label class="tr-all"><input type="checkbox" id="trAll">تحديد الكل</label>
@@ -1989,16 +1993,35 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
   }
   logEvent("حذف مجموعة «"+grpName+"» من قسم «"+secName+"»");afterDelete();
  }
- function closeAll(except){
+ var menuHist=false,suppressPop=false;
+ function anyMenuOpen(){
+  var open=false;
+  document.querySelectorAll(".cs-menu").forEach(function(m){if(m.style.display!=="none")open=true});
+  return open;
+ }
+ function pushMenuHist(){
+  if(menuHist)return;
+  try{history.pushState({csMenu:1},"");menuHist=true}catch(e){}
+ }
+ function consumeMenuHist(){
+  if(!menuHist)return;
+  menuHist=false;suppressPop=true;
+  try{history.back()}catch(e){suppressPop=false}
+ }
+ function closeAll(except,fromPop){
   document.querySelectorAll(".cs-menu").forEach(function(m){
    if(m!==except)m.style.display="none";
   });
+  if(!except&&!fromPop)consumeMenuHist();
  }
+ window.addEventListener("popstate",function(){
+  if(suppressPop){suppressPop=false;return}
+  if(anyMenuOpen()){menuHist=false;closeAll(null,true)}
+ });
  document.addEventListener("click",function(e){
   if(!e.target.closest||!e.target.closest(".cs-wrap"))closeAll(null);
  });
  document.addEventListener("keydown",function(e){if(e.key==="Escape")closeAll(null)});
-  window.addEventListener("scroll",function(e){if(e.target&&e.target.classList&&e.target.classList.contains("cs-menu"))return;closeAll(null)},true);
  function enhance(sel){
   if(sel.__cs)return;sel.__cs=1;
   var wrap=document.createElement("div");wrap.className="cs-wrap";
@@ -2018,6 +2041,10 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    wrap.style.display=(sel.style.display==="none")?"none":"";
    btn.disabled=!!sel.disabled;
    menu.textContent="";
+   var backbar=document.createElement("div");backbar.className="cs-backbar";
+   var back=document.createElement("button");back.type="button";back.className="cs-back";back.textContent="→";back.setAttribute("aria-label","رجوع");
+   back.onclick=function(ev){ev.stopPropagation();menu.style.display="none";consumeMenuHist()};
+   backbar.appendChild(back);menu.appendChild(backbar);
    var kind=kindOf(sel);
    Array.prototype.forEach.call(sel.options,function(o){
     var item=document.createElement("div");
@@ -2026,18 +2053,20 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
     var dot=document.createElement("span");dot.className="cs-dot";
     var nm=document.createElement("span");nm.className="cs-name";nm.textContent=o.textContent;
     pick.appendChild(dot);pick.appendChild(nm);
-    pick.onclick=function(){
-     sel.value=o.value;menu.style.display="none";sync();
+    pick.onclick=function(ev){
+     ev.stopPropagation();
+     sel.value=o.value;sync();
      if(sel.onchange)sel.onchange();
      sel.dispatchEvent(new Event("change",{bubbles:true}));
     };
     item.appendChild(pick);
     var deletable=(kind==="sec"&&o.value&&o.value!=="__new")||(kind==="grp"&&o.value&&o.value!=="__new");
     if(deletable){
+     var sep=document.createElement("span");sep.className="cs-sep";item.appendChild(sep);
      var del=document.createElement("button");del.type="button";del.className="cs-del";
      del.textContent="×";del.setAttribute("aria-label","حذف "+o.textContent);
      del.onclick=function(ev){
-      ev.stopPropagation();menu.style.display="none";
+      ev.stopPropagation();
       if(kind==="sec")deleteSec(o.value);else deleteGrp(sel,o.value);
      };
      item.appendChild(del);
@@ -2057,9 +2086,10 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
   sel.focus=function(){btn.focus()};
   btn.onclick=function(){
    var open=menu.style.display!=="none";
-   closeAll(null);
+   if(open){closeAll(null);return}
+   closeAll(menu);
    if(!open){
-    sync();menu.style.display="";
+    sync();menu.style.display="";pushMenuHist();
     var r=btn.getBoundingClientRect();
     var below=window.innerHeight-r.bottom, above=r.top;
     if(below<280&&above>below){menu.style.top="auto";menu.style.bottom=(window.innerHeight-r.top+4)+"px";menu.style.maxHeight=Math.min(above-16,540)+"px"}
