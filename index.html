@@ -763,11 +763,11 @@ function shLoadBoard(cb){
    if(GUSER&&NAME&&r.id===GUSER.id&&k===nameKey(NAME)&&dead[k]&&r.when<=dead[k])MEDELETED=true;
    if(!r.visible)return;
    if(dead[k]&&r.when<=dead[k])return;
-   if(!best[k]||r.when>=best[k].when)best[k]={name:r.name,done:r.done,when:r.when};
+   if(!best[k]||r.when>=best[k].when)best[k]={id:r.id||"",name:r.name,done:r.done,when:r.when};
   });
   CERTS=cert;
   var out=[];
-  for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))out.push({name:best[n2].name,done:best[n2].done});
+  for(var n2 in best)if(Object.prototype.hasOwnProperty.call(best,n2))out.push({id:best[n2].id||"",name:best[n2].name,done:best[n2].done});
   out.sort(function(a,b){return b.done-a.done||a.name.localeCompare(b.name,"ar")});
   cb(out.slice(0,500));
  }).catch(function(){cb(null)});
@@ -944,7 +944,11 @@ function handleGoogleUser(user){
   if(localOwner===id||(!localOwner&&localCount>snapCount))mergeProg(localProg);
   GLINKED=!!NAME;
   RESTORING=false;
-  Promise.race([profFetchMine(),new Promise(function(r){setTimeout(function(){r(false)},4000)})]).then(function(nameChanged){
+  var profNameP=profFetchMine();
+  profNameP.then(function(changed){
+   if(changed&&GUSER&&GUSER.id===id&&GAUTH_READY&&DATA.length)render();
+  });
+  Promise.race([profNameP,new Promise(function(r){setTimeout(function(){r(false)},4000)})]).then(function(nameChanged){
    if(!GUSER||GUSER.id!==id)return;
    if(nameChanged&&NAME)GLINKED=true;
    GAUTH_READY=true;
@@ -2309,6 +2313,8 @@ function renderBoard(){
  var li2=el("li");li2.style.display="none";list.appendChild(li2);
  var box=el("div","lb");li2.appendChild(box);
  shLoadBoard(function(rows){
+  if(!document.contains(li2))return;
+  if(!GAUTH_READY)return;
   li2.style.display="";
   if(rows&&MEDELETED&&GLINKED&&!BOARDEDIT){
    /* الأدمن حذف اسمي والموقع مفتوح: أخرج من اللوحة على طول،
@@ -2326,21 +2332,22 @@ function renderBoard(){
   }
   if(!rows.length&&!(NAME&&GLINKED)){li2.textContent="";return}
   var me=null;
-  rows.forEach(function(r){if(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME))me=r});
+  rows.forEach(function(r){if(GUSER&&r.id&&r.id===GUSER.id)me=r});
+  if(!me)rows.forEach(function(r){if(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME))me=r});
   if(((me&&me.done>=100)||boardCount()>=100)&&NAME&&GLINKED&&!document.getElementById("certBtn")){
    var cb=el("button","btn sm","استلم شهادتك");cb.id="certBtn";cb.type="button";
    cb.onclick=function(){CUR="cert";if(location.hash!=="#cert")location.hash="cert";render();window.scrollTo(0,0)};
    var hw=el("div","hrow");hw.appendChild(cb);top.appendChild(hw);
   }
-  if(NAME&&GLINKED){
+  if(GUSER&&NAME&&GLINKED){
    var localDone=boardCount(),foundMe=false;
    rows.forEach(function(r){
-    if(nameKey(r.name)===nameKey(NAME)){
+    if(r.id&&r.id===GUSER.id){
      foundMe=true;
      r.done=Math.max(Number(r.done)||0,localDone);
     }
    });
-   if(!foundMe)rows.push({name:NAME,done:localDone});
+   if(!foundMe&&!rows.some(function(r){return nameKey(r.name)===nameKey(NAME)}))rows.push({id:GUSER.id,name:NAME,done:localDone});
   }
   rows.sort(function(a,b){
    return (Number(b.done)||0)-(Number(a.done)||0)||
@@ -2348,18 +2355,19 @@ function renderBoard(){
     (String(a.name||"")<String(b.name||"")?-1:String(a.name||"")>String(b.name||"")?1:0);
   });
   var shown=rows.slice(0,30);
-  if(NAME&&GLINKED&&!shown.some(function(r){return nameKey(r.name)===nameKey(NAME)})){
+  if(GUSER&&NAME&&GLINKED&&!shown.some(function(r){return r.id&&r.id===GUSER.id})){
    var myIdx=-1;
-   rows.forEach(function(r,i){if(nameKey(r.name)===nameKey(NAME))myIdx=i});
-   shown.push(myIdx>=0?rows[myIdx]:{name:NAME,done:boardCount()});
+   rows.forEach(function(r,i){if(r.id&&r.id===GUSER.id)myIdx=i});
+   if(myIdx>=0)shown.push(rows[myIdx]);
   }
   shown.forEach(function(r,i){
    var rank=i+1;
-   if(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME)){
-    var ri=rows.findIndex(function(x){return nameKey(x.name)===nameKey(NAME)});
+   var isMe=!!(GUSER&&r.id&&r.id===GUSER.id);
+   if(isMe){
+    var ri=rows.findIndex(function(x){return x.id&&x.id===GUSER.id});
     if(ri>=0)rank=ri+1;
    }
-   var row=el("div","lbrow"+(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME)?" me":""));
+   var row=el("div","lbrow"+(isMe?" me":""));
    row.appendChild(el("span","lbn",ar(rank)));
    row.appendChild(el("span","lbname",String(r.name||"")));
    if(CERTS[nameKey(r.name)]){
