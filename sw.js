@@ -1,10 +1,15 @@
-var CACHE = "droos-v1";
+var CACHE = "droos-v3-reset";
 var CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); })
-    .then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return Promise.all(CORE.map(function (u) {
+      return fetch(u, { cache: "no-store" }).then(function (res) {
+        if (res.ok) return c.put(u, res);
+      }).catch(function () {});
+    }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener("activate", function (e) {
@@ -19,10 +24,14 @@ self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
   var url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
+  var fresh = e.request.mode === "navigate" ||
+    /\/(index\.html|data\.json|extra\.json|manifest\.webmanifest|sw\.js)?$/.test(url.pathname);
   e.respondWith(
-    fetch(e.request).then(function (res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+    fetch(e.request, fresh ? { cache: "no-store" } : undefined).then(function (res) {
+      if (res.ok) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+      }
       return res;
     }).catch(function () {
       return caches.match(e.request, { ignoreSearch: true })

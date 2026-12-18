@@ -127,6 +127,12 @@ footer h3{font-size:1.22222rem;color:var(--head)}
 .cdbar button:hover,.cdbar a:hover{border-color:var(--gold)}
 .cdbar .on{background:#f3d6cc;border-color:#e5b3a0;color:#8a3519}
 .list .howto{background:rgba(197,174,104,.16);border:1px dashed var(--line);border-radius:10px;padding:12px 16px;font-size:0.85rem;line-height:1.95;color:var(--soft);margin:0 0 18px;text-align:center}
+.list>.apology{display:flex;align-items:flex-start;gap:12px;background:linear-gradient(180deg,#f7ead0,var(--card));border:1px solid var(--line);border-inline-start:5px solid var(--gold);border-radius:12px;padding:16px 18px;color:var(--head);box-shadow:0 8px 24px rgba(92,58,27,.08)}
+.apology-text{flex:1;margin:0;font-family:'Hand Letters','Segoe UI',Tahoma,system-ui,sans-serif;font-size:1.05rem;font-weight:600;line-height:1.9;text-align:center}
+.apology-close{flex:0 0 36px;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:50%;background:#fffefa;color:var(--brown);cursor:pointer;padding:0}
+.apology-close svg{width:18px;height:18px}
+body.dark .list>.apology{background:var(--card);color:var(--ink)}
+body.dark .apology-close{background:#241c14;color:var(--ink)}
 body.dark .list .howto{background:rgba(230,210,154,.1);border-color:#5c4a2e;color:#e6d29a}
 .cdbar .ico{width:42px;height:42px;padding:0;display:grid;place-items:center;border-radius:50%;flex:0 0 auto}
 .cdbar .ico svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -443,7 +449,7 @@ input,select,textarea{font-weight:500}
  .tools{max-width:760px;margin-inline:auto}
  .list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
  .list>li{min-width:0}
- .list>.railsec,.list>.grp,.list>.empty,.list>.hint2,.list>li:has(>.hcard),.list>li:has(>.lb){grid-column:1/-1}
+ .list>.apology,.list>.railsec,.list>.grp,.list>.empty,.list>.hint2,.list>li:has(>.hcard),.list>li:has(>.lb){grid-column:1/-1}
  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
  .cards>li{min-width:0}
  .grp{padding:24px 22px 10px}
@@ -508,6 +514,8 @@ try{localStorage.removeItem("dkClosed")}catch(e){}
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 var SH={url:"",key:"",on:false},SUGTOK=0,NAME="",BOARDEDIT=false,CERTS={},MEDELETED=false;
+/* نقطة تصفير الإنجازات: ١٩ ديسمبر ٢٠٢٦ ٠٠:٠٤ بتوقيت القاهرة. أي تقدم قبلها أو من نسخة قديمة يتجاهل. */
+var PROGRESS_RESET_TS=1797631462000;
 function nameKey(v){return nrm(String(v||"").replace(/\|/g," ")).replace(/\s+/g," ").trim()}
 function shInit(){
  try{
@@ -571,7 +579,7 @@ function loadViews(){
    }).catch(function(){});
  }catch(e){}
 }
-function boardCount(){return Object.keys(WATCH).length+(BASE||0)}
+function boardCount(){return Object.keys(WATCH).length}
 function shNameDeleted(n){
  /* الحذف مربوط بالحساب نفسه: الاسم محذوف بس لو صف حسابي أنا في profiles
     موجود بنفس الاسم وآخر تحديث له قبل حذف الأدمن (b2del).
@@ -605,6 +613,7 @@ function profUpsert(visible){
   var h={"apikey":SH.key,"Authorization":"Bearer "+tok,"Content-Type":"application/json"};
   var fields={name:NAME,done:boardCount(),
    board_visible:visible!==false,updated_at:new Date().toISOString()};
+  if(boardCount()<100)fields.cert=0;
   /* الإيميل ما بيتبعتش في التعديل ولا الـupsert: صلاحية قراءته مش ممنوحة
      عشان ما ينكشفش لحد، وPostgres بيطلب SELECT على كل عمود بيتبعت في
      upsert فكان بيقع 403. ورد التعديل مقصور على id بس لنفس السبب. */
@@ -666,8 +675,9 @@ function profLoadBoard(cb){
   .then(function(rows){
    if(!Array.isArray(rows)){cb(undefined);return}
    cb(rows.filter(function(r){return r&&r.name}).map(function(r){
-    return {id:r.id||"",name:String(r.name),done:Number(r.done)||0,cert:Number(r.cert)||0,
-     visible:r.board_visible===true,when:Date.parse(r.updated_at||"")||0};
+    var when=Date.parse(r.updated_at||"")||0,afterReset=when>PROGRESS_RESET_TS;
+    return {id:r.id||"",name:String(r.name),done:afterReset?(Number(r.done)||0):0,cert:afterReset?(Number(r.cert)||0):0,
+     visible:r.board_visible===true,when:when};
    }));
   }).catch(function(){cb(undefined)});
 }
@@ -710,7 +720,7 @@ function shPushMe(force){
  return shNameDeleted(NAME).then(function(deleted){
   if(!deleted)return doPush();
   GLINKED=false;lsSet("dkOwner","");lsSet("dkPushed","");
-  pushSync();render();
+  markSyncDirty();pushSync();render();
   return false;
  });
 }
@@ -751,7 +761,7 @@ function shLoadBoard(cb){
    var p=String(r.item_id||"").split("|");
    if(p[0]!=="cert3"||p.length<3)return;
    var k=nameKey(p.slice(1,p.length-1).join("|")),v=parseInt(p[p.length-1],10);
-   if(!k||isNaN(v))return;
+   if(!k||isNaN(v)||(Date.parse(r.last_click||"")||0)<=PROGRESS_RESET_TS)return;
    if(!cert[k]||v>cert[k])cert[k]=v;
   });
   var best={};
@@ -776,6 +786,7 @@ function shLoadBoard(cb){
 
 /* ===== حفظ التقدم بحساب جوجل: الاسم والتقدم مربوطين بالحساب ويرجعوا على أي جهاز ===== */
 var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="",GAUTH_READY=false,GLINKED=false,BOARD_OLD="",GSNAPERR=false,PROFILE={},AUTH_RECOVERY=false,AUTH_STARTED=false,BOARD_DUP=false,VSCROLL=0;
+var WDEL={},FADD={},FDEL={},SYNC_DIRTY=false,SYNC_BASE_TS=0,META_TS=0,SYNC_PUSHING=null,SYNC_QUEUED=false;
 function b64u(bytes){
  var bin="",b=new Uint8Array(bytes);
  for(var i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
@@ -819,27 +830,93 @@ function decryptSnap(secret,payload){
   return JSON.parse(new TextDecoder().decode(plain));
  });
 }
-function pushSync(){
+function cleanTsMap(m){var o={};if(m&&typeof m==="object")Object.keys(m).forEach(function(k){var t=Number(m[k])||0;if(k&&t>0)o[k]=t});return o}
+function normState(o){
+ o=o||{};var reset=Number(o.reset)||0,afterReset=reset>=PROGRESS_RESET_TS;
+ var watch=afterReset?cleanTsMap(o.watch):{},wdel=afterReset?cleanTsMap(o.wdel):{},fadd=cleanTsMap(o.fadd),fdel=cleanTsMap(o.fdel);
+ Object.keys(watch).forEach(function(k){if(watch[k]<=PROGRESS_RESET_TS)delete watch[k]});
+ Object.keys(wdel).forEach(function(k){if(wdel[k]<=PROGRESS_RESET_TS)delete wdel[k]});
+ Object.keys(wdel).forEach(function(k){if(watch[k]&&watch[k]<=wdel[k])delete watch[k]});
+ Object.keys(watch).forEach(function(k){if(wdel[k]&&wdel[k]<watch[k])delete wdel[k]});
+ var fav=[];(Array.isArray(o.fav)?o.fav:[]).forEach(function(k){if(k&&fav.indexOf(k)<0&&!(fdel[k]&&fdel[k]>=(fadd[k]||0)))fav.push(k)});
+ fav.forEach(function(k){if(!fadd[k])fadd[k]=Number(o.ts)||1;if(fdel[k]<fadd[k])delete fdel[k]});
+ var last=(afterReset&&o.last&&(Number(o.last.ts)||0)>PROGRESS_RESET_TS)?o.last:null;
+ return {name:o.name||"",watch:watch,wdel:wdel,fav:fav,fadd:fadd,fdel:fdel,last:last,base:0,profile:o.profile||{},reset:PROGRESS_RESET_TS,ts:Number(o.ts)||0};
+}
+function mergeStates(a,b){
+ a=normState(a);b=normState(b);var watch={},wdel={},fadd={},fdel={},keys={};
+ [a,b].forEach(function(x){Object.keys(x.watch).forEach(function(k){keys[k]=1});Object.keys(x.wdel).forEach(function(k){keys[k]=1})});
+ Object.keys(keys).forEach(function(k){
+  var wt=Math.max(a.watch[k]||0,b.watch[k]||0),dt=Math.max(a.wdel[k]||0,b.wdel[k]||0);
+  if(wt>dt)watch[k]=wt;else if(dt>0)wdel[k]=dt;
+ });
+ keys={};[a,b].forEach(function(x){Object.keys(x.fadd).forEach(function(k){keys[k]=1});Object.keys(x.fdel).forEach(function(k){keys[k]=1})});
+ Object.keys(keys).forEach(function(k){
+  var at=Math.max(a.fadd[k]||0,b.fadd[k]||0),dt=Math.max(a.fdel[k]||0,b.fdel[k]||0);
+  if(at>dt)fadd[k]=at;else if(dt>0)fdel[k]=dt;
+ });
+ var newer=b.ts>=a.ts?b:a,older=newer===b?a:b;
+ return normState({name:newer.name||older.name,watch:watch,wdel:wdel,fav:Object.keys(fadd),fadd:fadd,fdel:fdel,
+  last:(newer.last&&(!older.last||(newer.last.ts||0)>=(older.last.ts||0)))?newer.last:older.last,
+  base:0,reset:PROGRESS_RESET_TS,
+  profile:(newer.profile&&Object.keys(newer.profile).length)?newer.profile:older.profile,ts:Math.max(a.ts,b.ts)});
+}
+function currentState(){var ts=Math.max(PROGRESS_RESET_TS,SYNC_BASE_TS||0,META_TS||0,(LAST&&LAST.ts)||0);[WATCH,WDEL,FADD,FDEL].forEach(function(m){Object.keys(m||{}).forEach(function(k){if(m[k]>ts)ts=m[k]})});return normState({name:(GLINKED?NAME:"")||"",watch:WATCH,wdel:WDEL,fav:FAV,fadd:FADD,fdel:FDEL,last:LAST,base:0,profile:PROFILE,reset:PROGRESS_RESET_TS,ts:ts})}
+function applyState(o){o=normState(o);WATCH=o.watch;WDEL=o.wdel;FAV=o.fav;FADD=o.fadd;FDEL=o.fdel;LAST=o.last;BASE=o.base;PROFILE=o.profile||{}}
+function stateSig(o){o=normState(o);return JSON.stringify({n:o.name,w:o.watch,d:o.wdel,f:o.fav,fa:o.fadd,fd:o.fdel,l:o.last,b:o.base,p:o.profile,r:o.reset})}
+function writeProgBackup(){
+ if(!GUSER)return;
+ try{localStorage.setItem("dkProg_"+GUSER.id,JSON.stringify({watch:WATCH,wdel:WDEL,fav:FAV,fadd:FADD,fdel:FDEL,base:0,last:LAST||null,name:NAME||"",profile:PROFILE||{},reset:PROGRESS_RESET_TS,dirty:!!SYNC_DIRTY,baseTs:SYNC_BASE_TS||0,ts:Date.now()}))}catch(e){}
+ try{lsSet("dkAuthCache",{owner:GUSER.id,name:NAME||"",count:boardCount(),watch:WATCH,wdel:WDEL,base:0,reset:PROGRESS_RESET_TS,dirty:!!SYNC_DIRTY,baseTs:SYNC_BASE_TS||0,ts:Date.now()})}catch(e){}
+}
+function markSyncDirty(){SYNC_DIRTY=true;writeProgBackup();scheduleSync()}
+function pushSync(force){
  if(!SH.on||RESTORING||!GAUTH_READY||!GUSER||(GSNAPERR&&!GLINKED)||!window.crypto||!crypto.subtle)return Promise.resolve(false);
- var obj={v:5,name:(GLINKED?NAME:"")||"",watch:WATCH||{},fav:FAV||[],last:LAST||null,base:BASE||0,profile:PROFILE||{},ts:Date.now()};
- var plain=JSON.stringify({n:obj.name,w:obj.watch,f:obj.fav,l:obj.last,b:obj.base,p:obj.profile,u:GUSER.id});
- return shaHex(plain).then(function(sig){
-  if(lsGet("dkSyncSig","")===sig)return true;
-  return googleSecret().then(function(secret){
-   return Promise.all([shaHex("lookup|"+secret),encryptSnap(secret,obj)]);
-  }).then(function(r){
-   var h=shHeaders();h["Prefer"]="return=minimal";
-   var payload=JSON.stringify([{item_id:"sync4|"+r[0]+"|"+Date.now()+"|"+r[1]}]);
-   return fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,keepalive:payload.length<60000,
-    body:payload})
-   .then(function(res){if(res.ok){lsSet("dkSyncSig",sig);GSNAPERR=false}return res.ok});
-  });
- }).catch(function(){return false});
+ if(!SYNC_DIRTY&&!force)return Promise.resolve(true);
+ if(SYNC_PUSHING){SYNC_QUEUED=true;return SYNC_PUSHING.then(function(){return pushSync(force)})}
+ var uid=GUSER.id;
+ var run=function(){
+  return fetchGoogleSnap().then(function(server){
+   if(!GUSER||GUSER.id!==uid)return false;
+   if(server&&server.__snapError)throw 0;
+   var local=currentState(),merged=local;
+   if(server&&server.v>=5){
+    merged=mergeStates(server,local);
+    if(stateSig(merged)===stateSig(server)){
+     applyState(server);SYNC_DIRTY=false;SYNC_BASE_TS=Number(server.ts)||0;writeProgBackup();
+     if(DATA.length)render();
+     return true;
+    }
+   }
+   applyState(merged);
+   var obj={v:7,name:merged.name,watch:merged.watch,wdel:merged.wdel,fav:merged.fav,fadd:merged.fav?merged.fadd:{},fdel:merged.fdel,last:merged.last,base:0,profile:merged.profile,reset:PROGRESS_RESET_TS,ts:Math.max(Date.now(),(Number(server&&server.ts)||0)+1)};
+   var plain=JSON.stringify({n:obj.name,w:obj.watch,d:obj.wdel,f:obj.fav,fa:obj.fadd,fd:obj.fdel,l:obj.last,b:obj.base,p:obj.profile,r:obj.reset,u:uid});
+   return shaHex(plain).then(function(sig){
+    return googleSecret().then(function(secret){
+     return Promise.all([shaHex("lookup|"+secret),encryptSnap(secret,obj)]);
+    }).then(function(r){
+     var h=shHeaders();h["Prefer"]="return=minimal";
+     var payload=JSON.stringify([{item_id:"sync4|"+r[0]+"|"+obj.ts+"|"+r[1]}]);
+     return fetch(SH.url+"/rest/v1/clicks",{method:"POST",headers:h,keepalive:payload.length<60000,body:payload})
+     .then(function(res){
+      if(res.ok){lsSet("dkSyncSig",sig);GSNAPERR=false;SYNC_DIRTY=false;SYNC_BASE_TS=obj.ts;writeProgBackup();if(NAME&&GLINKED)shPushMe()}
+      return res.ok;
+     });
+    });
+   });
+  }).catch(function(){return false});
+ };
+ SYNC_PUSHING=run().then(function(ok){
+  SYNC_PUSHING=null;
+  if(SYNC_QUEUED){SYNC_QUEUED=false;if(SYNC_DIRTY)return pushSync(force)}
+  return ok;
+ });
+ return SYNC_PUSHING;
 }
 function scheduleSync(){
- if(RESTORING||!GUSER)return;
+ if(RESTORING||!GUSER||!SYNC_DIRTY)return;
  if(SYNC_T)clearTimeout(SYNC_T);
- SYNC_T=setTimeout(function(){pushSync()},2000);
+ SYNC_T=setTimeout(function(){pushSync()},250);
 }
 function retrySync(tries){
  return pushSync().then(function(ok){
@@ -848,8 +925,8 @@ function retrySync(tries){
  });
 }
 try{
- document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"&&GUSER)pushSync()});
- window.addEventListener("pagehide",function(){if(GUSER)pushSync()});
+ document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"&&GUSER&&SYNC_DIRTY)pushSync()});
+ window.addEventListener("pagehide",function(){if(GUSER&&SYNC_DIRTY)pushSync()});
 }catch(e){}
 function fetchGoogleSnap(attempt){
  if(!GUSER||!window.crypto||!crypto.subtle)return Promise.resolve(null);
@@ -863,10 +940,14 @@ function fetchGoogleSnap(attempt){
     var p=String(r.item_id||"").split("|");
     return {ts:parseInt(p[2],10)||0,payload:p.slice(3).join("|")};
    }).filter(function(x){return x.payload}).sort(function(a,b){return b.ts-a.ts});
-   var i=0;
+   var i=0,oldSnap=null;
    function next(){
-    if(i>=items.length)return null;
-    return decryptSnap(secret,items[i++].payload).catch(next);
+    if(i>=items.length)return oldSnap;
+    return decryptSnap(secret,items[i++].payload).then(function(obj){
+     if(obj&&(Number(obj.reset)||0)>=PROGRESS_RESET_TS)return obj;
+     if(obj&&!oldSnap)oldSnap=obj;
+     return next();
+    }).catch(next);
    }
    return next();
   });
@@ -879,11 +960,11 @@ function handleGoogleUser(user){
  var id=user?user.id:"";
  if(id&&id===GLOADED){GUSER=user;return}
  var wasUser=!!GUSER,prevId=GUSER?GUSER.id:"";
- if(!user&&prevId){try{localStorage.setItem("dkProg_"+prevId,JSON.stringify({watch:WATCH,fav:FAV,base:BASE||0,last:LAST||null,name:NAME||"",ts:Date.now()}))}catch(e){}}
+ if(!user&&prevId){try{localStorage.setItem("dkProg_"+prevId,JSON.stringify({watch:WATCH,wdel:WDEL,fav:FAV,fadd:FADD,fdel:FDEL,base:0,last:LAST||null,name:NAME||"",profile:PROFILE||{},reset:PROGRESS_RESET_TS,dirty:!!SYNC_DIRTY,baseTs:SYNC_BASE_TS||0,ts:Date.now()}))}catch(e){}}
  GUSER=user||null;
  if(!GUSER){
   GLOADED="";GAUTH_READY=true;GLINKED=false;
-  if(wasUser){NAME="";WATCH={};FAV=[];LAST=null;BASE=0;PROFILE={};BOARDEDIT=false;BOARD_OLD="";
+  if(wasUser){NAME="";WATCH={};WDEL={};FAV=[];FADD={};FDEL={};LAST=null;BASE=0;PROFILE={};BOARDEDIT=false;BOARD_OLD="";SYNC_DIRTY=false;SYNC_BASE_TS=0;
    lsSet("dkName","");lsSet("dkOwner","");lsSet("dkLinked","");lsSet("dkPushed","");lsSet("dkSyncSig","");saveState()}
   if(DATA.length)render();return}
  GLOADED=id;
@@ -907,41 +988,51 @@ function handleGoogleUser(user){
      ولو اللي على الجهاز بتاع حساب تاني، بيتمسح ومبيتنقلش. */
   var localOwner=lsGet("dkOwner","");
   var localIsMine=!localOwner||localOwner===id;
-  var localProg={watch:WATCH||{},fav:FAV||[],base:BASE||0,last:LAST||null,name:NAME||""};
-  var snapCount=obj&&obj.v>=5?Object.keys(obj.watch||{}).length+(Number(obj.base)||0):0;
+  var localProg={watch:WATCH||{},wdel:WDEL||{},fav:FAV||[],fadd:FADD||{},fdel:FDEL||{},base:0,last:LAST||null,name:NAME||"",profile:PROFILE||{},reset:(Number(lsGet("dkReset",0))>=PROGRESS_RESET_TS?PROGRESS_RESET_TS:0),ts:Date.now()};
+  var candidates=[];
+  try{var bk=JSON.parse(localStorage.getItem("dkProg_"+id)||"null");if(bk)candidates.push(bk)}catch(e){}
+  try{var ac0=lsGet("dkAuthCache",null);if(ac0&&ac0.owner===id)candidates.push(ac0)}catch(e){}
+  if(localIsMine)candidates.push(localProg);
+  SYNC_DIRTY=false;SYNC_BASE_TS=0;META_TS=0;
   if(!obj){
-   if(!(localIsMine&&!localOwner)){WATCH={};FAV=[];BASE=0;LAST=null}
-   PROFILE=metaProfile;
-   NAME=metaName||(localIsMine?NAME:"");
+   var first=null;
+   candidates.forEach(function(c){var n=normState(c);first=first?mergeStates(first,n):n});
+   if(first&&(Object.keys(first.watch).length||first.base||first.fav.length||first.name)){
+    applyState(first);NAME=metaName||first.name||(localIsMine?NAME:"");
+    if(!PROFILE||!Object.keys(PROFILE).length)PROFILE=metaProfile;
+    SYNC_DIRTY=true;
+   }else{
+    WATCH={};WDEL={};FAV=[];FADD={};FDEL={};BASE=0;LAST=null;PROFILE=metaProfile;
+    NAME=metaName||(localIsMine?NAME:"");
+    if(NAME)SYNC_DIRTY=true;
+   }
   }else if(!(obj.v>=5)){
-   /* تسجيل قديم قبل البداية الجديدة: الاسم والتقدم والمفضلة من الأول،
-      والاسم القديم يفضل مكتوب جاهز بس لحد ما يدوس سجّل اسمي */
-   WATCH={};FAV=[];BASE=0;LAST=null;PROFILE=metaProfile;
+   var oldState=normState(obj);applyState(oldState);
+   if(!PROFILE||!Object.keys(PROFILE).length)PROFILE=metaProfile;
    NAME=obj.name?String(obj.name):(metaName||(localIsMine?NAME:""));
+   SYNC_DIRTY=true;
   }else{
-   /* التقدم على الحساب بس: اللي جاي من الحساب هو الصح، ومفيش أي دمج مع المتصفح */
-   WATCH=(obj.watch&&typeof obj.watch==="object")?Object.assign({},obj.watch):{};
-   FAV=Array.isArray(obj.fav)?obj.fav.slice():[];
-   LAST=obj.last||null;
-   BASE=Number(obj.base)||0;
-   PROFILE=(obj.profile&&Object.keys(obj.profile).length)?obj.profile:metaProfile;
+   /* السيرفر هو المصدر بعد أول مزامنة. النسخة المحلية لا تفرض نفسها إلا
+      لو فيها تغييرات غير مرفوعة فعلًا، أو إضافات أحدث من آخر نسخة سيرفر
+      من نسخة قديمة، أو السيرفر فاضي ودي أول مزامنة. */
+   var server=normState(obj),merged=server,serverEmpty=!Object.keys(server.watch).length&&!server.base;
+   SYNC_BASE_TS=Number(obj.ts)||0;META_TS=SYNC_BASE_TS;
+   candidates.forEach(function(c){
+    if(!c||typeof c!=="object")return;
+    var n=normState(c);
+    if(c.dirty||serverEmpty){merged=mergeStates(merged,n);return}
+    var additions={watch:{},wdel:{},fav:[],fadd:{},fdel:{},base:0,last:null,name:"",profile:{},ts:n.ts};
+    Object.keys(n.watch).forEach(function(k){if(n.watch[k]>(Number(obj.ts)||0))additions.watch[k]=n.watch[k]});
+    Object.keys(n.wdel).forEach(function(k){if(n.wdel[k]>(Number(obj.ts)||0))additions.wdel[k]=n.wdel[k]});
+    Object.keys(n.fadd).forEach(function(k){if(n.fadd[k]>(Number(obj.ts)||0)){additions.fadd[k]=n.fadd[k];additions.fav.push(k)}});
+    Object.keys(n.fdel).forEach(function(k){if(n.fdel[k]>(Number(obj.ts)||0))additions.fdel[k]=n.fdel[k]});
+    if(Object.keys(additions.watch).length||Object.keys(additions.wdel).length||Object.keys(additions.fadd).length||Object.keys(additions.fdel).length)
+     merged=mergeStates(merged,additions);
+   });
+   applyState(merged);
    NAME=obj.name?String(obj.name):((PROFILE&&PROFILE.display_name)||metaName||(localIsMine?NAME:""));
+   if(stateSig(merged)!==stateSig(server))SYNC_DIRTY=true;
   }
-  /* لو نسخة الحساب فاضية أو أقل، ندمج تقدم نفس الحساب المحفوظ على الجهاز
-     ونرفعه تاني للحساب، بدل ما يضيع. تقدم حساب تاني ما بيندمجش أبدًا. */
-  var mergeProg=function(src){
-   if(!src||typeof src!=="object")return;
-   if(src.watch&&typeof src.watch==="object")Object.keys(src.watch).forEach(function(k){if(!WATCH[k])WATCH[k]=src.watch[k]});
-   if(Array.isArray(src.fav))src.fav.forEach(function(k){if(FAV.indexOf(k)<0)FAV.push(k)});
-   if((Number(src.base)||0)>(BASE||0))BASE=Number(src.base)||0;
-   if(src.last&&(!LAST||(src.last.ts||0)>(LAST.ts||0)))LAST=src.last;
-   if(!NAME&&src.name)NAME=src.name;
-  };
-  try{mergeProg(JSON.parse(localStorage.getItem("dkProg_"+id)||"null"))}catch(e){}
-  try{var ac=lsGet("dkAuthCache",null);
-   if(ac&&ac.owner===id&&(Number(ac.count)||0)>snapCount)mergeProg(ac);}catch(e){}
-  var localCount=Object.keys(localProg.watch||{}).length+(Number(localProg.base)||0);
-  if(localOwner===id||(!localOwner&&localCount>snapCount))mergeProg(localProg);
   GLINKED=!!NAME;
   RESTORING=false;
   var profNameP=profFetchMine();
@@ -952,15 +1043,14 @@ function handleGoogleUser(user){
    if(!GUSER||GUSER.id!==id)return;
    if(nameChanged&&NAME)GLINKED=true;
    GAUTH_READY=true;
-   try{lsSet("dkAuthCache",{owner:id,name:NAME||"",count:boardCount(),watch:WATCH,base:BASE||0,ts:Date.now()})}catch(e){}
-   lsSet("dkName",NAME||"");lsSet("dkOwner",GLINKED?id:"");lsSet("dkLinked",GLINKED?"1":"");lsSet("dkPushed","");lsSet("dkSyncSig","");
-   saveState();
+   lsSet("dkName",NAME||"");lsSet("dkOwner",GLINKED?id:"");lsSet("dkLinked",GLINKED?"1":"");lsSet("dkPushed","");
+   saveState();writeProgBackup();
    if(DATA.length)render();
    profLoadBoard(function(rows){
     if(!GUSER||GUSER.id!==id)return;
     var dup=NAME&&Array.isArray(rows)&&rows.some(function(r){return r.id&&r.id!==id&&nameKey(r.name)===nameKey(NAME)});
-    if(dup){BOARD_DUP=true;BOARDEDIT=true;BOARD_OLD=NAME;GLINKED=false;lsSet("dkLinked","");retrySync(3);if(DATA.length)render();return}
-    BOARD_DUP=false;shPushMe(!!nameChanged);retrySync(3);if(DATA.length)render();
+    if(dup){BOARD_DUP=true;BOARDEDIT=true;BOARD_OLD=NAME;GLINKED=false;lsSet("dkLinked","");markSyncDirty();retrySync(3);if(DATA.length)render();return}
+    BOARD_DUP=false;retrySync(3).then(function(){shPushMe(true)});if(DATA.length)render();
    });
   });
  });
@@ -1184,7 +1274,7 @@ function openAuth(mode,presetEmail,presetMsg){
    }
    var u=r&&r.data&&(r.data.user||(r.data.session&&r.data.session.user));
    if(u&&GLOADED!==u.id){GAUTH_READY=false;handleGoogleUser(u)}
-   else if(mode==="signup"&&GUSER){lsSet("dkSyncSig","");pushSync()}
+   else if(mode==="signup"&&GUSER){META_TS=Date.now();markSyncDirty();pushSync()}
    wrap.remove();showToast("تم الاتصال");
    CUR="board";location.hash="board";render();window.scrollTo(0,0);
   };
@@ -1266,11 +1356,11 @@ function wireAccount(){
 }
 function signOutGoogle(){
  var outName=NAME,wasLinked=GLINKED,outId=GUSER?GUSER.id:"";
- if(outId){try{localStorage.setItem("dkProg_"+outId,JSON.stringify({watch:WATCH,fav:FAV,base:BASE||0,last:LAST||null,name:NAME||"",ts:Date.now()}))}catch(e){}}
+ if(outId)writeProgBackup();
  GSNAPERR=false;
  retrySync(2).then(function(saved){
   var done=function(){
-   GUSER=null;GLOADED="";GLINKED=false;BOARDEDIT=false;BOARD_OLD="";NAME="";WATCH={};FAV=[];LAST=null;BASE=0;
+   GUSER=null;GLOADED="";GLINKED=false;BOARDEDIT=false;BOARD_OLD="";NAME="";WATCH={};WDEL={};FAV=[];FADD={};FDEL={};LAST=null;BASE=0;SYNC_DIRTY=false;SYNC_BASE_TS=0;
    lsSet("dkName","");lsSet("dkOwner","");lsSet("dkLinked","");lsSet("dkPushed","");lsSet("dkSyncSig","");
    saveState();render();
   };
@@ -1280,10 +1370,25 @@ function signOutGoogle(){
 }
 shInit();
 function loadState(){
- WATCH=lsGet("dkWatch",{})||{};FAV=lsGet("dkFav",[])||[];LAST=lsGet("dkLast",null);NAME=lsGet("dkName","")||"";BASE=Number(lsGet("dkBase",0))||0;
+ var afterReset=Number(lsGet("dkReset",0))>=PROGRESS_RESET_TS;
+ WATCH=afterReset?(lsGet("dkWatch",{})||{}):{};WDEL=afterReset?(lsGet("dkWdel",{})||{}):{};FAV=lsGet("dkFav",[])||[];FADD=lsGet("dkFadd",{})||{};FDEL=lsGet("dkFdel",{})||{};LAST=afterReset?lsGet("dkLast",null):null;NAME=lsGet("dkName","")||"";BASE=0;
+ Object.keys(WATCH).forEach(function(k){if(!(Number(WATCH[k])>PROGRESS_RESET_TS))delete WATCH[k]});
+ Object.keys(WDEL).forEach(function(k){if(!(Number(WDEL[k])>PROGRESS_RESET_TS))delete WDEL[k]});
+ if(LAST&&!(Number(LAST.ts)>PROGRESS_RESET_TS))LAST=null;
  var s=lsGet("dkSet",{})||{};SET={dark:!!s.dark,fs:(s.fs==="s"||s.fs==="l")?s.fs:"m"};
 }
-function saveState(){if(GUSER){try{localStorage.setItem("dkProg_"+GUSER.id,JSON.stringify({watch:WATCH,fav:FAV,base:BASE||0,last:LAST||null,name:NAME||"",ts:Date.now()}))}catch(e){}lsSet("dkWatch",{});lsSet("dkFav",[]);lsSet("dkLast",null);lsSet("dkBase",0);if(GLINKED)lsSet("dkOwner",GUSER.id)}else{lsSet("dkWatch",WATCH);lsSet("dkFav",FAV);lsSet("dkLast",LAST);lsSet("dkBase",BASE||0);lsSet("dkOwner","")}lsSet("dkSet",SET);scheduleSync()}
+function saveState(){
+ lsSet("dkReset",PROGRESS_RESET_TS);
+ if(GUSER){
+  writeProgBackup();
+  lsSet("dkWatch",{});lsSet("dkWdel",{});lsSet("dkFav",[]);lsSet("dkFadd",{});lsSet("dkFdel",{});lsSet("dkLast",null);lsSet("dkBase",0);
+  if(GLINKED)lsSet("dkOwner",GUSER.id);
+ }else{
+  lsSet("dkWatch",WATCH);lsSet("dkWdel",WDEL);lsSet("dkFav",FAV);lsSet("dkFadd",FADD);lsSet("dkFdel",FDEL);lsSet("dkLast",LAST);lsSet("dkBase",0);lsSet("dkOwner","");
+ }
+ lsSet("dkSet",SET);
+ if(SYNC_DIRTY)scheduleSync();
+}
 function wireTheme(){
  var bd=$("btnDark");if(!bd)return;
  bd.innerHTML=(SET.dark?ICO.sun:ICO.moon);
@@ -1431,13 +1536,13 @@ function goText(u){
  return "افتح اللينك";
 }
 function isFav(u){return FAV.indexOf(ukey(u))>=0}
-function toggleFav(u){var k=ukey(u),i=FAV.indexOf(k);if(i>=0)FAV.splice(i,1);else FAV.push(k);saveState()}
+function toggleFav(u){var k=ukey(u),i=FAV.indexOf(k),now=Date.now();if(i>=0){FAV.splice(i,1);delete FADD[k];FDEL[k]=now}else{FAV.push(k);FADD[k]=now;delete FDEL[k]}if(GUSER)markSyncDirty();saveState()}
 function markSeen(it,ctx){
- WATCH[ukey(it.u)]=Date.now();
+ WATCH[ukey(it.u)]=Date.now();delete WDEL[ukey(it.u)];
  var nx=null;
  if(ctx&&ctx.grp&&ctx.n>1&&ctx.ii<ctx.n-1){var n=ctx.grp.items[ctx.ii+1];nx={u:n.u,t:n.t||"",d:n.d||""}}
  LAST={u:it.u,t:it.t||(it.p&&it.p[0])||"",g:(ctx&&ctx.grp)?ctx.grp.g:"",s:(ctx&&ctx.sec)?ctx.sec.name:"",next:nx,ts:Date.now()};
- saveState();shPushMe();
+ if(GUSER)markSyncDirty();saveState();shPushMe();
 }
 function durMin(it){
  if(it.dur==null||it.dur==="")return null;
@@ -1927,8 +2032,19 @@ function railSection(title,items){
  sec.appendChild(rail);
  return sec;
 }
+function apologyEl(){
+ if(lsGet("dkApologyClosed",0))return null;
+ var li=el("li","apology");
+ li.appendChild(el("p","apology-text","نعتذر لكل من سجّل وإنجازه ضاع. شوف الفيديوهات أو الصوتيات اللي علّمت عليها واعملها تاني، الموقع كان في صيانة."));
+ var b=el("button","apology-close");b.type="button";b.setAttribute("aria-label","إغلاق الرسالة");
+ b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+ b.onclick=function(){lsSet("dkApologyClosed",1);li.remove()};
+ li.appendChild(b);
+ return li;
+}
 function renderHome(){
  ttl.textContent="";ttl.style.display="none";
+ var ap=apologyEl();if(ap)list.appendChild(ap);
  var gn=googleNoticeEl(false);if(gn)list.appendChild(gn);
  var mv=mostViewed();
  if(mv.length)list.appendChild(railSection("الدروس الأكثر مشاهدة",mv));
@@ -2176,12 +2292,12 @@ function renderBoard(){
   var cached=null;
   try{
    var ac=lsGet("dkAuthCache",null);
-   if(ac&&ac.name&&(Date.now()-(ac.ts||0)<7*864e5))cached={name:ac.name,count:Number(ac.count)||0,watch:ac.watch||{}};
+   if(ac&&ac.name&&(Date.now()-(ac.ts||0)<7*864e5)){var acState=normState(ac);cached={name:ac.name,count:Object.keys(acState.watch).length,watch:acState.watch}}
    else{
     var own=lsGet("dkOwner",""),nm0=lsGet("dkName","");
     if(own&&nm0){
      var bk0=JSON.parse(localStorage.getItem("dkProg_"+own)||"null");
-     if(bk0&&bk0.watch)cached={name:bk0.name||nm0,count:Object.keys(bk0.watch).length+(Number(bk0.base)||0),watch:bk0.watch};
+     if(bk0){var bkState=normState(bk0);cached={name:bk0.name||nm0,count:Object.keys(bkState.watch).length,watch:bkState.watch}}
     }
    }
   }catch(e){cached=null}
@@ -2273,7 +2389,7 @@ function renderBoard(){
     NAME=v;GLINKED=true;PROFILE=PROFILE||{};PROFILE.display_name=v;lsSet("dkLinked","1");lsSet("dkName",NAME);lsSet("dkOwner",GUSER?GUSER.id:"");lsSet("dkPushed","");lsSet("dkCertName","");
     shPushMe(true).then(function(boardOk){
      if(!boardOk){fail();return}
-     cacheAccountName(v);saveState();
+     cacheAccountName(v);META_TS=Date.now();markSyncDirty();saveState();
      /* الاسم نزل في القائمة، فالتسجيل نجح. حفظه على الحساب بيتحاول كذا مرة
         عشان الاسم ميفضلش في القائمة من غير ما يتربط بالحساب. */
      return retrySync(3).then(function(saved){
@@ -2334,7 +2450,7 @@ function renderBoard(){
   var me=null;
   rows.forEach(function(r){if(GUSER&&r.id&&r.id===GUSER.id)me=r});
   if(!me)rows.forEach(function(r){if(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME))me=r});
-  if(((me&&me.done>=100)||boardCount()>=100)&&NAME&&GLINKED&&!document.getElementById("certBtn")){
+  if((boardCount()>=100)&&NAME&&GLINKED&&!document.getElementById("certBtn")){
    var cb=el("button","btn sm","استلم شهادتك");cb.id="certBtn";cb.type="button";
    cb.onclick=function(){CUR="cert";if(location.hash!=="#cert")location.hash="cert";render();window.scrollTo(0,0)};
    var hw=el("div","hrow");hw.appendChild(cb);top.appendChild(hw);
@@ -2344,7 +2460,7 @@ function renderBoard(){
    rows.forEach(function(r){
     if(r.id&&r.id===GUSER.id){
      foundMe=true;
-     r.done=Math.max(Number(r.done)||0,localDone);
+     r.done=localDone;
     }
    });
    if(!foundMe&&!rows.some(function(r){return nameKey(r.name)===nameKey(NAME)}))rows.push({id:GUSER.id,name:NAME,done:localDone});
@@ -2402,16 +2518,16 @@ function snd(up){
 }
 function toggleDone(it,ctx){
  var k=ukey(it.u);
- if(WATCH[k]){delete WATCH[k]}
+ if(WATCH[k]){delete WATCH[k];WDEL[k]=Date.now()}
  else{
-  WATCH[k]=Date.now();
+  WATCH[k]=Date.now();delete WDEL[k];
   if(ctx&&ctx.grp&&ctx.grp.items){
    var nx=(ctx.n>1&&ctx.ii<ctx.n-1)?ctx.grp.items[ctx.ii+1]:null;
    LAST={u:it.u,t:it.t||(it.p&&it.p[0])||"",g:ctx.grp.g||"",s:(ctx.sec&&ctx.sec.name)||"",next:nx?{u:nx.u,t:nx.t||"",d:nx.d||""}:null,ts:Date.now()};
   }
  }
  snd(!!WATCH[k]);
- saveState();shPushMe();render();
+ if(GUSER)markSyncDirty();saveState();shPushMe();render();
 }
 function renderLast(){
  ttl.textContent="كمّل من حيث وقفت";
@@ -2622,4 +2738,4 @@ if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded"
  window.appAlert=function(msg){return show(msg,false)};
 })();
 </script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script></body></html>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){return r.update()}).catch(function(){})})}</script></body></html>
