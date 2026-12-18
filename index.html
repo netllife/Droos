@@ -602,12 +602,37 @@ function profUpsert(visible){
  return SB.auth.getSession().then(function(r){
   var tok=r&&r.data&&r.data.session?r.data.session.access_token:"";
   if(!tok)return false;
-  var h={"apikey":SH.key,"Authorization":"Bearer "+tok,"Content-Type":"application/json",
-   "Prefer":"resolution=merge-duplicates,return=minimal"};
-  return fetch(SH.url+"/rest/v1/profiles?on_conflict=id",{method:"POST",headers:h,
-   body:JSON.stringify({id:GUSER.id,name:NAME,email:GUSER.email||"",done:boardCount(),
-    board_visible:visible!==false,updated_at:new Date().toISOString()})})
-   .then(function(res){return res.ok}).catch(function(){return false});
+  var h={"apikey":SH.key,"Authorization":"Bearer "+tok,"Content-Type":"application/json"};
+  var row={id:GUSER.id,name:NAME,email:GUSER.email||"",done:boardCount(),
+   board_visible:visible!==false,updated_at:new Date().toISOString()};
+  var upsert=function(){
+   var hh=Object.assign({},h,{"Prefer":"resolution=merge-duplicates,return=minimal"});
+   return fetch(SH.url+"/rest/v1/profiles?on_conflict=id",{method:"POST",headers:hh,
+    body:JSON.stringify(row)}).then(function(res){return res.ok}).catch(function(){return false});
+  };
+  /* لو الـupsert فشل لأي سبب صلاحيات، جرّب تحديث الصف الموجود مباشرة
+     من غير id/email، ولو مفيش صف أصلًا اعمل إدخال عادي. */
+  var patch=function(){
+   var hh=Object.assign({},h,{"Prefer":"return=representation"});
+   return fetch(SH.url+"/rest/v1/profiles?id=eq."+encodeURIComponent(GUSER.id),
+    {method:"PATCH",headers:hh,body:JSON.stringify({name:row.name,done:row.done,
+     board_visible:row.board_visible,updated_at:row.updated_at})})
+    .then(function(res){return res.ok?res.json():null})
+    .then(function(rows){return !!(rows&&rows.length)})
+    .catch(function(){return false});
+  };
+  var insert=function(){
+   var hh=Object.assign({},h,{"Prefer":"return=minimal"});
+   return fetch(SH.url+"/rest/v1/profiles",{method:"POST",headers:hh,
+    body:JSON.stringify(row)}).then(function(res){return res.ok}).catch(function(){return false});
+  };
+  return upsert().then(function(ok){
+   if(ok)return true;
+   return patch().then(function(ok2){
+    if(ok2)return true;
+    return insert();
+   });
+  });
  }).catch(function(){return false});
 }
 function profSetVisible(visible,tries){
@@ -2199,8 +2224,16 @@ function renderBoard(){
     b.disabled=false;b.textContent=oldLabel;
     bmsg.textContent="مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.";
    };
-   shLoadBoard(function(rows){
-    if(!rows){fail();return}
+   var loadNames=function(tries){
+    profLoadBoard(function(rows){
+     if(rows===undefined){
+      if(tries>0){setTimeout(function(){loadNames(tries-1)},600);return}
+      fail();return;
+     }
+     checkNames(rows);
+    });
+   };
+   var checkNames=function(rows){
     if(BOARD_DUP&&nameKey(v)===nameKey(NAME)){
      b.disabled=false;b.textContent=oldLabel;
      var pc0=v.split(" ").filter(function(w){return w.length>=2}).length;
@@ -2234,7 +2267,8 @@ function renderBoard(){
       }else finish();
      });
     });
-   });
+   };
+   loadNames(1);
   };
   inp.addEventListener("keydown",function(e){if(e.key==="Enter")b.click()});
   hr.appendChild(b);
