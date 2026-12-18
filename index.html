@@ -597,43 +597,73 @@ function shNameDeleted(n){
  }).catch(function(){return false});
 }
 
+var PROF_DIAG="";
+function profDiag(step,status){
+ var code=Number(status);
+ if(!isFinite(code)||code<0)code=0;
+ PROF_DIAG=step+" "+Math.floor(code);
+}
 function profUpsert(visible){
- if(!SH.on||!NAME||!GUSER||!SB)return Promise.resolve(false);
+ if(!SH.on||!NAME||!GUSER||!SB){profDiag("حفظ",0);return Promise.resolve(false)}
  return SB.auth.getSession().then(function(r){
   var tok=r&&r.data&&r.data.session?r.data.session.access_token:"";
-  if(!tok)return false;
+  if(!tok){profDiag("حفظ",401);return false}
   var h={"apikey":SH.key,"Authorization":"Bearer "+tok,"Content-Type":"application/json"};
   var row={id:GUSER.id,name:NAME,email:GUSER.email||"",done:boardCount(),
    board_visible:visible!==false,updated_at:new Date().toISOString()};
+  var codes=[];
+  var note=function(step,status){
+   var code=Number(status);
+   if(!isFinite(code)||code<0)code=0;
+   codes.push(step+" "+Math.floor(code));
+   PROF_DIAG=codes.join("، ");
+  };
   var upsert=function(){
    var hh=Object.assign({},h,{"Prefer":"resolution=merge-duplicates,return=minimal"});
    return fetch(SH.url+"/rest/v1/profiles?on_conflict=id",{method:"POST",headers:hh,
-    body:JSON.stringify(row)}).then(function(res){return res.ok}).catch(function(){return false});
+    body:JSON.stringify(row)}).then(function(res){
+     if(!res.ok)note("حفظ",res.status);
+     return res.ok;
+    }).catch(function(){note("حفظ",0);return false});
   };
   /* لو الـupsert فشل لأي سبب صلاحيات، جرّب تحديث الصف الموجود مباشرة
      من غير id/email، ولو مفيش صف أصلًا اعمل إدخال عادي. */
   var patch=function(){
    var hh=Object.assign({},h,{"Prefer":"return=representation"});
+   var status=0;
    return fetch(SH.url+"/rest/v1/profiles?id=eq."+encodeURIComponent(GUSER.id),
     {method:"PATCH",headers:hh,body:JSON.stringify({name:row.name,done:row.done,
      board_visible:row.board_visible,updated_at:row.updated_at})})
-    .then(function(res){return res.ok?res.json():null})
-    .then(function(rows){return !!(rows&&rows.length)})
-    .catch(function(){return false});
+    .then(function(res){
+     status=res.status;
+     return res.ok?res.json():null;
+    })
+    .then(function(rows){
+     var ok=!!(rows&&rows.length);
+     if(!ok)note("تعديل",status);
+     return ok;
+    })
+    .catch(function(){note("تعديل",status);return false});
   };
   var insert=function(){
    var hh=Object.assign({},h,{"Prefer":"return=minimal"});
    return fetch(SH.url+"/rest/v1/profiles",{method:"POST",headers:hh,
-    body:JSON.stringify(row)}).then(function(res){return res.ok}).catch(function(){return false});
+    body:JSON.stringify(row)}).then(function(res){
+     if(!res.ok)note("إنشاء",res.status);
+     return res.ok;
+    }).catch(function(){note("إنشاء",0);return false});
   };
   return upsert().then(function(ok){
-   if(ok)return true;
+   if(ok){PROF_DIAG="";return true}
    return patch().then(function(ok2){
-    if(ok2)return true;
-    return insert();
+    if(ok2){PROF_DIAG="";return true}
+    return insert().then(function(ok3){
+     if(ok3)PROF_DIAG="";
+     return ok3;
+    });
    });
   });
- }).catch(function(){return false});
+ }).catch(function(){profDiag("حفظ",0);return false});
 }
 function profSetVisible(visible,tries){
  /* الظهور مربوط بالحساب: الدخول يظهر الاسم، والخروج يخفيه من قائمة كل الزوار.
@@ -655,16 +685,22 @@ function profSetVisible(visible,tries){
  return attempt();
 }
 function profLoadBoard(cb){
- if(!SH.on){cb(undefined);return}
+ if(!SH.on){profDiag("جلب",0);cb(undefined);return}
+ var status=0;
  fetch(SH.url+"/rest/v1/profiles?select=id,name,done,cert,updated_at,board_visible&order=done.desc&limit=500",{headers:shHeaders()})
-  .then(function(r){if(!r.ok)throw 0;return r.json()})
+  .then(function(r){
+   status=r.status;
+   if(!r.ok)throw 0;
+   return r.json();
+  })
   .then(function(rows){
-   if(!Array.isArray(rows)){cb(undefined);return}
+   if(!Array.isArray(rows)){profDiag("جلب",status);cb(undefined);return}
+   PROF_DIAG="";
    cb(rows.filter(function(r){return r&&r.name}).map(function(r){
     return {id:r.id||"",name:String(r.name),done:Number(r.done)||0,cert:Number(r.cert)||0,
      visible:r.board_visible===true,when:Date.parse(r.updated_at||"")||0};
    }));
-  }).catch(function(){cb(undefined)});
+  }).catch(function(){profDiag("جلب",status);cb(undefined)});
 }
 function profFetchMine(){
  /* الاسم المعدّل في جدول profiles في Supabase هو اللي يكسب عند الدخول.
@@ -2222,7 +2258,7 @@ function renderBoard(){
    var fail=function(){
     NAME=prevName;GLINKED=prevLinked;lsSet("dkName",NAME||"");
     b.disabled=false;b.textContent=oldLabel;
-    bmsg.textContent="مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني.";
+    bmsg.textContent="مش قادر أوصل للسيرفر دلوقتي. اتأكد إن النت شغال وحاول تاني."+(PROF_DIAG?" ("+PROF_DIAG+")":"");
    };
    var loadNames=function(tries){
     profLoadBoard(function(rows){
