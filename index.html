@@ -17,9 +17,9 @@
 <meta name="application-name" content="Droos">
 <meta property="og:title" content="Droos | دروس وخطب">
 <meta name="description" content="Droos (دروس وخطب): موقع لتنظيم الدروس والخطب ومتابعة التقدم ولوحة الشرف.">
-<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://kkhdfgxaistdrfzavrlt.supabase.co" crossorigin>
+<link rel="manifest" href="manifest.webmanifest">
 
 <style>
 :root{--brown:#956535;--head:#6b4423;--soft:#5a4430;--deep:#5c3a1b;--gold:#c5ae68;--gold2:#e8d28a;--cream:#fcf5e3;--ink:#2e1c0c;--card:#fffaf0;--line:#d2bc84;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -786,7 +786,7 @@ function shLoadBoard(cb){
 
 /* ===== حفظ التقدم بحساب جوجل: الاسم والتقدم مربوطين بالحساب ويرجعوا على أي جهاز ===== */
 var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="",GAUTH_READY=false,GLINKED=false,BOARD_OLD="",GSNAPERR=false,PROFILE={},AUTH_RECOVERY=false,AUTH_STARTED=false,BOARD_DUP=false,VSCROLL=0;
-var WDEL={},FADD={},FDEL={},SYNC_DIRTY=false,SYNC_BASE_TS=0,META_TS=0,SYNC_PUSHING=null,SYNC_QUEUED=false;
+var WDEL={},FADD={},FDEL={},SYNC_DIRTY=false,SYNC_BASE_TS=0,META_TS=0,SYNC_PUSHING=null,SYNC_QUEUED=false,SYNC_RETRY_T=null,PULLING=false;
 function b64u(bytes){
  var bin="",b=new Uint8Array(bytes);
  for(var i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
@@ -804,7 +804,8 @@ function shaHex(txt){
   return Array.prototype.map.call(new Uint8Array(h),function(x){return ("0"+x.toString(16)).slice(-2)}).join("");
  });
 }
-function googleSecret(){return shaHex("dkgoogle|"+(GUSER?GUSER.id:""))}
+function googleSecret(){var em=GUSER&&GUSER.email?String(GUSER.email).trim().toLowerCase():"";return shaHex(em?("dkemail|"+em):("dkgoogle|"+(GUSER?GUSER.id:"")))}
+function legacySecret(){return shaHex("dkgoogle|"+(GUSER?GUSER.id:""))}
 function snapKey(secret,salt){
  return crypto.subtle.importKey("raw",new TextEncoder().encode(secret),"PBKDF2",false,["deriveKey"])
  .then(function(base){
@@ -908,6 +909,7 @@ function pushSync(force){
  };
  SYNC_PUSHING=run().then(function(ok){
   SYNC_PUSHING=null;
+  if(!ok&&SYNC_DIRTY&&GUSER&&GUSER.id===uid){clearTimeout(SYNC_RETRY_T);SYNC_RETRY_T=setTimeout(function(){pushSync()},3000)}
   if(SYNC_QUEUED){SYNC_QUEUED=false;if(SYNC_DIRTY)return pushSync(force)}
   return ok;
  });
@@ -924,32 +926,60 @@ function retrySync(tries){
   return new Promise(function(r){setTimeout(r,1200)}).then(function(){return retrySync(tries-1)});
  });
 }
+function pullSync(){
+ if(!GUSER||!GAUTH_READY||RESTORING||PULLING)return Promise.resolve(false);
+ PULLING=true;var uid=GUSER.id;
+ return fetchGoogleSnap().then(function(server){
+  PULLING=false;
+  if(!GUSER||GUSER.id!==uid||!server||server.__snapError||!(server.v>=5))return false;
+  var merged=mergeStates(server,currentState());
+  applyState(merged);SYNC_BASE_TS=Math.max(SYNC_BASE_TS||0,Number(server.ts)||0);
+  if(stateSig(merged)!==stateSig(server)){SYNC_DIRTY=true;writeProgBackup();pushSync()}
+  else if(SYNC_DIRTY){SYNC_DIRTY=false;writeProgBackup()}
+  saveState();if(DATA.length)render();
+  return true;
+ }).catch(function(){PULLING=false;return false});
+}
 try{
- document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden"&&GUSER&&SYNC_DIRTY)pushSync()});
+ document.addEventListener("visibilitychange",function(){
+  if(document.visibilityState==="hidden"&&GUSER&&SYNC_DIRTY)pushSync();
+  else if(document.visibilityState==="visible")pullSync();
+ });
  window.addEventListener("pagehide",function(){if(GUSER&&SYNC_DIRTY)pushSync()});
+ window.addEventListener("pageshow",function(){pullSync()});
+ window.addEventListener("focus",function(){pullSync()});
+ window.addEventListener("online",function(){if(SYNC_DIRTY)pushSync();pullSync()});
 }catch(e){}
 function fetchGoogleSnap(attempt){
  if(!GUSER||!window.crypto||!crypto.subtle)return Promise.resolve(null);
- return googleSecret().then(function(secret){
-  return shaHex("lookup|"+secret).then(function(hash){
-   return shFetchIds("like.sync4|"+hash+"|*");
-  }).then(function(rows){
-   if(!rows)throw new Error("snap-fetch-failed");
-   if(!rows.length)return null;
-   var items=rows.map(function(r){
-    var p=String(r.item_id||"").split("|");
-    return {ts:parseInt(p[2],10)||0,payload:p.slice(3).join("|")};
-   }).filter(function(x){return x.payload}).sort(function(a,b){return b.ts-a.ts});
-   var i=0,oldSnap=null;
-   function next(){
-    if(i>=items.length)return oldSnap;
-    return decryptSnap(secret,items[i++].payload).then(function(obj){
-     if(obj&&(Number(obj.reset)||0)>=PROGRESS_RESET_TS)return obj;
-     if(obj&&!oldSnap)oldSnap=obj;
-     return next();
-    }).catch(next);
-   }
-   return next();
+ return Promise.all([googleSecret(),legacySecret()]).then(function(secrets){
+  var uniq=secrets.filter(function(x,i){return secrets.indexOf(x)===i});
+  return Promise.all(uniq.map(function(secret){
+   return shaHex("lookup|"+secret).then(function(hash){
+    return shFetchIds("like.sync4|"+hash+"|*");
+   }).then(function(rows){
+    if(!rows)throw new Error("snap-fetch-failed");
+    var items=rows.map(function(r){
+     var p=String(r.item_id||"").split("|");
+     return {ts:parseInt(p[2],10)||0,payload:p.slice(3).join("|")};
+    }).filter(function(x){return x.payload}).sort(function(a,b){return b.ts-a.ts}).slice(0,12);
+    return Promise.all(items.map(function(it){
+     return decryptSnap(secret,it.payload).catch(function(){return null});
+    }));
+   });
+  })).then(function(groups){
+   var objs=[],oldSnap=null;
+   groups.forEach(function(g){(g||[]).forEach(function(obj){
+    if(!obj)return;
+    if((Number(obj.reset)||0)>=PROGRESS_RESET_TS)objs.push(obj);
+    else if(!oldSnap||(Number(obj.ts)||0)>(Number(oldSnap.ts)||0))oldSnap=obj;
+   })});
+   if(!objs.length)return oldSnap;
+   objs.sort(function(a,b){return (Number(a.ts)||0)-(Number(b.ts)||0)});
+   var merged=null;
+   objs.forEach(function(obj){merged=merged?mergeStates(merged,obj):normState(obj)});
+   merged.v=7;merged.ts=Math.max.apply(null,objs.map(function(o){return Number(o.ts)||0}));
+   return merged;
   });
  }).catch(function(){
   if(!attempt)return new Promise(function(resolve){setTimeout(function(){resolve(fetchGoogleSnap(1))},1500)});
@@ -996,38 +1026,9 @@ function handleGoogleUser(user){
   SYNC_DIRTY=false;SYNC_BASE_TS=0;META_TS=0;
   if(!obj){
    var first=null;
-   candidates.forEach(function(c){var n=normState(c);first=first?mergeStates(first,n):n});
-   if(first&&(Object.keys(first.watch).length||first.base||first.fav.length||first.name)){
-    applyState(first);NAME=metaName||first.name||(localIsMine?NAME:"");
-    if(!PROFILE||!Object.keys(PROFILE).length)PROFILE=metaProfile;
-    SYNC_DIRTY=true;
-   }else{
-    WATCH={};WDEL={};FAV=[];FADD={};FDEL={};BASE=0;LAST=null;PROFILE=metaProfile;
-    NAME=metaName||(localIsMine?NAME:"");
-    if(NAME)SYNC_DIRTY=true;
-   }
-  }else if(!(obj.v>=5)){
-   var oldState=normState(obj);applyState(oldState);
-   if(!PROFILE||!Object.keys(PROFILE).length)PROFILE=metaProfile;
-   NAME=obj.name?String(obj.name):(metaName||(localIsMine?NAME:""));
-   SYNC_DIRTY=true;
-  }else{
-   /* السيرفر هو المصدر بعد أول مزامنة. النسخة المحلية لا تفرض نفسها إلا
-      لو فيها تغييرات غير مرفوعة فعلًا، أو إضافات أحدث من آخر نسخة سيرفر
-      من نسخة قديمة، أو السيرفر فاضي ودي أول مزامنة. */
-   var server=normState(obj),merged=server,serverEmpty=!Object.keys(server.watch).length&&!server.base;
-   SYNC_BASE_TS=Number(obj.ts)||0;META_TS=SYNC_BASE_TS;
    candidates.forEach(function(c){
     if(!c||typeof c!=="object")return;
-    var n=normState(c);
-    if(c.dirty||serverEmpty){merged=mergeStates(merged,n);return}
-    var additions={watch:{},wdel:{},fav:[],fadd:{},fdel:{},base:0,last:null,name:"",profile:{},ts:n.ts};
-    Object.keys(n.watch).forEach(function(k){if(n.watch[k]>(Number(obj.ts)||0))additions.watch[k]=n.watch[k]});
-    Object.keys(n.wdel).forEach(function(k){if(n.wdel[k]>(Number(obj.ts)||0))additions.wdel[k]=n.wdel[k]});
-    Object.keys(n.fadd).forEach(function(k){if(n.fadd[k]>(Number(obj.ts)||0)){additions.fadd[k]=n.fadd[k];additions.fav.push(k)}});
-    Object.keys(n.fdel).forEach(function(k){if(n.fdel[k]>(Number(obj.ts)||0))additions.fdel[k]=n.fdel[k]});
-    if(Object.keys(additions.watch).length||Object.keys(additions.wdel).length||Object.keys(additions.fadd).length||Object.keys(additions.fdel).length)
-     merged=mergeStates(merged,additions);
+    merged=mergeStates(merged,normState(c));
    });
    applyState(merged);
    NAME=obj.name?String(obj.name):((PROFILE&&PROFILE.display_name)||metaName||(localIsMine?NAME:""));
@@ -1536,13 +1537,13 @@ function goText(u){
  return "افتح اللينك";
 }
 function isFav(u){return FAV.indexOf(ukey(u))>=0}
-function toggleFav(u){var k=ukey(u),i=FAV.indexOf(k),now=Date.now();if(i>=0){FAV.splice(i,1);delete FADD[k];FDEL[k]=now}else{FAV.push(k);FADD[k]=now;delete FDEL[k]}if(GUSER)markSyncDirty();saveState()}
+function toggleFav(u){var k=ukey(u),i=FAV.indexOf(k),now=Date.now();if(i>=0){FAV.splice(i,1);delete FADD[k];FDEL[k]=now}else{FAV.push(k);FADD[k]=now;delete FDEL[k]}if(GUSER){markSyncDirty();pushSync()}saveState()}
 function markSeen(it,ctx){
  WATCH[ukey(it.u)]=Date.now();delete WDEL[ukey(it.u)];
  var nx=null;
  if(ctx&&ctx.grp&&ctx.n>1&&ctx.ii<ctx.n-1){var n=ctx.grp.items[ctx.ii+1];nx={u:n.u,t:n.t||"",d:n.d||""}}
  LAST={u:it.u,t:it.t||(it.p&&it.p[0])||"",g:(ctx&&ctx.grp)?ctx.grp.g:"",s:(ctx&&ctx.sec)?ctx.sec.name:"",next:nx,ts:Date.now()};
- if(GUSER)markSyncDirty();saveState();shPushMe();
+ if(GUSER){markSyncDirty();pushSync()}saveState();shPushMe();
 }
 function durMin(it){
  if(it.dur==null||it.dur==="")return null;
@@ -2527,7 +2528,7 @@ function toggleDone(it,ctx){
   }
  }
  snd(!!WATCH[k]);
- if(GUSER)markSyncDirty();saveState();shPushMe();render();
+ if(GUSER){markSyncDirty();pushSync()}saveState();shPushMe();render();
 }
 function renderLast(){
  ttl.textContent="كمّل من حيث وقفت";
@@ -2738,4 +2739,4 @@ if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded"
  window.appAlert=function(msg){return show(msg,false)};
 })();
 </script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){return r.update()}).catch(function(){})})}</script></body></html>
+<script>if("serviceWorker" in navigator){var dkSwReloaded=false;try{dkSwReloaded=!!sessionStorage.getItem("dkSwReloaded")}catch(e){}navigator.serviceWorker.addEventListener("controllerchange",function(){if(dkSwReloaded)return;try{sessionStorage.setItem("dkSwReloaded","1")}catch(e){}location.reload()});window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){return r.update()}).catch(function(){})})}</script></body></html>
