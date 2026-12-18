@@ -671,6 +671,14 @@ function profLoadBoard(cb){
    }));
   }).catch(function(){cb(undefined)});
 }
+function cacheAccountName(n){
+ if(!n)return;
+ lsSet("dkName",n);
+ try{var ac=lsGet("dkAuthCache",null);
+  if(ac&&(!GUSER||ac.owner===GUSER.id)){ac.name=n;ac.ts=Date.now();lsSet("dkAuthCache",ac)}}catch(e){}
+ try{if(GUSER){var bk=JSON.parse(localStorage.getItem("dkProg_"+GUSER.id)||"null");
+  if(bk){bk.name=n;bk.ts=Date.now();localStorage.setItem("dkProg_"+GUSER.id,JSON.stringify(bk))}}}catch(e){}
+}
 function profFetchMine(){
  /* الاسم المعدّل في جدول profiles في Supabase هو اللي يكسب عند الدخول.
     بترجع true لو الاسم اتغيّر فعلًا، عشان اللي بيناديها يحدّث صف الحساب
@@ -684,7 +692,7 @@ function profFetchMine(){
    .then(function(res){return res.ok?res.json():null})
    .then(function(rows){
     var n=rows&&rows[0]&&rows[0].name?String(rows[0].name).replace(/\s+/g," ").trim():"";
-    if(n&&n!==NAME){NAME=n;PROFILE=PROFILE||{};PROFILE.display_name=n;lsSet("dkName",n);return true}
+    if(n&&n!==NAME){NAME=n;PROFILE=PROFILE||{};PROFILE.display_name=n;cacheAccountName(n);return true}
     return false;
    }).catch(function(){return false});
  }).catch(function(){return false});
@@ -935,14 +943,15 @@ function handleGoogleUser(user){
   var localCount=Object.keys(localProg.watch||{}).length+(Number(localProg.base)||0);
   if(localOwner===id||(!localOwner&&localCount>snapCount))mergeProg(localProg);
   GLINKED=!!NAME;
-  GAUTH_READY=true;
-  try{lsSet("dkAuthCache",{owner:id,name:NAME||"",count:boardCount(),watch:WATCH,base:BASE||0,ts:Date.now()})}catch(e){}
-  lsSet("dkName",NAME||"");lsSet("dkOwner",GLINKED?id:"");lsSet("dkLinked",GLINKED?"1":"");lsSet("dkPushed","");lsSet("dkSyncSig","");
-  saveState();
   RESTORING=false;
-  profFetchMine().then(function(nameChanged){
+  Promise.race([profFetchMine(),new Promise(function(r){setTimeout(function(){r(false)},4000)})]).then(function(nameChanged){
+   if(!GUSER||GUSER.id!==id)return;
    if(nameChanged&&NAME)GLINKED=true;
+   GAUTH_READY=true;
+   try{lsSet("dkAuthCache",{owner:id,name:NAME||"",count:boardCount(),watch:WATCH,base:BASE||0,ts:Date.now()})}catch(e){}
+   lsSet("dkName",NAME||"");lsSet("dkOwner",GLINKED?id:"");lsSet("dkLinked",GLINKED?"1":"");lsSet("dkPushed","");lsSet("dkSyncSig","");
    saveState();
+   if(DATA.length)render();
    profLoadBoard(function(rows){
     if(!GUSER||GUSER.id!==id)return;
     var dup=NAME&&Array.isArray(rows)&&rows.some(function(r){return r.id&&r.id!==id&&nameKey(r.name)===nameKey(NAME)});
@@ -950,7 +959,6 @@ function handleGoogleUser(user){
     BOARD_DUP=false;shPushMe(!!nameChanged);retrySync(3);if(DATA.length)render();
    });
   });
-  if(DATA.length)render();
  });
 }
 function initGoogle(){
@@ -2261,6 +2269,7 @@ function renderBoard(){
     NAME=v;GLINKED=true;PROFILE=PROFILE||{};PROFILE.display_name=v;lsSet("dkLinked","1");lsSet("dkName",NAME);lsSet("dkOwner",GUSER?GUSER.id:"");lsSet("dkPushed","");lsSet("dkCertName","");
     shPushMe(true).then(function(boardOk){
      if(!boardOk){fail();return}
+     cacheAccountName(v);saveState();
      /* الاسم نزل في القائمة، فالتسجيل نجح. حفظه على الحساب بيتحاول كذا مرة
         عشان الاسم ميفضلش في القائمة من غير ما يتربط بالحساب. */
      return retrySync(3).then(function(saved){
