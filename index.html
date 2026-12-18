@@ -2258,10 +2258,10 @@ function renderBoard(){
  if(GUSER||SHOW_GOOGLE_NOTICE||!GAUTH_READY){
   list.appendChild(el("li")).appendChild(top);
  }
- var li2=el("li");list.appendChild(li2);
+ var li2=el("li");li2.style.display="none";list.appendChild(li2);
  var box=el("div","lb");li2.appendChild(box);
- box.appendChild(el("div","lbrow","بيتحمّل..."));
  shLoadBoard(function(rows){
+  li2.style.display="";
   if(rows&&MEDELETED&&GLINKED&&!BOARDEDIT){
    /* الأدمن حذف اسمي والموقع مفتوح: أخرج من اللوحة على طول،
       وأقدر أسجّل تاني بنفسي من نفس الصفحة وتقدمي محفوظ على حسابي */
