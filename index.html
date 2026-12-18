@@ -13,14 +13,11 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>دروس وخطب</title>
-<meta name="theme-color" content="#956535">
+<title>Droos | دروس وخطب</title>
+<meta name="application-name" content="Droos">
+<meta property="og:title" content="Droos | دروس وخطب">
+<meta name="description" content="Droos (دروس وخطب): موقع لتنظيم الدروس والخطب ومتابعة التقدم ولوحة الشرف.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="دروس وخطب">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://kkhdfgxaistdrfzavrlt.supabase.co" crossorigin>
 
@@ -691,7 +688,7 @@ function shLoadBoard(cb){
 
 
 /* ===== حفظ التقدم بحساب جوجل: الاسم والتقدم مربوطين بالحساب ويرجعوا على أي جهاز ===== */
-var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="",GAUTH_READY=false,GLINKED=false,BOARD_OLD="",GSNAPERR=false,PROFILE={},AUTH_RECOVERY=false,AUTH_STARTED=false,VSCROLL=0;
+var BASE=0,SB=null,GUSER=null,SYNC_T=null,RESTORING=false,GLOADED="",GAUTH_READY=false,GLINKED=false,BOARD_OLD="",GSNAPERR=false,PROFILE={},AUTH_RECOVERY=false,AUTH_STARTED=false,BOARD_DUP=false,VSCROLL=0;
 function b64u(bytes){
  var bin="",b=new Uint8Array(bytes);
  for(var i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
@@ -807,7 +804,7 @@ function handleGoogleUser(user){
  GAUTH_READY=false;GLINKED=false;
  if(DATA.length)render();
  var meta=(user&&user.user_metadata)||{};
- var metaName=String(meta.full_name||((meta.first_name||"")+" "+(meta.last_name||""))).replace(/\s+/g," ").trim();
+ var metaName=String(meta.full_name||meta.name||meta.display_name||((meta.first_name||"")+" "+(meta.last_name||""))).replace(/\s+/g," ").trim();
  var metaProfile={};
  if(meta.gender)metaProfile.gender=meta.gender;
  if(meta.country)metaProfile.country=meta.country;
@@ -852,7 +849,13 @@ function handleGoogleUser(user){
   RESTORING=false;
   profFetchMine().then(function(nameChanged){
    if(nameChanged&&NAME)GLINKED=true;
-   saveState();shPushMe(!!nameChanged);retrySync(3);if(DATA.length)render();
+   saveState();
+   profLoadBoard(function(rows){
+    if(!GUSER||GUSER.id!==id)return;
+    var dup=NAME&&Array.isArray(rows)&&rows.some(function(r){return r.id&&r.id!==id&&nameKey(r.name)===nameKey(NAME)});
+    if(dup){BOARD_DUP=true;BOARDEDIT=true;BOARD_OLD=NAME;GLINKED=false;lsSet("dkLinked","");retrySync(3);if(DATA.length)render();return}
+    BOARD_DUP=false;shPushMe(!!nameChanged);retrySync(3);if(DATA.length)render();
+   });
   });
   if(DATA.length)render();
  });
@@ -862,12 +865,20 @@ function initGoogle(){
  var authFail=function(){if(!GAUTH_READY){GAUTH_READY=true;if(DATA.length)render()}};
  try{
   if(!SH.on||!window.supabase||!window.supabase.createClient){authFail();return}
-  SB=window.supabase.createClient(SH.url,SH.key,{auth:{flowType:"pkce",detectSessionInUrl:true,persistSession:true,autoRefreshToken:true}});
+  SB=window.supabase.createClient(SH.url,SH.key,{auth:{flowType:"pkce",detectSessionInUrl:false,persistSession:true,autoRefreshToken:true}});
   var qs=new URLSearchParams(location.search);
   var authCode=qs.get("code");
+  var hashQs=new URLSearchParams(String(location.hash||"").replace(/^#/, ""));
+  var authError=qs.get("error")||qs.get("error_code")||hashQs.get("error")||hashQs.get("error_code");
+  if(authError&&!authCode){try{history.replaceState(null,"",location.pathname+"#board")}catch(e){}}
   if(qs.get("recovery")==="1"||/type=recovery/.test(location.hash))AUTH_RECOVERY=true;
   var afterSession=function(user){
    handleGoogleUser(user||null);
+   if(authError&&!user&&!AUTH_RECOVERY){
+    authError="";CUR="board";if(location.hash!=="#board")location.hash="board";if(DATA.length)render();
+    openAuth("login","","ما كملش الدخول بجوجل. حاول تاني أو ادخل بالإيميل وكلمة السر.");
+    return;
+   }
    if(AUTH_RECOVERY){
     AUTH_RECOVERY=false;
     var ab=document.getElementById("authBox");
@@ -882,12 +893,19 @@ function initGoogle(){
    afterSession(r&&r.data&&r.data.session?r.data.session.user:null);
    }).catch(authFail);
   };
-  if(authCode&&SB.auth.exchangeCodeForSession){
+  var hashToken=hashQs.get("access_token"),hashRefresh=hashQs.get("refresh_token");
+  if(!authCode&&hashToken&&hashRefresh&&SB.auth.setSession){
+   SB.auth.setSession({access_token:hashToken,refresh_token:hashRefresh}).then(function(r){
+    try{history.replaceState(null,"",location.pathname+"#board")}catch(e){}
+    if(r&&r.data&&r.data.session){afterSession(r.data.session.user)}
+    else{authError="oauth";startSession()}
+   }).catch(function(){authError="oauth";startSession()});
+  }else if(authCode&&SB.auth.exchangeCodeForSession){
    SB.auth.exchangeCodeForSession(authCode).then(function(r){
     try{history.replaceState(null,"",location.pathname+"#board")}catch(e){}
     if(r&&r.data&&r.data.session){afterSession(r.data.session.user)}
-    else{startSession()}
-   }).catch(function(){startSession()});
+    else{authError="oauth";startSession()}
+   }).catch(function(){authError="oauth";startSession()});
   }else{startSession()}
   SB.auth.onAuthStateChange(function(ev,session){
    if(ev==="PASSWORD_RECOVERY"&&session){
@@ -974,6 +992,25 @@ function openAuth(mode,presetEmail,presetMsg){
  main.textContent=mode==="signup"?"إنشاء حساب":(mode==="reset"?"حفظ كلمة المرور":"تسجيل الدخول");
  main.style.cssText="width:100%;margin-top:16px;padding:14px;font-size:17px";
  card.appendChild(main);
+ if(mode!=="reset"){
+  var googleBtn=document.createElement("button");googleBtn.type="button";googleBtn.id="googleAuthBtn";
+  googleBtn.setAttribute("dir","ltr");googleBtn.setAttribute("aria-label","Continue with Google");
+  googleBtn.innerHTML='<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/><path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/><path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/><path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/></svg><span>Continue with Google</span>';
+  googleBtn.style.cssText="width:100%;min-height:48px;margin-top:12px;padding:11px 16px;display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;color:#1f1f1f;border:1px solid #dadce0;border-radius:8px;box-shadow:0 1px 2px rgba(60,64,67,.08);font-family:Arial,sans-serif;font-size:16px;font-weight:500;line-height:1.25;cursor:pointer;box-sizing:border-box";
+  googleBtn.onclick=function(){
+   if(googleBtn.disabled)return;
+   googleBtn.disabled=true;googleBtn.style.opacity=".65";googleBtn.style.cursor="wait";msg.textContent="";
+   var restoreGoogle=function(){googleBtn.disabled=false;googleBtn.style.opacity="1";googleBtn.style.cursor="pointer"};
+   var googleFail=function(){restoreGoogle();msg.textContent="مش قادر أكمل الدخول بجوجل دلوقتي. اتأكد إن النت شغال وحاول تاني."};
+   try{
+    SB.auth.signInWithOAuth({provider:"google",options:{
+     redirectTo:location.origin+location.pathname+"#board",
+     queryParams:{prompt:"select_account"}
+    }}).then(function(r){if(r&&r.error)googleFail()}).catch(googleFail);
+   }catch(e){googleFail()}
+  };
+  card.appendChild(googleBtn);
+ }
  if(mode==="login"){
   var forgot=document.createElement("button");forgot.type="button";forgot.textContent="نسيت كلمة المرور؟";
   forgot.style.cssText="display:block;margin:12px 0 0;background:none;border:none;font:inherit;font-weight:700;color:var(--brown);cursor:pointer;padding:0";
@@ -2093,6 +2130,14 @@ function renderBoard(){
    };
    shLoadBoard(function(rows){
     if(!rows){fail();return}
+    if(BOARD_DUP&&nameKey(v)===nameKey(NAME)){
+     b.disabled=false;b.textContent=oldLabel;
+     var pc0=v.split(" ").filter(function(w){return w.length>=2}).length;
+     var need0=Math.max(3,pc0+1);
+     var words0={3:"ثلاثي",4:"رباعي",5:"خماسي",6:"سداسي",7:"سباعي"};
+     bmsg.textContent="الاسم ده موجود قبل كده في القايمة. رجاءً اكتبه "+(words0[need0]||(need0+" أجزاء"))+" عشان يتقبل معاك.";
+     inp.focus();return;
+    }
     var taken=rows.some(function(r){return nameKey(r.name)===nameKey(v)});
     if(taken&&nameKey(v)!==nameKey(NAME)&&nameKey(v)!==nameKey(BOARD_OLD)){
      b.disabled=false;b.textContent=oldLabel;
@@ -2111,7 +2156,7 @@ function renderBoard(){
         عشان الاسم ميفضلش في القائمة من غير ما يتربط بالحساب. */
      return retrySync(3).then(function(saved){
       if(!saved)scheduleSync();
-      var finish=function(){BOARD_OLD="";BOARDEDIT=false;render()};
+      var finish=function(){BOARD_OLD="";BOARD_DUP=false;BOARDEDIT=false;render()};
       if(BOARD_OLD&&nameKey(BOARD_OLD)!==nameKey(v)){
        var delOld=function(n){return shDelName(BOARD_OLD).then(function(ok){if(ok||n<=1)return ok;return new Promise(function(r){setTimeout(r,1200)}).then(function(){return delOld(n-1)})})};
        delOld(3).then(function(){finish()});
@@ -2168,6 +2213,21 @@ function renderBoard(){
    cb.onclick=function(){CUR="cert";if(location.hash!=="#cert")location.hash="cert";render();window.scrollTo(0,0)};
    var hw=el("div","hrow");hw.appendChild(cb);top.appendChild(hw);
   }
+  if(NAME&&GLINKED){
+   var localDone=boardCount(),foundMe=false;
+   rows.forEach(function(r){
+    if(nameKey(r.name)===nameKey(NAME)){
+     foundMe=true;
+     r.done=Math.max(Number(r.done)||0,localDone);
+    }
+   });
+   if(!foundMe)rows.push({name:NAME,done:localDone});
+  }
+  rows.sort(function(a,b){
+   return (Number(b.done)||0)-(Number(a.done)||0)||
+    String(a.name||"").localeCompare(String(b.name||""),"ar")||
+    (String(a.name||"")<String(b.name||"")?-1:String(a.name||"")>String(b.name||"")?1:0);
+  });
   var shown=rows.slice(0,30);
   if(NAME&&GLINKED&&!shown.some(function(r){return nameKey(r.name)===nameKey(NAME)})){
    var myIdx=-1;
@@ -2187,8 +2247,7 @@ function renderBoard(){
     var bd=el("span","lbname","شهادة");bd.style.cssText="font-size:15px;padding:0 4px";
     row.appendChild(bd);
    }
-   /* عددي أنا يظهر بعددي الحالي على طول، مش برقم قديم لسه ما وصلش للسيرفر */
-   var dispDone=(NAME&&GLINKED&&nameKey(r.name)===nameKey(NAME))?boardCount():(Number(r.done)||0);
+   var dispDone=Number(r.done)||0;
    row.appendChild(el("span","lbcount",ar(dispDone)+" درس"));
    box.appendChild(row);
   });
@@ -2436,5 +2495,4 @@ if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded"
  window.appAlert=function(msg){return show(msg,false)};
 })();
 </script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
-</body></html>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script></body></html>
