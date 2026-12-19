@@ -5,6 +5,7 @@
 ## الصفحات الأساسية
 
 - [الصفحة الرئيسية](https://samehismail.droos.workers.dev/): تصفح أقسام الدروس والخطب وسلاسلها، والبحث فيها، ومتابعة التقدم بعد تسجيل الدخول.
+- [كيف تستفيد من سماع الدروس والخطب ولا تنسى ما سمعته؟](https://samehismail.droos.workers.dev/benefit-from-listening-lessons.html): مقال يشرح حسن الإنصات وتدوين الفائدة والعمل بها.
 - [سياسة الخصوصية](https://samehismail.droos.workers.dev/privacy.html): شرح البيانات التي يستخدمها الموقع وكيفية التعامل معها.
 
 ## ملاحظات
