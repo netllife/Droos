@@ -1,4 +1,4 @@
-var CACHE = "droos-v4-sync";
+var CACHE = "droos-v8-audius-peertube";
 var CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 

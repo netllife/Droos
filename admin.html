@@ -387,7 +387,7 @@ function logEvent(text){
  LOG=mergeLog([{id:now.getTime()+"-"+Math.random().toString(36).slice(2,8),ts:now.toISOString(),text:text}],LOG);
  renderLog();
 }
-function isExtraItem(it){return !!(it&&EXTRA_KEYS[ukey(it.u)])}
+function isExtraItem(it){return !!(it&&EXTRA_KEYS[itemKey(it)])}
 function wasEditOrigin(u){return !!(u&&EXTRA_KEYS[ukey(u)])}
 function extraCount(){var n=0;(DATA||[]).forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){if(isExtraItem(it))n++})})});return n}
 function subsetByOrigin(wantExtra){
@@ -417,7 +417,7 @@ function transferToData(keys){
  (keys||[]).forEach(function(k){
   if(!EXTRA_KEYS[k])return;
   var found=null;
-  (DATA||[]).forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){if(ukey(it.u)===k)found=it})})});
+  (DATA||[]).forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){if(itemKey(it)===k)found=it})})});
   if(!found)return;
   delete EXTRA_KEYS[k];
   NEWADD=NEWADD.filter(function(r){return ukey(r.it&&r.it.u)!==k});
@@ -439,7 +439,7 @@ function renderTransfer(){
  }
  list.forEach(function(r){
   var row=document.createElement("div");row.className="trrow";
-  var chk=document.createElement("input");chk.type="checkbox";chk.className="trchk";chk.value=ukey(r.it.u);
+  var chk=document.createElement("input");chk.type="checkbox";chk.className="trchk";chk.value=itemKey(r.it);
   chk.setAttribute("aria-label","تحديد");
   row.appendChild(chk);
   var main=document.createElement("div");main.className="tr-main";
@@ -452,7 +452,7 @@ function renderTransfer(){
   var badge=document.createElement("span");badge.className="tr-badge";badge.textContent="جيسون لينكات";row.appendChild(badge);
   var acts=document.createElement("div");acts.className="it-actions";
   var b=document.createElement("button");b.type="button";b.className="btn small";b.textContent="نقل";
-  b.onclick=(function(k){return function(){transferToData([k])}})(ukey(r.it.u));
+  b.onclick=(function(k){return function(){transferToData([k])}})(itemKey(r.it));
   acts.appendChild(b);row.appendChild(acts);
   box.appendChild(row);
  });
@@ -480,7 +480,7 @@ function mergeData(base,add){
  /* الرابط الموجود أصلًا في أي مكان ما يتكررش من extra القديم،
     فالمجموعة القديمة اللي دروسها اتنقلت تفضى وتتشال بدل ما ترجع */
  var seen={};
- (base||[]).forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){seen[ukey(it.u)]=1})})});
+ (base||[]).forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){seen[itemKey(it)]=1})})});
  (add||[]).forEach(function(s){
   var t=null,i;
   for(i=0;i<base.length;i++)if(nrm(base[i].name)===nrm(s.name))t=base[i];
@@ -490,8 +490,8 @@ function mergeData(base,add){
    for(k=0;k<t.groups.length;k++)if(nrm(t.groups[k].g)===nrm(g.g))gg=t.groups[k];
    if(!gg){gg={g:g.g,items:[]};t.groups.push(gg)}
    (g.items||[]).forEach(function(it){
-    if(seen[ukey(it.u)])return;
-    seen[ukey(it.u)]=1;
+    if(seen[itemKey(it)])return;
+    seen[itemKey(it)]=1;
     gg.items.push(it);
    });
   });
@@ -517,6 +517,8 @@ function clean(d){
     if(i.v)it.v=txt(i.v);
     if(i.a)it.a=txt(i.a);
     if(i.dur!=null&&i.dur!=="")it.dur=txt(i.dur);
+    if(i.k==="audio"||i.k==="video")it.k=i.k;
+    if(i.pid)it.pid=txt(i.pid);
     grp.items.push(it);
    });
    if(grp.items.length)sec.groups.push(grp);
@@ -910,7 +912,7 @@ $("form").addEventListener("submit",async function(ev){
  if(!/^https?:\/\/[^\s\/]+\.[^\s\/]{2,}/i.test(url)){setMsg("اللي كتبته في خانة الرابط مش لينك. لازم يبقى زي كده: https://t.me/Samehismail1/672","err");$("url").focus();return}
  if(!edit){
   var k0=ukey(url),dupe=null;
-  DATA.forEach(function(sc){(sc.groups||[]).forEach(function(gp){(gp.items||[]).forEach(function(it){if(!dupe&&ukey(it.u)===k0)dupe=it})})});
+  DATA.forEach(function(sc){(sc.groups||[]).forEach(function(gp){(gp.items||[]).forEach(function(it){if(!dupe&&itemKey(it)===k0)dupe=it})})});
   if(dupe){setMsg("اللينك ده موجود قبل كده في الموقع.","err");$("url").focus();return}
  }
  if(secId==="__new"&&!newName){setMsg("اكتب اسم القسم الجديد.","err");$("newSec").focus();return}
@@ -919,11 +921,19 @@ $("form").addEventListener("submit",async function(ev){
 
  var oldEditUrl=edit?DATA[edit.si].groups[edit.gi].items[edit.ii].u:"";
  var item={u:url,d:date,a:new Date().toISOString()};
- var _kind=await detectKind(url);
+ var _meta=await fetchMeta(url);
+ var _kind=_meta.kind||await detectKind(url);
  if(_kind)item.k=_kind;
- if(desc)item.t=desc;
- if(dur)item.dur=dur;
+ if(_meta.pid)item.pid=_meta.pid;
+ if(!edit&&_meta.pid){
+  var _dupe=null;
+  DATA.forEach(function(sc){(sc.groups||[]).forEach(function(gp){(gp.items||[]).forEach(function(it){if(!_dupe&&itemKey(it)===_meta.pid)_dupe=it})})});
+  if(_dupe){setMsg("اللينك ده موجود قبل كده في الموقع.","err");$("url").focus();return}
+ }
+ if(desc||_meta.title)item.t=desc||_meta.title;
+ if(dur||_meta.dur)item.dur=dur||_meta.dur;
  if(points.length)item.p=points;
+ else if(_meta.desc&&_meta.desc!==item.t)item.p=[_meta.desc];
  if(verse)item.v=verse;
 
  var target;
@@ -996,9 +1006,82 @@ var STOPX={};STOPW.forEach(function(w){STOPX[w]=1});
 
 function isVidUrl(u){return /\.(mp4|webm|m4v|ogv|mov)(\?|#|$)/i.test(String(u||""))}
 function isAudUrl(u){return /\.(mp3|m4a|ogg|oga|wav|opus)(\?|#|$)/i.test(String(u||""))}
-function isArchiveUrl(u){return /archive\.org\/(?:details|embed|download)\//i.test(String(u||""))}
-function archiveIdAdmin(u){var m=String(u||"").match(/archive\.org\/(?:details|embed)\/([^/?#]+)/i);if(!m)return "";try{return decodeURIComponent(m[1])}catch(e){return m[1]}}
+function isArchiveUrl(u){return !!archiveIdFromUrl(u)}
+function archiveIdFromUrl(u){
+ var s=String(u||"").trim(),m;
+ if(!s)return "";
+ m=s.match(/^archive:([^/?#\s]+)/i);
+ if(!m)m=s.match(/^(?:https?:\/\/)?(?:www\.|ia\d+\.us\.|ia\d+\.)?archive\.org\/(?:details|embed|download|stream)\/([^/?#]+)/i);
+ if(!m)m=s.match(/^(?:https?:\/\/)?ia\d+(?:\.us)?\.archive\.org\/\d+\/items\/([^/?#]+)/i);
+ if(!m)return "";
+ var id=m[1];
+ try{id=decodeURIComponent(id)}catch(e){}
+ return id.replace(/\/+$/,"").toLowerCase();
+}
+
+function ptShortToUuid(s){
+ var A="123456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ",n=0n,i,c;
+ s=String(s||"");
+ if(!/^[1-9a-km-zA-HJ-NP-Z]{20,23}$/.test(s))return "";
+ try{
+  for(i=0;i<s.length;i++){c=A.indexOf(s.charAt(i));if(c<0)return "";n=n*58n+BigInt(c)}
+  var h=n.toString(16);while(h.length<32)h="0"+h;
+  if(h.length!==32)return "";
+  return h.slice(0,8)+"-"+h.slice(8,12)+"-"+h.slice(12,16)+"-"+h.slice(16,20)+"-"+h.slice(20);
+ }catch(e){return ""}
+}
+function peerTubeInfo(u){
+ var s=String(u||"").trim(),m,id="";
+ m=s.match(/^peertube:(?:clip\.place:)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[1-9a-km-zA-HJ-NP-Z]{20,23})$/i);
+ if(!m)m=s.match(/^(?:https?:\/\/)?(?:www\.)?clip\.place\/(?:w|videos\/(?:watch|embed))\/([^/?#\s]+)/i);
+ if(!m)return null;
+ id=m[1];try{id=decodeURIComponent(id)}catch(e){}
+ var uuid=/^[0-9a-f-]{36}$/i.test(id)?id.toLowerCase():ptShortToUuid(id);
+ if(!uuid)return null;
+ return {provider:"peertube",kind:"video",host:"clip.place",id:uuid,uuid:uuid,key:"peertube:clip.place:"+uuid,
+  embed:"https://clip.place/videos/embed/"+uuid,url:"https://clip.place/w/"+id};
+}
+function audiusInfo(u){
+ var s=String(u||"").trim(),m;
+ m=s.match(/^audius:([A-Za-z0-9]+)$/);
+ if(!m)m=s.match(/^(?:https?:\/\/)?(?:www\.)?audius\.co\/embed\/track\/([A-Za-z0-9]+)/i);
+ if(!m)m=s.match(/^(?:https?:\/\/)?api\.audius\.co\/v1\/tracks\/([A-Za-z0-9]+)/i);
+ if(m)return {provider:"audius",kind:"audio",id:m[1],key:"audius:"+m[1],
+  embed:"https://audius.co/embed/track/"+m[1]+"?flavor=compact",url:s};
+ m=s.match(/^(?:https?:\/\/)?(?:www\.)?audius\.co\/([^/?#\s]+)\/([^/?#\s]+)/i);
+ if(!m)return null;
+ var handle=m[1],slug=m[2];
+ try{handle=decodeURIComponent(handle);slug=decodeURIComponent(slug)}catch(e){}
+ if(/^(embed|oembed|trending|explore|search|upload|settings|dashboard|notifications|messages|library|history|favorites|reposts|playlists|albums)$/i.test(handle))return null;
+ if(/^(album|playlist)$/i.test(slug))return null;
+ var path=handle.toLowerCase()+"/"+slug.toLowerCase();
+ return {provider:"audius",kind:"audio",id:"",path:path,handle:handle,slug:slug,
+  key:"audius-path:"+path,embed:"",url:"https://audius.co/"+handle+"/"+slug};
+}
+function providerInfo(u){
+ var aid=archiveIdFromUrl(u);
+ if(aid)return {provider:"archive",kind:"",id:aid,key:"archive:"+aid};
+ return audiusInfo(u)||peerTubeInfo(u);
+}
+function itemKey(it){
+ if(it&&it.pid)return canonicalItemKey(it.pid);
+ return ukey(it&&it.u);
+}
+function canonicalItemKey(k){
+ var s=String(k||"").trim(),pr=providerInfo(s);
+ return pr?pr.key:s;
+}
+function canonicalTsMap(m){
+ var o={};
+ if(m&&typeof m==="object")Object.keys(m).forEach(function(k){
+  var ck=canonicalItemKey(k),t=Number(m[k])||0;
+  if(ck&&t>0)o[ck]=Math.max(o[ck]||0,t);
+ });
+ return o;
+}
+function archiveIdAdmin(u){return archiveIdFromUrl(u)}
 function detectKind(u){
+ var pr=providerInfo(u);if(pr&&pr.kind)return Promise.resolve(pr.kind);
  if(isAudUrl(u))return Promise.resolve("audio");
  if(isVidUrl(u))return Promise.resolve("video");
  var aid=archiveIdAdmin(u);
@@ -1250,6 +1333,7 @@ function parseBulk(text){
  return chunks;
 }
 function ukey(u){
+ var pr=providerInfo(u);if(pr)return pr.key;
  try{
   var a=document.createElement("a");a.href=u;
   var host=a.hostname.replace(/^www\./,"").toLowerCase();
@@ -1266,24 +1350,50 @@ function ukey(u){
   return host+path+(q.length?"?"+q.join("&"):"");
  }catch(e){return String(u).toLowerCase()}
 }
-function fetchTitle(u){
+function fetchMeta(u){
  return new Promise(function(res){
   var done=false;
-  var t=setTimeout(function(){if(!done){done=true;res("")}},6000);
+  function fin(m){if(!done){done=true;clearTimeout(t);res(m||{title:"",desc:"",dur:"",pid:"",kind:""})}}
+  var t=setTimeout(function(){fin(null)},8000);
+  var pr=providerInfo(u);
+  if(pr&&pr.provider==="audius"){
+   var req=pr.id?fetch("https://api.audius.co/v1/tracks/"+encodeURIComponent(pr.id)+"?app_name=Droos")
+     :fetch("https://api.audius.co/v1/resolve?app_name=Droos&url="+encodeURIComponent(pr.url));
+   req.then(function(r){return r.ok?r.json():null}).then(function(j){
+    var d=j&&j.data;
+    if(d&&d.id){fin({title:d.title||"",desc:d.description||"",dur:d.duration?String(Math.round(d.duration/60)):"",pid:"audius:"+d.id,kind:"audio"});return}
+    return fetch("https://audius.co/oembed?url="+encodeURIComponent(pr.url||u)+"&format=json")
+     .then(function(r){return r.ok?r.json():null}).then(function(o){
+      var mm=o&&o.html?String(o.html).match(/audius\.co\/embed\/track\/([A-Za-z0-9]+)/):null;
+      fin({title:(o&&o.title?String(o.title).replace(/\s+by\s+.+?\s+•\s+Audius$/,""):""),desc:(o&&o.description)||"",dur:"",pid:mm?("audius:"+mm[1]):"",kind:"audio"});
+     });
+   }).catch(function(){fin({title:"",desc:"",dur:"",pid:pr.id?("audius:"+pr.id):"",kind:"audio"})});
+   return;
+  }
+  if(pr&&pr.provider==="peertube"){
+   fetch("https://clip.place/api/v1/videos/"+encodeURIComponent(pr.uuid))
+    .then(function(r){return r.ok?r.json():null}).then(function(j){
+     fin({title:(j&&j.name)||"",desc:(j&&j.description)||"",dur:j&&j.duration?String(Math.round(j.duration/60)):"",pid:"peertube:clip.place:"+((j&&j.uuid)||pr.uuid),kind:"video"});
+    }).catch(function(){fin({title:"",desc:"",dur:"",pid:pr.key,kind:"video"})});
+   return;
+  }
   var aid=archiveIdAdmin(u);
   if(aid){
    fetch("https://archive.org/metadata/"+encodeURIComponent(aid))
     .then(function(r){return r.ok?r.json():null})
-    .then(function(j){if(!done){done=true;clearTimeout(t);res(j&&j.metadata&&j.metadata.title?String(j.metadata.title):"")}})
-    .catch(function(){if(!done){done=true;clearTimeout(t);res("")}});
+    .then(function(j){
+     var md=(j&&j.metadata)||{};
+     fin({title:md.title?String(md.title):"",desc:md.description?String(md.description).replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim():"",dur:"",pid:"archive:"+aid,kind:""});
+    }).catch(function(){fin({title:"",desc:"",dur:"",pid:"archive:"+aid,kind:""})});
    return;
   }
   fetch("https://noembed.com/embed?url="+encodeURIComponent(u),{cache:"no-store"})
    .then(function(r){return r.json()})
-   .then(function(j){if(!done){done=true;clearTimeout(t);res(j&&j.title?String(j.title):"")}})
-   .catch(function(){if(!done){done=true;clearTimeout(t);res("")}});
+   .then(function(j){fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:"",kind:""})})
+   .catch(function(){fin(null)});
  });
 }
+function fetchTitle(u){return fetchMeta(u).then(function(m){return m.title||""})}
 
 /* ---------- الشاشة ---------- */
 function setBulkMsg(t,kind){var e=$("bulkMsg");e.className="msg "+(kind||"");e.textContent=t||""}
@@ -1578,7 +1688,7 @@ function bulkSort(){
  if(!chunks.length){setBulkMsg("مالقيتش أي لينك في الكلام ده. اتأكد إن اللينكات مكتوبة كاملة زي https://t.me/...","err");return}
  if(chunks.some(function(c){return !c.secId||c.secId==="__new"||c.grp==="__new"||!c.grp})){setBulkMsg("اختار القسم والمجموعة لكل لينك.","err");return}
  var seen={},existing={};
- DATA.forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){existing[ukey(it.u)]=1})})});
+ DATA.forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){existing[itemKey(it)]=1})})});
  BULK=[];
  chunks.forEach(function(c){
   var k=ukey(c.url),dup=!!existing[k]||!!seen[k];seen[k]=1;
@@ -1588,12 +1698,20 @@ function bulkSort(){
  var need=BULK.filter(function(r){return !r.text});
  setBulkMsg("بجيب أسماء اللينكات...","");
  Promise.all(BULK.map(function(r){
-  var jobs=[detectKind(r.url).then(function(k){r.kind=k})];
-  if(!r.text)jobs.push(fetchTitle(r.url).then(function(t){
-   if(t){var dt2=hijriIn(t);r.text=dt2.text;r.date=dt2.date}
-  }));
-  return Promise.all(jobs);
- })).then(function(){setBulkMsg("");bulkAdd()});
+  return fetchMeta(r.url).then(function(m){
+   r.meta=m;r.kind=m.kind||r.kind;if(m.pid)r.pid=m.pid;if(m.dur)r.dur=m.dur;if(m.desc)r.desc=m.desc;
+   if(!r.text&&m.title){var dt2=hijriIn(m.title);r.text=dt2.text;if(dt2.date)r.date=dt2.date}
+   return detectKind(r.url).then(function(k){if(k)r.kind=k});
+  });
+ })).then(function(){
+  var seen2={};
+  BULK.forEach(function(r){
+   var k=r.pid||ukey(r.url);
+   if(existing[k]||seen2[k])r.dup=true;
+   seen2[k]=1;
+  });
+  setBulkMsg("");bulkAdd();
+ });
 }
 function bulkAdd(){
  var n=0,skip=0,added=[];
@@ -1606,10 +1724,12 @@ function bulkAdd(){
   if(!grp){grp={g:gn,items:[]};s.groups.push(grp)}
   var item={u:r.url,d:r.date||"",a:new Date().toISOString()};
   if(r.kind==="audio"||r.kind==="video")item.k=r.kind;
+  if(r.pid)item.pid=r.pid;
   if(r.text)item.t=r.text;
+  if(r.desc&&r.desc!==r.text)item.p=[r.desc];
   if(r.dur)item.dur=r.dur;
   grp.items.push(item);n++;
-  EXTRA_KEYS[ukey(r.url)]=1;
+  EXTRA_KEYS[itemKey(item)]=1;
   NEWADD.push({s:s,g:gn,it:item});
   added.push({u:r.url,t:r.text||r.url,sec:s.name,grp:gn});
   logEvent("اضاف لينك «"+(r.text||r.url)+"» في قسم «"+s.name+"»");
@@ -1743,9 +1863,9 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
    if(Array.isArray(x)&&x.length){
     EXTRADATA=clean(x);
     var baseClean=clean(d),baseKeys={};
-    baseClean.forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){baseKeys[ukey(it.u)]=1})})});
+    baseClean.forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){baseKeys[itemKey(it)]=1})})});
     EXTRA_KEYS={};
-    EXTRADATA.forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){if(!baseKeys[ukey(it.u)])EXTRA_KEYS[ukey(it.u)]=1})})});
+    EXTRADATA.forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){if(!baseKeys[itemKey(it)])EXTRA_KEYS[itemKey(it)]=1})})});
     d=mergeData(baseClean,EXTRADATA);
    }
   return d;
@@ -2070,7 +2190,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
  scan();
 })();
 </script>
-<p style="text-align:center;opacity:.6;font-size:13px">نسخة الأدمن — ١٥ ديسمبر</p>
+<p style="text-align:center;opacity:.6;font-size:13px">نسخة الأدمن — ١٩ ديسمبر — Archive وAudius وPeerTube</p>
 <script>
 (function(){
  function norm(v){return String(v||"").replace(/[\u064B-\u0652]/g,"").replace(/أ|إ|آ/g,"ا").replace(/\s+/g," ").trim()}
