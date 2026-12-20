@@ -1,4 +1,4 @@
-var CACHE = "droos-v14-covers";
+var CACHE = "droos-v17-series-cover-full";
 var CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 

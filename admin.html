@@ -216,8 +216,8 @@ input,select,textarea{font-weight:500}
 /* ===== الأغلفة ===== */
 .covers-sec{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:14px;background:#fffefa}
 .covers-head{display:flex;align-items:center;gap:14px}
-.covers-head .cover-tile{width:min(42vw,280px);flex:none}
-.covers-name{font-size:20px;font-weight:800;color:var(--head);overflow-wrap:anywhere}
+.covers-head .cover-tile{width:min(50vw,340px);flex:none}
+.covers-name{font-size:20px;font-weight:800;color:var(--head);overflow-wrap:anywhere;flex:1 1 120px;min-width:120px}
 .covers-grp{margin-top:16px}
 .covers-grp-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .covers-grp-head .cover-tile{width:150px;flex:none}
@@ -230,7 +230,7 @@ input,select,textarea{font-weight:500}
 .cover-tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .cover-lesson-name{font-weight:700;color:var(--head);line-height:1.6;margin-top:7px;overflow-wrap:anywhere}
 @media(min-width:701px){.covers-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:520px){.covers-head{align-items:flex-start}.covers-grp-head .cover-tile{width:128px}}
+@media(max-width:520px){.covers-head{align-items:center}.covers-grp-head .cover-tile{width:128px}}
 </style></head>
 <body>
 
