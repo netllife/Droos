@@ -5,6 +5,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>إدارة الروابط — دروس وخطب</title>
+<meta name="robots" content="noindex,nofollow,noarchive">
 <style>
 :root{--brown:#956535;--head:#6b4423;--soft:#5a4430;--deep:#5c3a1b;--gold:#c5ae68;--gold2:#e8d28a;--cream:#fcf5e3;--ink:#2e1c0c;--card:#fffaf0;--line:#d2bc84}
 *{box-sizing:border-box}
@@ -211,6 +212,25 @@ input,select,textarea{font-weight:500}
 .it-title{font-family:'Hand Letters','Segoe UI',Tahoma,system-ui,sans-serif;font-weight:600;letter-spacing:normal}
 .bar .sub,.hint,.it-meta,.empty,.fld .tip,.cs-name{font-family:'Hand Letters','Segoe UI',Tahoma,system-ui,sans-serif;font-weight:400}
 .fld label,.arcrow label,.chk,.summary,.msg,.cs-btn,.cs-pick,.tr-all{font-family:'Hand Letters','Segoe UI',Tahoma,system-ui,sans-serif;font-weight:600;letter-spacing:normal}
+
+/* ===== الأغلفة ===== */
+.covers-sec{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:14px;background:#fffefa}
+.covers-head{display:flex;align-items:center;gap:14px}
+.covers-head .cover-tile{width:min(42vw,280px);flex:none}
+.covers-name{font-size:20px;font-weight:800;color:var(--head);overflow-wrap:anywhere}
+.covers-grp{margin-top:16px}
+.covers-grp-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.covers-grp-head .cover-tile{width:150px;flex:none}
+.covers-grp-name{font-size:17px;font-weight:800;color:var(--head);overflow-wrap:anywhere}
+.covers-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.cover-lesson{min-width:0}
+.cover-tile{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;overflow:hidden;background:#d9d9d9;color:#777;display:grid;place-items:center;cursor:pointer;padding:0;font:inherit}
+.cover-tile img{width:100%;height:100%;object-fit:cover;display:block}
+.cover-tile svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cover-tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cover-lesson-name{font-weight:700;color:var(--head);line-height:1.6;margin-top:7px;overflow-wrap:anywhere}
+@media(min-width:701px){.covers-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.covers-head{align-items:flex-start}.covers-grp-head .cover-tile{width:128px}}
 </style></head>
 <body>
 
@@ -245,6 +265,12 @@ input,select,textarea{font-weight:500}
     <div class="actions">
       <button class="btn redjson" type="button" id="btnDownloadNew">زر جيسون لينكات</button>
     </div>
+  </section>
+
+  <section class="card" id="coversCard">
+    <h2>الأغلفة</h2>
+    <div id="coversBox"></div>
+    <div class="msg" id="coversMsg"></div>
   </section>
 
   <details class="card logcard" id="logCard">
@@ -343,8 +369,9 @@ var DATA=[], edit=null, dirty=false, NEWADD=[], EXTRADATA=[], SITE_LOADED=false;
 var EXTRA_KEYS={}, TRANSFER_PENDING=false;
 var PENDING_MOVE=false, FULL_DL=false, EMPTY_EXTRA_DL=false;
 var PENDING_NEW_SECS={}, PENDING_NEW_GRPS={};
-function noteNewSec(nm){nm=String(nm||"").replace(/\s+/g," ").trim();if(!nm)return;PENDING_NEW_SECS[nm]=1;if(typeof refreshQuickDest==="function")refreshQuickDest()}
-function noteNewGrp(secVal,nm){nm=String(nm||"").replace(/\s+/g," ").trim();if(!nm||nm==="بدون مجموعة")return;var sk=String(secVal||"");if(sk.indexOf("__p:")===0)sk=sk.slice(4);else{var _s=(typeof findSec==="function")?findSec(sk):null;if(_s)sk=_s.name}if(!sk||sk==="__new")return;PENDING_NEW_GRPS[sk+"|"+nm]=1;if(typeof refreshQuickDest==="function")refreshQuickDest()}
+var PENDING_COVERS={}, COVER_DIRTY_EXTRA=false;
+function noteNewSec(nm){nm=String(nm||"").replace(/\s+/g," ").trim();if(!nm)return;PENDING_NEW_SECS[nm]=1;if(typeof refreshQuickDest==="function")refreshQuickDest();if(typeof renderCovers==="function")renderCovers()}
+function noteNewGrp(secVal,nm){nm=String(nm||"").replace(/\s+/g," ").trim();if(!nm||nm==="بدون مجموعة")return;var sk=String(secVal||"");if(sk.indexOf("__p:")===0)sk=sk.slice(4);else{var _s=(typeof findSec==="function")?findSec(sk):null;if(_s)sk=_s.name}if(!sk||sk==="__new")return;PENDING_NEW_GRPS[sk+"|"+nm]=1;if(typeof refreshQuickDest==="function")refreshQuickDest();if(typeof renderCovers==="function")renderCovers()}
 var LOG=[], LOGMAX=30;
 function logKey(e){return e.id||(e.ts+"|"+e.text)}
 function mergeLog(a,b){
@@ -362,9 +389,18 @@ function extractLog(raw){
  (Array.isArray(raw)?raw:[]).forEach(function(s){if(s&&s.auto&&Array.isArray(s.log))out=mergeLog(out,s.log)});
  return out;
 }
+function extractPendingCovers(raw){
+ (Array.isArray(raw)?raw:[]).forEach(function(s){
+  if(!s||!s.auto||!s.pendingCovers)return;
+  Object.keys(s.pendingCovers).forEach(function(k){
+   var p=s.pendingCovers[k];
+   if(p&&coverOf(p)&&(!PENDING_COVERS[k]||Number(p.coverTs)>=Number(PENDING_COVERS[k].coverTs)))PENDING_COVERS[k]=p;
+  });
+ });
+}
 function withLog(arr){
  var out=(arr||[]).filter(function(s){return !(s&&s.auto)});
- if(LOG.length)out.push({id:"__log",name:"__log",auto:true,groups:[],log:LOG.slice(0,LOGMAX)});
+ if(LOG.length||Object.keys(PENDING_COVERS).length)out.push({id:"__log",name:"__log",auto:true,groups:[],log:LOG.slice(0,LOGMAX),pendingCovers:PENDING_COVERS});
  return out;
 }
 function fmtLogTime(ts){
@@ -387,15 +423,27 @@ function logEvent(text){
  LOG=mergeLog([{id:now.getTime()+"-"+Math.random().toString(36).slice(2,8),ts:now.toISOString(),text:text}],LOG);
  renderLog();
 }
+function coverOf(o){var c=o&&o.cover?String(o.cover):"";return /^(data:image\/(?:jpeg|png|webp);base64,|https?:\/\/)/i.test(c)?c:""}
+function coverTsOf(o){return Number(o&&o.coverTs)||0}
+function mergeCover(dst,src){
+ if(!dst||!src)return;
+ var dc=coverOf(dst),sc=coverOf(src);
+ if(sc&&(!dc||coverTsOf(src)>=coverTsOf(dst))){dst.cover=sc;dst.coverTs=coverTsOf(src)}
+}
+function pendingCoverKey(kind,secName,grpName){return kind+":"+nrm(secName||"")+(grpName?("|"+nrm(grpName)):"")}
+function applyPendingCover(obj,kind,secName,grpName){
+ var p=PENDING_COVERS[pendingCoverKey(kind,secName,grpName)];
+ if(p&&obj){obj.cover=p.cover;obj.coverTs=p.coverTs}
+}
 function isExtraItem(it){return !!(it&&EXTRA_KEYS[itemKey(it)])}
 function wasEditOrigin(u){return !!(u&&EXTRA_KEYS[ukey(u)])}
 function extraCount(){var n=0;(DATA||[]).forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){if(isExtraItem(it))n++})})});return n}
 function subsetByOrigin(wantExtra){
  var out=[];
  (DATA||[]).forEach(function(s){
-  var sec={id:s.id,name:s.name,groups:[]};
+  var sec={id:s.id,name:s.name,groups:[]};if(coverOf(s)){sec.cover=coverOf(s);sec.coverTs=coverTsOf(s)}
   (s.groups||[]).forEach(function(g){
-   var grp={g:g.g,items:[]};
+   var grp={g:g.g,items:[]};if(coverOf(g)){grp.cover=coverOf(g);grp.coverTs=coverTsOf(g)}
    (g.items||[]).forEach(function(it){
     if(isExtraItem(it)===!!wantExtra)grp.items.push(JSON.parse(JSON.stringify(it)));
    });
@@ -485,12 +533,17 @@ function mergeData(base,add){
   var t=null,i;
   for(i=0;i<base.length;i++)if(nrm(base[i].name)===nrm(s.name))t=base[i];
   if(!t){t={id:s.id||newId(),name:s.name,groups:[]};base.push(t)}
+  mergeCover(t,s);
   (s.groups||[]).forEach(function(g){
    var gg=null,k;
    for(k=0;k<t.groups.length;k++)if(nrm(t.groups[k].g)===nrm(g.g))gg=t.groups[k];
    if(!gg){gg={g:g.g,items:[]};t.groups.push(gg)}
+   mergeCover(gg,g);
    (g.items||[]).forEach(function(it){
-    if(seen[itemKey(it)])return;
+    if(seen[itemKey(it)]){
+     (base||[]).forEach(function(bs){(bs.groups||[]).forEach(function(bg){(bg.items||[]).forEach(function(bi){if(itemKey(bi)===itemKey(it))mergeCover(bi,it)})})});
+     return;
+    }
     seen[itemKey(it)]=1;
     gg.items.push(it);
    });
@@ -505,10 +558,10 @@ function clean(d){
  (Array.isArray(d)?d:[]).forEach(function(s){
   if(!s||typeof s!=="object")return;
   if(s.auto)return;
-  var sec={id:txt(s.id)||newId(),name:txt(s.name)||"بدون اسم",groups:[]};
+  var sec={id:txt(s.id)||newId(),name:txt(s.name)||"بدون اسم",groups:[]};if(coverOf(s)){sec.cover=coverOf(s);sec.coverTs=coverTsOf(s)}
   (Array.isArray(s.groups)?s.groups:[]).forEach(function(g){
    if(!g||typeof g!=="object")return;
-   var grp={g:txt(g.g)||"بدون عنوان",items:[]};
+   var grp={g:txt(g.g)||"بدون عنوان",items:[]};if(coverOf(g)){grp.cover=coverOf(g);grp.coverTs=coverTsOf(g)}
    (Array.isArray(g.items)?g.items:[]).forEach(function(i){
     if(!i||typeof i!=="object"||!i.u)return;
     var it={u:txt(i.u),d:txt(i.d)};
@@ -519,6 +572,7 @@ function clean(d){
     if(i.dur!=null&&i.dur!=="")it.dur=txt(i.dur);
     if(i.k==="audio"||i.k==="video")it.k=i.k;
     if(i.pid)it.pid=txt(i.pid);
+    if(coverOf(i)){it.cover=coverOf(i);it.coverTs=coverTsOf(i)}
     grp.items.push(it);
    });
    if(grp.items.length)sec.groups.push(grp);
@@ -539,7 +593,7 @@ function secByName(name){
 }
 function ensureSecByName(name){
  var x=secByName(name);
- if(!x){x={id:newId(),name:name,groups:[]};DATA.push(x);setDirty(true)}
+ if(!x){x={id:newId(),name:name,groups:[]};applyPendingCover(x,"sec",name);DATA.push(x);setDirty(true)}
  return x;
 }
 function findSec(id){for(var i=0;i<DATA.length;i++)if(DATA[i].id===id)return DATA[i];return null}
@@ -558,6 +612,7 @@ function render(){
  renderSections();
  if(typeof refreshQuickDest==="function")refreshQuickDest();
  renderList();
+ renderCovers();
  $("count").textContent=countItems()?("("+countItems()+" رابط)"):"";
 }
 function renderSections(){
@@ -602,7 +657,7 @@ function moveLabel(t){var l=document.createElement("div");l.textContent=t;l.styl
 function ensureGroup(sec,name){
  var g=null;
  sec.groups.forEach(function(x){if(!g&&nrm(x.g)===nrm(name))g=x});
- if(!g){g={g:name,items:[]};sec.groups.push(g)}
+ if(!g){g={g:name,items:[]};applyPendingCover(g,"grp",sec.name,name);sec.groups.push(g)}
  return g;
 }
 function openMoveItem(si,gi,ii,row){
@@ -734,7 +789,7 @@ function openMoveGroup(si,gi,anchor){
   else PENDING_NEW_GRPS[target.name+"|"+grp.g]=1;
   var dest=null;
   target.groups.forEach(function(x){if(!dest&&nrm(x.g)===nrm(grp.g))dest=x});
-  if(dest)dest.items=dest.items.concat(grp.items);
+  if(dest){mergeCover(dest,grp);dest.items=dest.items.concat(grp.items)}
   else target.groups.push(grp);
   logEvent("نقل مجموعة «"+grpLabel(target,grp)+"» لقسم «"+target.name+"»");
   markPendingOldEdit();
@@ -768,7 +823,7 @@ function renderList(){
     if(!nv||nv===sec.name){render();return}
     var _oldSec=sec.name;
     sec.groups.forEach(function(x){if(nrm(x.g)===nrm(sec.name))x.g=nv});
-    sec.name=nv;renamePendingSec(_oldSec,nv);logEvent("غيّر اسم قسم «"+_oldSec+"» لـ«"+nv+"»");markPendingOldEdit();setDirty(true);render();
+    sec.name=nv;renamePendingSec(_oldSec,nv);renamePendingCoverSec(_oldSec,nv);logEvent("غيّر اسم قسم «"+_oldSec+"» لـ«"+nv+"»");markPendingOldEdit();setDirty(true);render();
     setMsg("تم تغيير اسم القسم. "+moveSaveMsg(),"ok");
    };
    inp.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()});
@@ -795,8 +850,9 @@ function renderList(){
      if(!nv||nv===grp.g){render();return}
      var target=null;
      sec.groups.forEach(function(x){if(x!==grp&&nrm(x.g)===nrm(nv))target=x});
+     renamePendingCoverGrp(sec.name,grp.g,nv);
       forgetPendingGrp(sec.name,grp.g);
-      if(target){target.items=target.items.concat(grp.items);sec.groups.splice(sec.groups.indexOf(grp),1)}
+      if(target){mergeCover(target,grp);target.items=target.items.concat(grp.items);sec.groups.splice(sec.groups.indexOf(grp),1)}
       else grp.g=nv;
       if(nv!==sec.name)PENDING_NEW_GRPS[sec.name+"|"+nv]=1;
      logEvent("غيّر اسم مجموعة في قسم «"+sec.name+"» لـ«"+(nv===sec.name?"بدون مجموعة":nv)+"»");
@@ -921,6 +977,7 @@ $("form").addEventListener("submit",async function(ev){
 
  var oldEditUrl=edit?DATA[edit.si].groups[edit.gi].items[edit.ii].u:"";
  var item={u:url,d:date,a:new Date().toISOString()};
+ if(edit){var _oldItem=DATA[edit.si].groups[edit.gi].items[edit.ii];if(coverOf(_oldItem)){item.cover=coverOf(_oldItem);item.coverTs=coverTsOf(_oldItem)}}
  var _meta=await fetchMeta(url);
  var _kind=_meta.kind||await detectKind(url);
  if(_kind)item.k=_kind;
@@ -941,7 +998,7 @@ $("form").addEventListener("submit",async function(ev){
  else if(secId==="__new"){
   target=null;
   for(var i=0;i<DATA.length;i++)if(DATA[i].name===newName)target=DATA[i];
-  if(!target){target={id:newId(),name:newName,groups:[]};DATA.push(target)}
+  if(!target){target={id:newId(),name:newName,groups:[]};applyPendingCover(target,"sec",newName);DATA.push(target)}
  }else{
   target=findSec(secId);
   if(!target){setMsg("القسم مش موجود. اختار قسم تاني.","err");return}
@@ -951,7 +1008,7 @@ $("form").addEventListener("submit",async function(ev){
  var grp=null;
  for(var k=0;k<target.groups.length;k++)if(target.groups[k].g===grpName)grp=target.groups[k];
  var sameGroup=edit&&DATA[edit.si]===target&&target.groups[edit.gi]===grp;
- if(!grp){grp={g:grpName,items:[]};target.groups.push(grp)}
+ if(!grp){grp={g:grpName,items:[]};applyPendingCover(grp,"grp",target.name,grpName);target.groups.push(grp)}
 
  if(edit){
   if(sameGroup){grp.items[edit.ii]=item}
@@ -1742,12 +1799,145 @@ function bulkAdd(){
 
 $("btnBulkAdd").onclick=bulkSort;
 updateBulkBtn();
+
+/* ---------- الأغلفة ---------- */
+function renamePendingCoverSec(oldName,newName){
+ Object.keys(PENDING_COVERS).forEach(function(k){
+  var p=PENDING_COVERS[k];
+  if(p.secName&&nrm(p.secName)===nrm(oldName)){
+   delete PENDING_COVERS[k];p.secName=newName;
+   PENDING_COVERS[pendingCoverKey(p.kind,newName,p.grpName)]=p;
+  }
+ });
+}
+function renamePendingCoverGrp(secName,oldName,newName){
+ Object.keys(PENDING_COVERS).forEach(function(k){
+  var p=PENDING_COVERS[k];
+  if(p.kind==="grp"&&nrm(p.secName)===nrm(secName)&&nrm(p.grpName)===nrm(oldName)){
+   delete PENDING_COVERS[k];p.grpName=newName;
+   PENDING_COVERS[pendingCoverKey("grp",secName,newName)]=p;
+  }
+ });
+}
+function coverOriginIsExtra(kind,sec,grp,it){
+ if(kind==="item")return isExtraItem(it);
+ var items=[];
+ if(kind==="grp"&&grp)items=grp.items||[];
+ else if(sec)(sec.groups||[]).forEach(function(g){items=items.concat(g.items||[])});
+ return items.length>0&&items.every(function(x){return isExtraItem(x)});
+}
+function setCoversMsg(t,kind){var e=$("coversMsg");if(e){e.className="msg "+(kind||"");e.textContent=t||""}}
+function compressCover(file){
+ return new Promise(function(resolve,reject){
+  var url=URL.createObjectURL(file),img=new Image();
+  img.onload=function(){
+   try{
+    var W=640,H=360,canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
+    var ctx=canvas.getContext("2d"),sw=img.naturalWidth||img.width,sh=img.naturalHeight||img.height;
+    var scale=Math.max(W/sw,H/sh),dw=sw*scale,dh=sh*scale;
+    ctx.fillStyle="#fcf5e3";ctx.fillRect(0,0,W,H);
+    ctx.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);
+    var out="",qs=[0.78,0.68,0.58,0.48,0.38];
+    for(var i=0;i<qs.length;i++){out=canvas.toDataURL("image/jpeg",qs[i]);if(out.length<190000)break}
+    URL.revokeObjectURL(url);resolve(out);
+   }catch(e){URL.revokeObjectURL(url);reject(e)}
+  };
+  img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("image"))};
+  img.src=url;
+ });
+}
+function coverTile(src,label,onPick){
+ var b=document.createElement("button");b.type="button";b.className="cover-tile";
+ b.setAttribute("aria-label","رفع غلاف "+(label||""));
+ var c=coverOf({cover:src});
+ if(c){
+  var img=document.createElement("img");img.src=c;img.alt="";img.loading="lazy";b.appendChild(img);
+ }else{
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 20h16"/></svg>';
+ }
+ b.onclick=function(){
+  var inp=document.createElement("input");inp.type="file";inp.accept="image/*";inp.hidden=true;
+  document.body.appendChild(inp);
+  inp.onchange=function(){
+   var f=inp.files&&inp.files[0];inp.remove();
+   if(!f)return;
+   setCoversMsg("بجهز الغلاف...","");
+   compressCover(f).then(function(data){onPick(data)}).catch(function(){setCoversMsg("الصورة دي ما اتقرتش. جرّب صورة تانية.","err")});
+  };
+  inp.click();
+ };
+ return b;
+}
+function saveCover(kind,sec,grp,it,secName,grpName,data){
+ var ts=Date.now(),target=kind==="item"?it:(kind==="grp"?grp:sec);
+ if(target){target.cover=data;target.coverTs=ts}
+ else PENDING_COVERS[pendingCoverKey(kind,secName,grpName)]={kind:kind,secName:secName,grpName:grpName||"",cover:data,coverTs:ts};
+ var extra=coverOriginIsExtra(kind,sec,grp,it);
+ if(extra)COVER_DIRTY_EXTRA=true;else markPendingOldEdit();
+ setDirty(true);
+ logEvent("غيّر غلاف «"+((it&&(it.t||it.u))||grpName||secName)+"»");
+ var y=window.scrollY||0;
+ render();
+ window.scrollTo(0,y);
+ setCoversMsg(extra?"تم حفظ الغلاف. نزّل زر جيسون لينكات وارفعه.":"تم حفظ الغلاف. نزّل زر جيسون تعديل وارفعه.","ok");
+}
+function coverLesson(sec,grp,it){
+ var box=document.createElement("div");box.className="cover-lesson";
+ box.appendChild(coverTile(it.cover,it.t||it.u,function(data){saveCover("item",sec,grp,it,sec.name,grp.g,data)}));
+ var n=document.createElement("div");n.className="cover-lesson-name";n.textContent=it.t||(it.p&&it.p[0])||it.u;
+ box.appendChild(n);return box;
+}
+function renderCovers(){
+ var box=$("coversBox");if(!box)return;
+ box.textContent="";
+ var shownSecs={};
+ function secBlock(sec,secName){
+  shownSecs[nrm(secName)]=1;
+  var wrap=document.createElement("div");wrap.className="covers-sec";
+  var head=document.createElement("div");head.className="covers-head";
+  var pending=PENDING_COVERS[pendingCoverKey("sec",secName)];
+  head.appendChild(coverTile(sec?sec.cover:(pending&&pending.cover),secName,function(data){saveCover("sec",sec,null,null,secName,"",data)}));
+  var nm=document.createElement("div");nm.className="covers-name";nm.textContent=secName;head.appendChild(nm);
+  wrap.appendChild(head);
+  var shownGrps={};
+  function grpBlock(grp,grpName){
+   shownGrps[nrm(grpName)]=1;
+   var gw=document.createElement("div");gw.className="covers-grp";
+   if(!(sec&&grp&&isNoGrp(sec,grp))){
+    var gh=document.createElement("div");gh.className="covers-grp-head";
+    var gp=PENDING_COVERS[pendingCoverKey("grp",secName,grpName)];
+    gh.appendChild(coverTile(grp?grp.cover:(gp&&gp.cover),grpName,function(data){saveCover("grp",sec,grp,null,secName,grpName,data)}));
+    var gn=document.createElement("div");gn.className="covers-grp-name";gn.textContent=grpName;gh.appendChild(gn);
+    gw.appendChild(gh);
+   }
+   if(grp&&grp.items&&grp.items.length){
+    var grid=document.createElement("div");grid.className="covers-grid";
+    grp.items.forEach(function(it){grid.appendChild(coverLesson(sec,grp,it))});
+    gw.appendChild(grid);
+   }
+   wrap.appendChild(gw);
+  }
+  if(sec)(sec.groups||[]).forEach(function(g){if(g.items&&g.items.length)grpBlock(g,g.g)});
+  Object.keys(PENDING_NEW_GRPS).forEach(function(k){
+   var i=k.indexOf("|");if(i<0)return;
+   var sn=secNameOf(k.slice(0,i)),gn=k.slice(i+1);
+   if(nrm(sn)===nrm(secName)&&!shownGrps[nrm(gn)])grpBlock(null,gn);
+  });
+  box.appendChild(wrap);
+ }
+ (DATA||[]).forEach(function(sec){if((sec.groups||[]).some(function(g){return g.items&&g.items.length}))secBlock(sec,sec.name)});
+ Object.keys(PENDING_NEW_SECS).forEach(function(nm){if(!secByName(nm)&&!shownSecs[nrm(nm)])secBlock(null,nm)});
+ if(!box.childNodes.length){
+  var e=document.createElement("div");e.className="empty";e.textContent="مفيش دروس لسه.";box.appendChild(e);
+ }
+}
+
 /* ---------- التنزيل ---------- */
 function buildJSON(){return JSON.stringify(withLog(subsetByOrigin(false)),null,1)}
 function buildExtraJSON(){return JSON.stringify(withLog(subsetByOrigin(true)),null,1)}
 function maybeFinishFullSave(){
  if(FULL_DL){
-  PENDING_MOVE=false;TRANSFER_PENDING=false;NEWADD=[];
+  PENDING_MOVE=false;TRANSFER_PENDING=false;NEWADD=[];COVER_DIRTY_EXTRA=false;
   EXTRADATA=subsetByOrigin(true);
  }
 }
@@ -1805,12 +1995,12 @@ function buildNewJSON(){
 function downloadNew(){
  if(PENDING_MOVE){setBulkMsg("فيه تعديل تحت لسه ما اتنزلش.","err");return}
  if(!SITE_LOADED){setBulkMsg("افتح الأدمن من لينك الموقع الأول.","err");return}
- if(!NEWADD.length){setBulkMsg("مفيش لينكات جديدة.","warn");return}
+ if(!NEWADD.length&&!COVER_DIRTY_EXTRA){setBulkMsg("مفيش لينكات جديدة.","warn");return}
  var data=buildNewJSON();
  try{EXTRADATA=clean(JSON.parse(data))}catch(e){}
  saveFile("extra.json",data);
  setBulkMsg("تم تنزيل extra.json","ok");
- NEWADD=[];setDirty(false);renderTransfer();
+ NEWADD=[];COVER_DIRTY_EXTRA=false;setDirty(false);renderTransfer();
 }
 $("btnDownloadNew").onclick=downloadNew;
 
@@ -1824,7 +2014,7 @@ var _fi=$("fileInput");if(_fi)_fi.onchange=function(ev){
   try{
    var d=JSON.parse(String(fr.result).replace(/^\uFEFF/,""));
    if(!Array.isArray(d))throw new Error("not array");
-   LOG=mergeLog(LOG,extractLog(d));
+   LOG=mergeLog(LOG,extractLog(d));extractPendingCovers(d);
    DATA=mergeData(DATA,clean(d));
    var _ld=$("loader");if(_ld)_ld.hidden=true;
    markPendingOldEdit();setDirty(true);
@@ -1859,7 +2049,7 @@ fetch("data.json",{cache:"no-store"}).then(function(r){
 }).then(function(d){
  if(!Array.isArray(d))throw new Error("bad");
  return fetch("extra.json",{cache:"no-store"}).then(function(r2){return r2.ok?r2.json():null}).catch(function(){return null}).then(function(x){
-   LOG=mergeLog(extractLog(d),extractLog(x));
+   LOG=mergeLog(extractLog(d),extractLog(x));extractPendingCovers(d);extractPendingCovers(x);
    if(Array.isArray(x)&&x.length){
     EXTRADATA=clean(x);
     var baseClean=clean(d),baseKeys={};
