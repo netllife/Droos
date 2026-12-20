@@ -1,4 +1,4 @@
-var CACHE = "droos-v19-certificate-name";
+var CACHE = "droos-v25-cert-levels-titles-medals";
 var CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 
