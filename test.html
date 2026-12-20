@@ -2688,21 +2688,25 @@ function renderCert(){
  if(!certName()||boardCount()<1){CUR="board";if(location.hash!=="#board")location.hash="board";renderBoard();return}
  var wrap=el("li");list.appendChild(wrap);
  var card=el("div","hcard");
- card.appendChild(el("h4",null,"شهادة تقدير"));
  var cv=document.createElement("canvas");
  cv.width=3508;cv.height=2480;
  cv.style.cssText="width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line);background:#fcf5e3";
  card.appendChild(cv);
  var inp=el("input","bname");inp.type="text";inp.maxLength=40;
  inp.value=certName();
- inp.readOnly=true;
+ inp.readOnly=false;
  inp.setAttribute("placeholder","سجّل اسمك في لوحة الشرف الأول");
  inp.style.cssText="width:100%;font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:10px;background:#fffefa;color:var(--ink);margin:12px 0 0";
  card.appendChild(inp);
+ var certDrawTimer=null;
+ inp.oninput=function(){
+  clearTimeout(certDrawTimer);
+  certDrawTimer=setTimeout(function(){drawCert(cv,inp.value.trim()||certName()||"اسمك")},120);
+ };
  var hr=el("div","hrow");
  var dl=el("button","btn sm","تحميل الشهادة");dl.type="button";
  dl.onclick=function(){
-  var nm=certName();
+  var nm=inp.value.trim()||certName();
   if(!nm||boardCount()<1){CUR="board";location.hash="board";render();window.scrollTo(0,0);return}
   drawCert(cv,nm,function(){
   try{
@@ -2721,9 +2725,9 @@ function renderCert(){
  };
  hr.appendChild(dl);card.appendChild(hr);
  wrap.appendChild(card);
- drawCert(cv,certName()||"اسمك");
+ drawCert(cv,inp.value.trim()||certName()||"اسمك");
  try{
-  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){drawCert(cv,certName()||"اسمك")});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(function(){drawCert(cv,inp.value.trim()||certName()||"اسمك")});
  }catch(e){}
 }
 
