@@ -262,9 +262,6 @@ input,select,textarea{font-weight:500}
       <div id="quickRows"></div>
       <button class="btn ghost small" id="btnPlus" type="button" style="margin-top:10px">+</button>
     </div>
-    <div class="actions">
-      <button class="btn" type="button" id="btnBulkAdd" disabled>أضف رابط</button>
-    </div>
     <div class="msg" id="bulkMsg"></div>
     <div class="actions">
       <button class="btn redjson" type="button" id="btnDownloadNew">زر جيسون لينكات</button>
@@ -1470,12 +1467,7 @@ function bulkCount(){
  });
  return n;
 }
-function updateBulkBtn(){
- var b=$("btnBulkAdd");if(!b)return;
- var n=bulkCount();
- b.disabled=!n;
- b.textContent=n?("أضف "+arNum(n)+" رابط"):"أضف رابط";
-}
+function updateBulkBtn(){}
 function clearAddedRows(){
  var box=$("quickRows");if(!box)return;
  Array.prototype.forEach.call(box.children,function(d){
@@ -1734,7 +1726,7 @@ function quickText(){
  });
  return out.join("\n");
 }
-function bulkSort(){
+function bulkSort(done){
  setBulkMsg("");
  var qd=quickData(),chunks=[];
  qd.forEach(function(r){
@@ -1742,8 +1734,8 @@ function bulkSort(){
   if(!urls.length)urls=[cleanUrl(r.url)];
   urls.forEach(function(u){chunks.push({url:u,text:r.text,secId:r.secId,grp:r.grp})});
  });
- if(!chunks.length){setBulkMsg("مالقيتش أي لينك في الكلام ده. اتأكد إن اللينكات مكتوبة كاملة زي https://t.me/...","err");return}
- if(chunks.some(function(c){return !c.secId||c.secId==="__new"||c.grp==="__new"||!c.grp})){setBulkMsg("اختار القسم والمجموعة لكل لينك.","err");return}
+ if(!chunks.length){setBulkMsg("مالقيتش أي لينك في الكلام ده. اتأكد إن اللينكات مكتوبة كاملة زي https://t.me/...","err");return false}
+ if(chunks.some(function(c){return !c.secId||c.secId==="__new"||c.grp==="__new"||!c.grp})){setBulkMsg("اختار القسم والمجموعة لكل لينك.","err");return false}
  var seen={},existing={};
  DATA.forEach(function(s){(s.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){existing[itemKey(it)]=1})})});
  BULK=[];
@@ -1767,8 +1759,9 @@ function bulkSort(){
    if(existing[k]||seen2[k])r.dup=true;
    seen2[k]=1;
   });
-  setBulkMsg("");bulkAdd();
+  setBulkMsg("");var addedNow=bulkAdd();if(done)done(addedNow);
  });
+ return true;
 }
 function bulkAdd(){
  var n=0,skip=0,added=[];
@@ -1795,9 +1788,9 @@ function bulkAdd(){
  BULK=[];clearAddedRows();
  render();bulkRefresh();
  setBulkMsg("تمت إضافة "+n+" لينك"+(skip?(" (و"+skip+" كانوا موجودين قبل كده)"):"")+".","ok");
+ return n;
 }
 
-$("btnBulkAdd").onclick=bulkSort;
 updateBulkBtn();
 
 /* ---------- الأغلفة ---------- */
@@ -1995,6 +1988,7 @@ function buildNewJSON(){
 function downloadNew(){
  if(PENDING_MOVE){setBulkMsg("فيه تعديل تحت لسه ما اتنزلش.","err");return}
  if(!SITE_LOADED){setBulkMsg("افتح الأدمن من لينك الموقع الأول.","err");return}
+ if(bulkCount()){bulkSort(function(){downloadNew()});return}
  if(!NEWADD.length&&!COVER_DIRTY_EXTRA){setBulkMsg("مفيش لينكات جديدة.","warn");return}
  var data=buildNewJSON();
  try{EXTRADATA=clean(JSON.parse(data))}catch(e){}
