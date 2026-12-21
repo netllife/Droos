@@ -2017,6 +2017,32 @@ function mergeCover(dst,src){
  var dc=coverOf(dst),sc=coverOf(src);
  if(sc&&(!dc||coverTsOf(src)>=coverTsOf(dst))){dst.cover=sc;dst.coverTs=coverTsOf(src)}
 }
+function extractCoverUpdates(raw){
+ var out={};
+ (Array.isArray(raw)?raw:[]).forEach(function(s){
+  if(!s||!s.auto||!s.coverUpdates)return;
+  Object.keys(s.coverUpdates).forEach(function(k){
+   var p=s.coverUpdates[k];
+   if(p&&coverOf(p)&&(!out[k]||Number(p.coverTs)>=Number(out[k].coverTs)))out[k]=p;
+  });
+ });
+ return out;
+}
+function applyCoverUpdates(data,updates){
+ Object.keys(updates||{}).sort(function(a,b){return Number(updates[a].coverTs)-Number(updates[b].coverTs)}).forEach(function(k){
+  var p=updates[k],target=null;
+  (data||[]).forEach(function(s){
+   if(!s||s.auto)return;
+   if(p.kind==="sec"&&nrm(s.name)===nrm(p.secName))target=s;
+   (s.groups||[]).forEach(function(g){
+    if(p.kind==="grp"&&nrm(s.name)===nrm(p.secName)&&nrm(g.g)===nrm(p.grpName))target=g;
+    if(p.kind==="item")(g.items||[]).forEach(function(it){if(itemKey(it)===p.itemKey)target=it});
+   });
+  });
+  if(target)mergeCover(target,p);
+ });
+ return data;
+}
 function mergeData(base,add){
  var secs={};
  (base||[]).forEach(function(s){secs[String(s.name||"").trim()]=s});
@@ -3606,8 +3632,12 @@ Promise.all([
 ]).then(function(all){
  var d=all[0],x=all[1];
  if(!Array.isArray(d)||!d.length)throw new Error("empty");
+ var coverUpdates=extractCoverUpdates(d),extraCoverUpdates=extractCoverUpdates(x);
+ Object.keys(extraCoverUpdates).forEach(function(k){
+  if(!coverUpdates[k]||Number(extraCoverUpdates[k].coverTs)>=Number(coverUpdates[k].coverTs))coverUpdates[k]=extraCoverUpdates[k];
+ });
  if(Array.isArray(x)&&x.length)d=mergeData(d.slice(),x);
- return d;
+ return applyCoverUpdates(d,coverUpdates);
 }).then(function(d){
  boot(d);
 }).catch(function(){
