@@ -363,7 +363,7 @@ body.dark .vdone[aria-pressed="true"]{background:#26351f;border-color:#7fae5e;co
 #vposter{position:absolute;z-index:3;top:0;left:0;right:0;bottom:0;border:0;padding:0;margin:0;background:linear-gradient(135deg,#f7e8bd,#e8d28a);cursor:pointer;overflow:hidden}
 .vplayer[data-mode="video"] #vposter,.vplayer.vcustom #vposter,.vplayer[data-mode="embed-video"] #vposter{bottom:0}
 #vposter[hidden]{display:none}
-#vposter img{width:100%;height:100%;object-fit:contain;display:block}
+#vposter img{width:100%;height:100%;object-fit:cover;display:block}
 #vposter img[hidden]{display:none}
 .vposter-play{position:absolute;inset:0;display:grid;place-items:center;color:var(--deep)}
 .vposter-play svg{width:78px;height:78px;padding:22px;border-radius:50%;background:rgba(255,250,240,.92);border:1px solid var(--line);box-shadow:0 10px 30px rgba(92,58,27,.28)}
@@ -394,7 +394,7 @@ input,button{max-width:100%}
 .statgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0 4px}
 .statcard{background:var(--cream);border:1px solid var(--line);border-radius:16px;padding:18px 10px;text-align:center}
 body.dark .statcard{background:#241c14}
-.statnum{font-size:30px;font-weight:800;color:var(--brown);line-height:1.2}
+.statnum{font-size:30px;font-weight:800;color:var(--brown);line-height:1.2}.statzero{font-family:Tahoma,'Segoe UI',sans-serif}
 .statlbl{font-size:14px;color:var(--soft);margin-top:4px}
 .views{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--head);background:rgba(197,174,104,.22);border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:.83333rem;line-height:1.5;white-space:nowrap}
 .views svg{width:13px;height:13px;fill:currentColor;flex:none}
@@ -878,19 +878,28 @@ function profSetVisible(visible,tries){
 }
 function profLoadBoard(cb){
  if(!SH.on){cb(undefined);return}
- fetch(SH.url+"/rest/v1/profiles?select=id,name,done,cert,cert_received,updated_at,board_visible&order=done.desc&limit=500",{headers:shHeaders()})
-  .then(function(r){
-   if(!r.ok)throw 0;
-   return r.json();
-  })
-  .then(function(rows){
-   if(!Array.isArray(rows)){cb(undefined);return}
-   cb(rows.filter(function(r){return r&&r.name}).map(function(r){
-    var when=Date.parse(r.updated_at||"")||0,afterReset=when>PROGRESS_RESET_TS;
-    return {id:r.id||"",name:String(r.name),done:afterReset?(Number(r.done)||0):0,cert:afterReset?(Number(r.cert_received)||0):0,
-     visible:r.board_visible===true,when:when};
-   }));
-  }).catch(function(){cb(undefined)});
+ /* عمود cert_received بييجي من SQL الشهادات؛ لو لسه ما اتنفذش الطلب الكامل بيفشل،
+    فنرجع للأعمدة الأساسية بدل ما اللوحة تقع كلها. رسالة النت عند فشل الكل بس. */
+ var sels=["id,name,done,cert,cert_received,updated_at,board_visible",
+           "id,name,done,cert,updated_at,board_visible",
+           "id,name,done,updated_at"];
+ var attempt=function(i){
+  if(i>=sels.length){cb(undefined);return}
+  fetch(SH.url+"/rest/v1/profiles?select="+sels[i]+"&order=done.desc&limit=500",{headers:shHeaders()})
+   .then(function(r){
+    if(!r.ok)throw 0;
+    return r.json();
+   })
+   .then(function(rows){
+    if(!Array.isArray(rows)){attempt(i+1);return}
+    cb(rows.filter(function(r){return r&&r.name}).map(function(r){
+     var when=Date.parse(r.updated_at||"")||0,afterReset=when>PROGRESS_RESET_TS;
+     return {id:r.id||"",name:String(r.name),done:afterReset?(Number(r.done)||0):0,cert:afterReset?(Number(r.cert_received)||0):0,
+      visible:r.board_visible===undefined?true:r.board_visible===true,when:when};
+    }));
+   }).catch(function(){attempt(i+1)});
+ };
+ attempt(0);
 }
 function cacheAccountName(n){
  if(!n)return;
@@ -2471,7 +2480,8 @@ function fitVStage(){
  if(!p||!st||p.hidden)return;
  var mode=p.dataset.mode||"video";
  if(mode==="audio"){st.style.width="";st.style.height="";st.style.flex="";return}
- var ratio=16/9; /* المسرح 16:9 دائمًا حتى لا يُقص الغلاف طوليًا، والفيديو نفسه object-fit:contain */
+ var ratio=16/9; /* قبل معرفة أبعاد الفيديو الغلاف العرضي 16:9، وبعدها المشغّل يطابق الفيديو نفسه: طولي طولي وعرضي عرضي ومربع مربع */
+ if(mode==="video"&&vv&&vv.videoWidth>0&&vv.videoHeight>0)ratio=vv.videoWidth/vv.videoHeight;
  var top=p.querySelector(".vtop"),done=$("vdone");
  var availH=p.clientHeight-(top?top.offsetHeight:0)-(done?done.offsetHeight:0)-16-16-28;
  var availW=Math.min(p.clientWidth-24,760);
@@ -3144,7 +3154,7 @@ function boardStatsEl(watch,count){
  var sg=el("div","statgrid");
  function stat(icon,num,label){
   var c=el("div","statcard"),i=el("div","statico");i.innerHTML=icon;c.appendChild(i);
-  c.appendChild(el("div","statnum",num));c.appendChild(el("div","statlbl",label));sg.appendChild(c);
+  var sn=el("div","statnum");String(num).split("").forEach(function(ch){if(ch==="٠"){var z=el("span","statzero","٠");sn.appendChild(z)}else sn.appendChild(document.createTextNode(ch))});c.appendChild(sn);c.appendChild(el("div","statlbl",label));sg.appendChild(c);
  }
  stat(ico.book,ar(count||0),"دروس مكتملة");
  stat(ico.trophy,ar(seriesDone),"سلاسل مكتملة");

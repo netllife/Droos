@@ -1,4 +1,4 @@
-var CACHE = "droos-v29-covers-player-vertical";
+var CACHE = "droos-v31-video-board";
 var CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 
