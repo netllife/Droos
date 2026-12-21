@@ -249,6 +249,38 @@ input,select,textarea{font-weight:500}
 .covers-grp-head .cover-control{width:150px;flex:none}
 @media(max-width:520px){.covers-grp-head .cover-control{width:128px}.cover-change,.cover-upload{font-size:12px;padding:7px 5px;gap:4px}.cover-change svg,.cover-upload svg{width:16px;height:16px}.cover-lesson .cover-change,.cover-lesson .cover-upload{font-size:10px;padding:6px 2px;gap:2px;min-height:34px}.cover-lesson .cover-change svg,.cover-lesson .cover-upload svg{width:12px;height:12px}}
 
+
+/* ===== وضع الترتيب (نفس شكل جوجل، بألوان الأدمن) ===== */
+#reorderWrap{text-align:center;margin-top:18px}
+.reorder-chip{display:inline-flex;align-items:center;gap:9px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep);border:1.5px solid var(--gold);border-radius:999px;padding:10px 38px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(92,58,27,.16)}
+.reorder-chip:hover{filter:brightness(1.05)}
+.reorder-chip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.reorder-chip svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#reorderPanel{margin-top:4px;text-align:right;background:#fffefa;border:1.5px solid var(--line);border-radius:18px;padding:4px 12px 14px;box-shadow:0 10px 30px rgba(92,58,27,.14);scroll-margin-top:78px;user-select:none;-webkit-user-select:none}
+.ro-head{position:sticky;top:66px;z-index:12;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fffefa;padding:12px 4px 10px;border-bottom:1.5px solid #efe0b8;border-radius:14px 14px 0 0}
+.ro-head .ro-title{font-size:18px;font-weight:800;color:var(--head)}
+.ro-done{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep);border:1.5px solid var(--gold);border-radius:999px;padding:8px 34px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(92,58,27,.16)}
+.ro-done:hover{filter:brightness(1.05)}
+.ro-done:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#reorderBox{position:relative}
+.ro-block{position:relative}
+.ro-row{display:flex;align-items:center;gap:4px;padding:7px 2px;border-bottom:1px solid #f3e7c6;background:transparent;border-radius:12px}
+.ro-handle{flex:none;width:36px;height:42px;display:grid;place-items:center;color:var(--brown);cursor:grab;touch-action:none;-webkit-tap-highlight-color:transparent}
+.ro-handle:active{cursor:grabbing}
+.ro-handle svg{width:17px;height:24px;fill:currentColor;pointer-events:none}
+.ro-name{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.55}
+.ro-sec>.ro-row .ro-name{font-size:17px;font-weight:800;color:var(--head)}
+.ro-grp>.ro-row .ro-name{font-size:15px;font-weight:700;color:var(--brown)}
+.ro-item>.ro-row .ro-name{font-size:14px;font-weight:500;color:var(--ink)}
+.ro-chev{flex:none;width:38px;height:38px;border:0;background:transparent;color:var(--brown);cursor:pointer;display:grid;place-items:center;border-radius:50%;-webkit-tap-highlight-color:transparent}
+.ro-chev svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease;pointer-events:none}
+.ro-chev.closed svg{transform:rotate(90deg)}
+.ro-chev:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.ro-children{position:relative;margin-inline-start:17px;border-inline-start:2px solid #efe0b8;padding-inline-start:5px}
+.ro-block.ro-dragging{z-index:25}
+.ro-block.ro-dragging>.ro-row{background:#fff;box-shadow:0 14px 34px rgba(92,58,27,.30);border-bottom-color:transparent}
+.ro-block.ro-settling>.ro-row{background:#fff;box-shadow:0 8px 22px rgba(92,58,27,.20)}
+@media(max-width:520px){#reorderPanel{padding:4px 7px 12px}.ro-children{margin-inline-start:10px}.ro-head{top:62px}}
 </style></head>
 <body>
 
@@ -291,10 +323,6 @@ input,select,textarea{font-weight:500}
     <div class="msg" id="coversMsg"></div>
   </details>
 
-  <details class="card logcard" id="logCard" open>
-    <summary><span>ملخص الأحداث</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-    <ul class="logtl" id="logList"></ul>
-  </details>
 
   <details class="card logcard" hidden open>
     <summary><span>إضافة رابط جديد</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
@@ -354,26 +382,21 @@ input,select,textarea{font-weight:500}
     <div class="sesame-gate" id="listGate"><div class="sesame-word">افتح يا سمسم</div><input type="text" id="listGateIn" autocomplete="off"></div>
     <div id="listBody" hidden>
       <div id="listBox"></div>
+      <div id="reorderWrap">
+        <button class="reorder-chip" type="button" id="btnReorder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M8 5L5 8M8 5l3 3M16 19V5M16 19l-3-3M16 19l3-3"/></svg><span>ترتيب</span></button>
+        <div class="msg" id="reorderMsg"></div>
+        <div id="reorderPanel" hidden>
+          <div class="ro-head"><span class="ro-title">ترتيب</span><button class="ro-done" type="button" id="btnReorderDone">تم</button></div>
+          <div id="reorderBox"></div>
+        </div>
+      </div>
       <div id="fullDl" style="margin-top:18px;text-align:center">
         <button class="btn redjson" type="button" id="btnDownload">زر جيسون تعديل</button>
+        <div class="hint" style="margin:8px 0 0">ممكن ينزّل ملفين: data.json وextra.json</div>
       </div>
     </div>
   </details>
 
-  <details class="card logcard foldcard" id="transferCard" open>
-    <summary><span>نقل من جيسون لينكات لجيسون تعديل</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-    <div class="sesame-gate" id="trGate"><div class="sesame-word">افتح يا سمسم</div><input type="text" id="trGateIn" autocomplete="off"></div>
-    <div id="trBody" hidden>
-    <div class="tr-head" style="margin-top:12px">
-      <label class="tr-all"><input type="checkbox" id="trAll">تحديد الكل</label>
-    </div>
-    <div id="transferBox"></div>
-    <div class="actions">
-      <button class="btn ghost" type="button" id="btnTransferSel">نقل المحدد</button>
-    </div>
-    <div class="msg" id="transferMsg"></div>
-    </div>
-  </details>
 
 </main>
 
@@ -891,6 +914,7 @@ function openMoveGroup(si,gi,anchor){
 function forgetPendingGrp(secName,grpName){Object.keys(PENDING_NEW_GRPS).forEach(function(k){var i=k.indexOf("|");if(nrm(secNameOf(k.slice(0,i)))===nrm(secName)&&nrm(k.slice(i+1))===nrm(grpName))delete PENDING_NEW_GRPS[k]})}
 function renamePendingSec(oldName,newName){if(PENDING_NEW_SECS[oldName]){delete PENDING_NEW_SECS[oldName];PENDING_NEW_SECS[newName]=1}Object.keys(PENDING_NEW_GRPS).forEach(function(k){var i=k.indexOf("|");if(nrm(secNameOf(k.slice(0,i)))===nrm(oldName)){var nm=k.slice(i+1);delete PENDING_NEW_GRPS[k];PENDING_NEW_GRPS[newName+"|"+nm]=1}})}
 function renderList(){
+ var _rb=$("btnReorder");if(_rb)_rb.style.display=(DATA.length&&!REORDER_OPEN)?"":"none";
  var box=$("listBox");box.textContent="";
  if(!DATA.length){var p=document.createElement("div");p.className="empty";p.textContent="مفيش روابط لسه. أضف أول رابط من الفورم اللي فوق.";box.appendChild(p);return}
  DATA.forEach(function(s,si){
@@ -987,6 +1011,220 @@ function renderList(){
   box.appendChild(sb);
  });
 }
+
+
+/* ---------- وضع الترتيب (نفس شكل جوجل: عناوين ونقط سحب وتم بس) ---------- */
+var REORDER_OPEN=false, REORDER_SIG="";
+function reorderSig(){
+ return JSON.stringify(DATA.map(function(s){
+  return [s.id,s.name,(s.groups||[]).map(function(g){
+   return [g.g,(g.items||[]).map(function(it){return itemKey(it)})];
+  })];
+ }));
+}
+function roDots(){
+ var h=document.createElement("span");h.className="ro-handle";h.setAttribute("aria-hidden","true");
+ h.innerHTML='<svg viewBox="0 0 16 24"><circle cx="4.5" cy="4" r="2.1"/><circle cx="11.5" cy="4" r="2.1"/><circle cx="4.5" cy="12" r="2.1"/><circle cx="11.5" cy="12" r="2.1"/><circle cx="4.5" cy="20" r="2.1"/><circle cx="11.5" cy="20" r="2.1"/></svg>';
+ return h;
+}
+function roChevron(startClosed){
+ var b=document.createElement("button");b.type="button";b.className="ro-chev"+(startClosed?" closed":"");
+ b.setAttribute("aria-label",startClosed?"فتح":"قفل");
+ b.innerHTML='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+ return b;
+}
+function roBlock(kind,label,obj,startClosed){
+ var block=document.createElement("div");block.className="ro-block ro-"+kind;block._obj=obj;
+ var row=document.createElement("div");row.className="ro-row";
+ row.appendChild(roDots());
+ var nm=document.createElement("span");nm.className="ro-name";nm.textContent=label;row.appendChild(nm);
+ var kids=null;
+ if(kind!=="item"){
+  kids=document.createElement("div");kids.className="ro-children";kids.hidden=!!startClosed;
+  var chev=roChevron(startClosed);
+  chev.onclick=function(){
+   kids.hidden=!kids.hidden;
+   chev.classList.toggle("closed",kids.hidden);
+   chev.setAttribute("aria-label",kids.hidden?"فتح":"قفل");
+  };
+  row.appendChild(chev);
+ }
+ block.appendChild(row);
+ if(kids)block.appendChild(kids);
+ block._kids=kids;
+ return block;
+}
+function buildReorder(){
+ var box=$("reorderBox");box.textContent="";
+ DATA.forEach(function(sec){
+  var sb=roBlock("sec",sec.name,sec,false);
+  (sec.groups||[]).forEach(function(grp){
+   var gb=roBlock("grp",grpLabel(sec,grp),grp,true);
+   (grp.items||[]).forEach(function(it){
+    gb._kids.appendChild(roBlock("item",it.t||(it.p&&it.p[0])||it.u,it,false));
+   });
+   sb._kids.appendChild(gb);
+  });
+  box.appendChild(sb);
+ });
+ Array.prototype.forEach.call(box.querySelectorAll(".ro-handle"),function(h){
+  h.addEventListener("pointerdown",roDragStart);
+ });
+}
+var RO_DRAG=null;
+function roLayoutCenter(container,child){
+ /* العتبة عند سطر العنوان نفسه، مش نص البلوك الطويل كله */
+ var row=child.firstElementChild;
+ var h=row?row.offsetHeight:child.offsetHeight;
+ return container.getBoundingClientRect().top+child.offsetTop+h/2;
+}
+function roFlipInsert(d,insertFn){
+ var container=d.container,el=d.el;
+ var sibs=Array.prototype.filter.call(container.children,function(c){return c!==el});
+ var first=sibs.map(function(c){return c.getBoundingClientRect().top});
+ var elLayoutTop=el.getBoundingClientRect().top-d.dy;
+ insertFn();
+ var delta=(el.getBoundingClientRect().top-d.dy)-elLayoutTop;
+ d.startY+=delta;d.dy-=delta;
+ el.style.transform="translateY("+d.dy+"px) scale(1.015)";
+ sibs.forEach(function(c,i){
+  var diff=first[i]-c.getBoundingClientRect().top;
+  if(!diff)return;
+  c.style.transition="none";
+  c.style.transform="translateY("+diff+"px)";
+  requestAnimationFrame(function(){
+   c.style.transition="transform .2s cubic-bezier(.2,.8,.25,1)";
+   c.style.transform="";
+   setTimeout(function(){c.style.transition=""},220);
+  });
+ });
+}
+function roDragFrame(){
+ var d=RO_DRAG;if(!d)return;
+ /* تمرير تلقائي عند حافة الشاشة */
+ var edge=86,step=0;
+ if(d.clientY<edge)step=-Math.ceil((edge-d.clientY)/6);
+ else if(d.clientY>window.innerHeight-edge)step=Math.ceil((d.clientY-(window.innerHeight-edge))/6);
+ if(step){
+  var before=window.scrollY;
+  window.scrollBy(0,step);
+  var scrolled=window.scrollY-before;
+  d.startY-=scrolled;
+ }
+ d.dy=d.clientY-d.startY;
+ d.el.style.transform="translateY("+d.dy+"px) scale(1.015)";
+ /* مكان الإصبع/الماوس نفسه هو اللي يقرر مكان الإدخال، زي جوجل */
+ var center=d.clientY;
+ var sibs=Array.prototype.filter.call(d.container.children,function(c){return c!==d.el});
+ for(var i=0;i<sibs.length;i++){
+  var sib=sibs[i],sibCenter=roLayoutCenter(d.container,sib);
+  var sibAfterEl=!!(d.el.compareDocumentPosition(sib)&Node.DOCUMENT_POSITION_FOLLOWING);
+  if(!sibAfterEl&&center<sibCenter){
+   roFlipInsert(d,function(){d.container.insertBefore(d.el,sib)});
+   break;
+  }
+  if(sibAfterEl&&center>sibCenter&&sib.nextElementSibling!==d.el){
+   roFlipInsert(d,function(){d.container.insertBefore(d.el,sib.nextElementSibling)});
+   break;
+  }
+ }
+ d.raf=requestAnimationFrame(roDragFrame);
+}
+function roDragStart(ev){
+ if(RO_DRAG)return;
+ ev.preventDefault();
+ var handle=ev.currentTarget;
+ var el=handle.parentNode.parentNode;
+ var container=el.parentNode;
+ RO_DRAG={el:el,container:container,handle:handle,pointerId:ev.pointerId,
+  startY:ev.clientY,clientY:ev.clientY,dy:0,raf:0};
+ el.classList.add("ro-dragging");
+ el.style.transition="none";
+ el.style.transform="translateY(0px) scale(1.015)";
+ /* محتوى العنوان المسحوب يقفل مؤقتًا أثناء السحب زي جوجل، ويرجع بعد ما يسيبه */
+ if(el._kids&&!el._kids.hidden){
+  RO_DRAG.wasOpen=true;
+  roFlipInsert(RO_DRAG,function(){el._kids.hidden=true});
+ }
+ document.body.style.overflowX="clip";
+ try{handle.setPointerCapture(ev.pointerId)}catch(e){}
+ if(navigator.vibrate)navigator.vibrate(8);
+ handle.addEventListener("pointermove",roDragMove);
+ handle.addEventListener("pointerup",roDragEnd);
+ handle.addEventListener("pointercancel",roDragEnd);
+ window.addEventListener("pointermove",roDragMove);
+ window.addEventListener("pointerup",roDragEnd);
+ window.addEventListener("pointercancel",roDragEnd);
+ RO_DRAG.raf=requestAnimationFrame(roDragFrame);
+}
+function roDragMove(ev){
+ var d=RO_DRAG;if(!d||ev.pointerId!==d.pointerId)return;
+ ev.preventDefault();
+ d.clientY=ev.clientY;
+}
+function roDragEnd(ev){
+ var d=RO_DRAG;if(!d)return;
+ cancelAnimationFrame(d.raf);
+ d.handle.removeEventListener("pointermove",roDragMove);
+ d.handle.removeEventListener("pointerup",roDragEnd);
+ d.handle.removeEventListener("pointercancel",roDragEnd);
+ window.removeEventListener("pointermove",roDragMove);
+ window.removeEventListener("pointerup",roDragEnd);
+ window.removeEventListener("pointercancel",roDragEnd);
+ RO_DRAG=null;
+ var el=d.el;
+ if(d.wasOpen&&el._kids)roFlipInsert(d,function(){el._kids.hidden=false});
+ el.classList.remove("ro-dragging");
+ el.classList.add("ro-settling");
+ el.style.transition="transform .2s cubic-bezier(.2,.8,.25,1)";
+ el.style.transform="";
+ setTimeout(function(){el.classList.remove("ro-settling");el.style.transition=""},220);
+}
+function openReorder(){
+ if(!DATA.length||REORDER_OPEN)return;
+ REORDER_OPEN=true;
+ REORDER_SIG=reorderSig();
+ buildReorder();
+ $("listBox").hidden=true;
+ $("btnReorder").style.display="none";
+ $("fullDl").hidden=true;
+ $("reorderMsg").textContent="";
+ $("reorderPanel").hidden=false;
+ $("reorderPanel").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function closeReorder(){
+ if(!REORDER_OPEN)return;
+ var box=$("reorderBox");
+ DATA=Array.prototype.map.call(box.children,function(sb){
+  var sec=sb._obj;
+  sec.groups=Array.prototype.map.call(sb._kids.children,function(gb){
+   var grp=gb._obj;
+   grp.items=Array.prototype.map.call(gb._kids.children,function(ib){return ib._obj});
+   return grp;
+  });
+  return sec;
+ });
+ var changed=reorderSig()!==REORDER_SIG;
+ REORDER_OPEN=false;
+ $("reorderPanel").hidden=true;
+ $("listBox").hidden=false;
+ $("btnReorder").style.display="";
+ $("fullDl").hidden=false;
+ if(changed){
+  /* الترتيب تعديل على القديم: كل الروابط تدخل data.json بالترتيب الجديد
+     وextra.json ينزل فاضي من الروابط، فالموقع يعرض نفس الترتيب بالظبط */
+  EXTRA_KEYS={};NEWADD=[];TRANSFER_PENDING=true;
+  logEvent("غيّر ترتيب الأقسام والدورات والدروس");
+  markPendingOldEdit();setDirty(true);render();
+  var m=$("reorderMsg");m.className="msg ok";
+  m.textContent="تم الترتيب. احفظ بزر جيسون تعديل وارفع اللي ينزّل.";
+ }else{
+  renderList();
+ }
+ $("btnReorder").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("btnReorder").onclick=openReorder;
+$("btnReorderDone").onclick=closeReorder;
 
 /* ---------- الفورم ---------- */
 function fillForm(){
