@@ -2033,6 +2033,7 @@ function extractCoverUpdates(raw){
   if(!s||!s.auto||!s.coverUpdates)return;
   Object.keys(s.coverUpdates).forEach(function(k){
    var p=s.coverUpdates[k];
+   if(p&&p.coverRef&&s.coverUpdates[p.coverRef])p.cover=s.coverUpdates[p.coverRef].cover;
    if(p&&coverOf(p)&&(!out[k]||Number(p.coverTs)>=Number(out[k].coverTs)))out[k]=p;
   });
  });
@@ -2890,7 +2891,7 @@ function railSection(title,items){
  sec.appendChild(rail);
  return sec;
 }
-function articleEl(){var li=el("li","article-link");var a=el("a",null,"كيف تستفيد من سماع الدروس والخطب ولا تنسى ما سمعته؟");a.href="benefit-from-listening-lessons.html";a.appendChild(el("span",null,"مقال جديد"));li.appendChild(a);return li}
+function articleEl(){var li=el("li","article-link");var a=el("a",null,"كيف تستفيد من سماع الدروس والخطب ولا تنسى ما سمعته؟");a.href="benefit-from-listening-lessons";a.appendChild(el("span",null,"مقال جديد"));li.appendChild(a);return li}
 function renderHome(){
  ttl.textContent="";ttl.style.display="none";
  var gn=googleNoticeEl(false);if(gn)list.appendChild(gn);

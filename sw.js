@@ -1,4 +1,4 @@
-var CACHE = "droos-v31-video-board";
+var CACHE = "droos-v32-speed";
 var CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 
