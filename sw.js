@@ -1,4 +1,4 @@
-var CACHE = "droos-v32-speed";
+var CACHE = "droos-v34-scale-5000";
 var CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 
@@ -24,6 +24,15 @@ self.addEventListener("fetch", function (e) {
   if (e.request.method !== "GET") return;
   var url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
+  if (/\/covers\/[a-f0-9]+\.(webp|jpg|png)$/.test(url.pathname)) {
+    e.respondWith(caches.match(e.request).then(function (hit) {
+      return hit || fetch(e.request).then(function (res) {
+        if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(e.request, copy); }); }
+        return res;
+      });
+    }));
+    return;
+  }
   var fresh = e.request.mode === "navigate" ||
     /\/(index\.html|data\.json|extra\.json|manifest\.webmanifest|sw\.js)?$/.test(url.pathname);
   e.respondWith(
