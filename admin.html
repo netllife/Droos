@@ -231,7 +231,17 @@ input,select,textarea{font-weight:500}
 .covers-grp-name{font-size:17px;font-weight:800;color:var(--head);overflow-wrap:anywhere}
 .covers-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
 .cover-lesson{min-width:0}
-.cover-tile{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;overflow:hidden;background:#d9d9d9;color:#777;display:grid;place-items:center;padding:0;font:inherit}
+.cover-stage{position:relative;width:100%}
+.cover-tile{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;overflow:hidden;background:#d9d9d9;color:#777;display:grid;place-items:center;padding:0;font:inherit;transition:aspect-ratio .25s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}
+.cover-tile.square{aspect-ratio:1/1}
+.cover-stage.pressing .cover-tile{outline:3px solid var(--gold);outline-offset:2px}
+.cover-flip{position:absolute;right:8px;top:50%;transform:translateY(-50%);z-index:3;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gold);background:rgba(255,250,240,.94);color:var(--head);display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 3px 10px rgba(92,58,27,.22)}
+.cover-flip svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.cover-flip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cover-mode{position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(255,250,240,.94);color:var(--head);border:1.5px solid var(--gold);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;line-height:1.5;pointer-events:none}
+.cover-dots{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);z-index:3;display:flex;gap:5px;pointer-events:none;direction:ltr}
+.cover-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,250,240,.65);border:1px solid rgba(92,58,27,.35)}
+.cover-dots i.on{background:var(--gold)}
 .cover-tile img{width:100%;height:100%;object-fit:cover;display:block}
 .cover-tile svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cover-tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -240,15 +250,14 @@ input,select,textarea{font-weight:500}
 @media(max-width:520px){.covers-head{align-items:center}.covers-grp-head .cover-tile{width:128px}}
 .cover-control{min-width:0}
 .cover-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
-.cover-change,.cover-upload,.cover-download{flex:1 1 92px;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--gold);border-radius:999px;padding:7px 8px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;min-height:38px;white-space:nowrap}
+.cover-change,.cover-upload{flex:1 1 92px;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--gold);border-radius:999px;padding:7px 8px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;min-height:38px;white-space:nowrap}
 .cover-change{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep)}
-.cover-upload,.cover-download{background:#fffaf0;color:var(--head)}
-.cover-download:disabled{opacity:.55;cursor:wait}
-.cover-change svg,.cover-upload svg,.cover-download svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.cover-change:focus-visible,.cover-upload:focus-visible,.cover-download:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cover-upload{background:#fffaf0;color:var(--head)}
+.cover-change svg,.cover-upload svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cover-change:focus-visible,.cover-upload:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .covers-head .cover-control{width:min(50vw,340px);flex:none}
 .covers-grp-head .cover-control{width:150px;flex:none}
-@media(max-width:520px){.covers-grp-head .cover-control{width:128px}.cover-change,.cover-upload,.cover-download{font-size:12px;padding:7px 5px;gap:4px}.cover-change svg,.cover-upload svg,.cover-download svg{width:16px;height:16px}.cover-lesson .cover-change,.cover-lesson .cover-upload,.cover-lesson .cover-download{font-size:11px;padding:6px 2px;gap:2px;min-height:34px}.cover-lesson .cover-change svg,.cover-lesson .cover-upload svg,.cover-lesson .cover-download svg{width:13px;height:13px}}
+@media(max-width:520px){.covers-grp-head .cover-control{width:128px}.cover-change,.cover-upload{font-size:12px;padding:7px 5px;gap:4px}.cover-change svg,.cover-upload svg{width:16px;height:16px}.cover-lesson .cover-change,.cover-lesson .cover-upload{font-size:11px;padding:6px 2px;gap:2px;min-height:34px}.cover-lesson .cover-change svg,.cover-lesson .cover-upload svg{width:13px;height:13px}}
 
 
 /* ===== وضع الترتيب (نفس شكل جوجل، بألوان الأدمن) ===== */
@@ -4058,16 +4067,19 @@ function drawCoverResearch(ctx,tp,W,H,seedText,forceStyle){
  ctx.restore();
  return style;
 }
-function renderAutoCover(ctxInfo,templateIdx,wantFull,shapeOffset){
+function renderAutoCover(ctxInfo,templateIdx,wantFull,shapeOffset,opts){
+ opts=opts||{};
  return loadCoverAssets().then(function(img){
-  var W=1280,H=720,canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
-  var ctx=canvas.getContext("2d"),topic=coverTopic(ctxInfo),cat=topic.cat;
+  var W=1280,H=720,canvas=document.createElement("canvas");
+  var _scale=opts.scale||1;canvas.width=Math.round(W*_scale);canvas.height=Math.round(H*_scale);
+  var ctx=canvas.getContext("2d");if(_scale!==1)ctx.scale(_scale,_scale);
+  var topic=coverTopic(ctxInfo),cat=topic.cat;
   var tp=Object.assign({},COVER_TEMPLATES[templateIdx%COVER_TEMPLATES.length]);tp._idx=templateIdx;
   var idn=coverIdentity(ctxInfo);
   var shade=(coverHash(ctxInfo.title||"")+(shapeOffset||0))%2;
-  tp.palette=shade?idn.light:idn.dark;
-  tp.side=idn.side;tp.nameStyle=idn.nameStyle;
-  tp.fontPair=tp.modern?idn.modernPair:idn.classicPair;
+  tp.palette=opts.palette||(shade?idn.light:idn.dark);
+  tp.side=opts.side||idn.side;tp.nameStyle=(typeof opts.nameStyle==="number")?opts.nameStyle:idn.nameStyle;
+  tp.fontPair=opts.fontPair||(tp.modern?idn.modernPair:idn.classicPair);
   tp.titleFont=tp.fontPair.title;tp.subFont=tp.fontPair.sub;tp.nameFont=tp.fontPair.sub;
   drawScene(ctx,tp,W,H,tp.side);
   var _researchSeed=(ctxInfo.title||"")+"|"+idn.key;
@@ -4101,6 +4113,7 @@ function renderAutoCover(ctxInfo,templateIdx,wantFull,shapeOffset){
   }else if(coverShape)drawCoverShape(ctx,coverShape,tp.side==="R"?122:1158,124,54,tp);
   drawCoverTitle(ctx,tp,ctxInfo.title,textX,textW);
   drawCoverName(ctx,tp,tp.side);
+  if(opts.returnCanvas)return canvas;
   if(wantFull)return canvas.toDataURL("image/png");
   /* الغلاف الجديد يُحفظ بمقاس رسمه الكامل 1280×720 حتى يبان حادًا
      على كارت الموقع موبايل وكمبيوتر، بلا تصغير. */
@@ -4176,68 +4189,642 @@ function coverDownloadName(title,ext){
  var n=String(title||"غلاف").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,80).trim();
  return (n||"غلاف")+"."+ext;
 }
-function downloadCover(c,btn){
- if(btn.disabled)return;
- btn.disabled=true;
- function done(){btn.disabled=false}
- function currentCover(){
-  try{expandCoverRefs()}catch(e){}
-  return liveCoverOf(c)||coverOf({cover:c.current});
- }
- function waitForCover(tries){
-  var cov=currentCover();
-  if(cov)return Promise.resolve(cov);
-  if(tries<=0)return Promise.resolve("");
-  if(!_coverAutoRunning){
-   if(_coverAutoTried[coverCtxKey(c)])return Promise.resolve("");
-   autoDesignEmptyCovers();
-   if(!_coverAutoRunning)return Promise.resolve(currentCover());
+
+/* نسخة Audius المربعة: الغلاف هناك مربع، فالتنزيل 1400×1400 بإعادة ترتيب
+   عناصر التصميم نفسه (الشيخ والعنوان واسم الشيخ والميكروفون كاملين بلا قص)،
+   وغلاف الموقع العرضي يفضل زي ما هو. الغلاف اليدوي المرفوع يُحشى بخلفية
+   من صورته نفسها فتظهر الصورة كلها من غير قص. */
+function loadCoverImageEl(src){
+ return new Promise(function(res,rej){
+  var img=new Image();
+  img.onload=function(){res(img)};img.onerror=rej;img.src=src;
+ });
+}
+function squareCanvasBlob(canvas){
+ return new Promise(function(res,rej){
+  canvas.toBlob(function(b){b?res({blob:b,ext:"jpg"}):rej(new Error("encode"))},"image/jpeg",.92);
+ });
+}
+function drawSquareBackground(ctx,img,W){
+ /* خلفية تملأ المربع من الصورة نفسها مموهة، فالحشو من ألوانها لا لون غريب */
+ var scale=Math.max(W/img.naturalWidth,W/img.naturalHeight)*1.08;
+ var dw=img.naturalWidth*scale,dh=img.naturalHeight*scale;
+ ctx.save();
+ try{ctx.filter="blur(46px) saturate(1.15)"}catch(e){}
+ ctx.drawImage(img,(W-dw)/2,(W-dh)/2,dw,dh);
+ ctx.restore();
+}
+function squareFromManualCover(img){
+ var W=1400,canvas=document.createElement("canvas");canvas.width=W;canvas.height=W;
+ var ctx=canvas.getContext("2d");
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+ drawSquareBackground(ctx,img,W);
+ /* تدرج خفيف من ألوان الصورة نفسها لتوحيد الحشو مع الصورة */
+ var g=ctx.createLinearGradient(0,0,0,W);
+ g.addColorStop(0,"rgba(0,0,0,.10)");g.addColorStop(.5,"rgba(0,0,0,0)");g.addColorStop(1,"rgba(0,0,0,.16)");
+ ctx.fillStyle=g;ctx.fillRect(0,0,W,W);
+ /* الصورة كلها ظاهرة في النص بعرض المربع، بلا قص من أي جهة */
+ var dw=W-96,dh=dw*img.naturalHeight/img.naturalWidth;
+ if(dh>W-96){dh=W-96;dw=dh*img.naturalWidth/img.naturalHeight}
+ var x=(W-dw)/2,y=(W-dh)/2;
+ ctx.save();
+ ctx.shadowColor="rgba(0,0,0,.42)";ctx.shadowBlur=54;ctx.shadowOffsetY=18;
+ rr(ctx,x,y,dw,dh,30);ctx.fillStyle="#888";ctx.fill();
+ ctx.restore();
+ ctx.save();rr(ctx,x,y,dw,dh,30);ctx.clip();
+ ctx.drawImage(img,x,y,dw,dh);ctx.restore();
+ ctx.save();ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=3;
+ rr(ctx,x+1.5,y+1.5,dw-3,dh-3,29);ctx.stroke();ctx.restore();
+ return squareCanvasBlob(canvas);
+}
+function squareTemplateFor(c,templateIdx,shapeOffset,overrides){
+ overrides=overrides||{};
+ var tp=Object.assign({},COVER_TEMPLATES[templateIdx%COVER_TEMPLATES.length]);tp._idx=templateIdx;
+ var idn=coverIdentity(c);
+ var shade=(coverHash(c.title||"")+(shapeOffset||0))%2;
+ /* لون الغلاف المخزن وخطوطه هما الأصل: لو استخرجناهما من صورته
+    نفسها يقدَّمان على هوية السياق الحالية، فلا يظهر غلاف بلون غيره */
+ tp.palette=overrides.palette||(shade?idn.light:idn.dark);
+ tp.side=overrides.side||idn.side;
+ tp.nameStyle=(typeof overrides.nameStyle==="number")?overrides.nameStyle:idn.nameStyle;
+ tp.fontPair=overrides.fontPair||(tp.modern?idn.modernPair:idn.classicPair);
+ tp.titleFont=tp.fontPair.title;tp.subFont=tp.fontPair.sub;tp.nameFont=tp.fontPair.sub;
+ /* نفس ستايل البحث والاسم بتاع الغلاف الأصلي بالضبط، الشكل هو هو */
+ var _seed=(c.title||"")+"|"+idn.key;
+ tp._researchStyle=(typeof c._researchStyle==="number")?c._researchStyle:(coverHash(_seed+"|research")>>>6)%10;
+ tp._researchName=(coverHash(_seed+"|researchName")>>>3)%2;
+ return tp;
+}
+function drawSquareTitle(ctx,tp,title){
+ var W=1400,c=coverColors(tp),p=splitCoverTitle(title);
+ /* العنوان على سطر واحد مستقيم: خط اليد مموّج بطبيعته، ففي المربع
+    نستخدم الخط البسيط من زوج خطوط الغلاف الأصلي نفسه، والحجم يصغر
+    لو العنوان طويل بدل ما يتكسر على سطرين أو يميل */
+ var titleFont=tp.titleFont;
+ if(titleFont==="CoverHand"||titleFont==="CoverArefSwash")titleFont=tp.subFont;
+ if(titleFont==="CoverHand")titleFont="CoverNaskh";
+ var subFont=tp.subFont==="CoverHand"?"CoverNaskh":tp.subFont;
+ var scale=COVER_FONT_SCALE[titleFont]||COVER_SIMPLE_SCALE[titleFont]||1;
+ var maxW=1040;
+ function fitOneLine(text,font,start,min){
+  var size=start,width=0;
+  while(size>min){
+   ctx.font=size+"px '"+font+"'";
+   var m=ctx.measureText(text);
+   width=Math.max(m.width,(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0));
+   if(width<=maxW)break;
+   size-=3;
   }
-  return new Promise(function(r){setTimeout(r,200)}).then(function(){return waitForCover(tries-1)});
+  ctx.font=size+"px '"+font+"'";
+  var m2=ctx.measureText(text);
+  width=Math.max(m2.width,(m2.actualBoundingBoxLeft||0)+(m2.actualBoundingBoxRight||0));
+  return {size:size,width:width};
  }
- setCoversMsg("بجهز الغلاف للتنزيل...","");
- waitForCover(600).then(function(cov){
-  if(cov)return cov;
-  /* التصميم التلقائي ما كملش قبل كده: صمّمه دلوقتي من نفس الضغطة */
-  return autoCoverFor(c).then(function(){return currentCover()});
- }).then(function(cov){
-  if(!cov)throw new Error("nocover");
-  var data=COVER_FILES[cov]||cov;
-  if(data.indexOf("data:image/")===0){
-   var mime=(data.match(/^data:(image\/[a-z]+);/)||[])[1]||"image/jpeg";
-   return{blob:new Blob([dataUrlBytes(data)],{type:mime}),ext:coverFileExt(data)};
+ var start=(p.main.length<=16?112:(p.main.length<=28?98:86))*scale;
+ var main=fitOneLine(p.main,titleFont,start,34);
+ var sub=p.sub?fitOneLine(p.sub,subFont,46*(COVER_SIMPLE_SCALE[subFont]||1),30):null;
+ ctx.save();ctx.direction="rtl";ctx.textAlign="center";ctx.textBaseline="alphabetic";
+ ctx.font=main.size+"px '"+titleFont+"'";ctx.fillStyle=c.ink;
+ ctx.shadowColor=hexA(tp.palette.deep,c.light?.14:.32);ctx.shadowBlur=4;ctx.shadowOffsetY=2;
+ var squeeze=main.width>maxW?maxW/main.width:1;
+ ctx.save();ctx.translate(W/2,0);ctx.scale(squeeze,1);ctx.fillText(p.main,0,182);ctx.restore();
+ ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+ ctx.fillStyle=c.accent;rr(ctx,W/2-95,216,190,9,5);ctx.fill();
+ var bottom=248;
+ if(sub){
+  ctx.font=sub.size+"px '"+subFont+"'";ctx.fillStyle=c.sub;
+  var subSqueeze=sub.width>maxW?maxW/sub.width:1;
+  ctx.save();ctx.translate(W/2,0);ctx.scale(subSqueeze,1);ctx.fillText(p.sub,0,292);ctx.restore();
+  bottom=326;
+ }
+ ctx.restore();
+ return bottom;
+}
+function drawSquareName(ctx,tp){
+ var W=1400,c=coverColors(tp),label="الشيخ/ د. سامح إسماعيل",style=tp.nameStyle||0;
+ /* استثناء المربع المنزّل فقط: الاسم تحت في النص فوق ملابس الشيخ
+    البيضاء، إما داخل شيب كما في أغلفة الأداة، أو من دون شيب وساعتها
+    النص بلون غامق عشان يبان على الأبيض. الغلاف العرضي بشروطه كما هو */
+ var researchName=(tp._researchStyle===9);
+ var inShape=style===0||style===5||researchName;
+ var bh=104,cy=W-112;
+ var size=68*(COVER_SIMPLE_SCALE[tp.nameFont]||1),m,tw,gh;
+ ctx.save();ctx.direction="rtl";ctx.textBaseline="middle";ctx.textAlign="center";
+ function measure(){
+  ctx.font=size+"px '"+tp.nameFont+"'";
+  m=ctx.measureText(label);
+  tw=Math.max(m.width,(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0));
+  gh=(m.actualBoundingBoxAscent||size*.6)+(m.actualBoundingBoxDescent||size*.4);
+ }
+ measure();
+ var pad=inShape?44:10,gap=22,micBox=46;
+ while((tw>760||gh>64)&&size>28){size-=2;measure()}
+ var total=pad+tw+gap+micBox+pad,bw=Math.max(total,560);
+ var x=(W-bw)/2,y=cy-bh/2;
+ var micX=x+bw-pad-micBox/2;
+ var textCx=x+pad+tw/2;
+ if(m.actualBoundingBoxLeft||m.actualBoundingBoxRight)textCx-=((m.actualBoundingBoxRight||0)-(m.actualBoundingBoxLeft||0))/2;
+ var textY=cy+((m.actualBoundingBoxDescent||0)-(m.actualBoundingBoxAscent||0))/2;
+ var dark=tp.palette.deep;
+ function mic(color){
+  ctx.save();ctx.translate(micX,cy);ctx.scale(1.35,1.35);ctx.translate(-micX,-cy);
+  drawMic(ctx,micX,cy,color);ctx.restore();
+ }
+ if(researchName&&tp._researchName===1){
+  /* خرطوشة بزوايا مقصوصة كما في الأداة */
+  var ch=18;
+  ctx.shadowColor=hexA(dark,.32);ctx.shadowBlur=16;ctx.shadowOffsetY=5;
+  ctx.fillStyle=c.capsule;ctx.beginPath();
+  ctx.moveTo(x+ch,y);ctx.lineTo(x+bw-ch,y);ctx.lineTo(x+bw,y+ch);
+  ctx.lineTo(x+bw,y+bh-ch);ctx.lineTo(x+bw-ch,y+bh);ctx.lineTo(x+ch,y+bh);
+  ctx.lineTo(x,y+bh-ch);ctx.lineTo(x,y+ch);ctx.closePath();ctx.fill();
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  ctx.strokeStyle=c.accent;ctx.lineWidth=3;ctx.stroke();
+  mic(c.capsuleText);ctx.fillStyle=c.capsuleText;
+ }else if(inShape){
+  ctx.shadowColor=hexA(dark,.32);ctx.shadowBlur=16;ctx.shadowOffsetY=5;
+  /* شيب مفرغ (ستايل 5) يفضل شفافًا فوق الأبيض ونصه غامق،
+     والكبسولة الممتلئة بلون الهوية ونصها بلونه المقابل */
+  ctx.fillStyle=style===5?hexA(tp.palette.pale,.28):c.capsule;
+  rr(ctx,x,y,bw,bh,bh/2);ctx.fill();
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  ctx.strokeStyle=c.accent;ctx.lineWidth=3;rr(ctx,x+1.5,y+1.5,bw-3,bh-3,bh/2-1);ctx.stroke();
+  if(researchName){
+   ctx.strokeStyle=hexA(c.accent,.95);ctx.lineWidth=2.5;
+   ctx.beginPath();ctx.arc(micX,cy,34,0,7);ctx.stroke();
+   ctx.save();ctx.translate(micX,cy);ctx.rotate(Math.PI/4);ctx.strokeRect(-24,-24,48,48);ctx.restore();
   }
-  return fetch(cov).then(function(r){
-   if(!r.ok)throw new Error("fetch");
-   return r.blob();
-  }).then(function(blob){
-   var ext=blob.type==="image/png"?"png":(blob.type==="image/webp"?"webp":"jpg");
-   return{blob:blob,ext:ext};
+  mic(style===5?dark:c.capsuleText);
+  ctx.fillStyle=style===5?dark:c.capsuleText;
+ }else if(style===3){
+  ctx.fillStyle=c.capsule;ctx.beginPath();ctx.arc(micX,cy,36,0,7);ctx.fill();
+  ctx.strokeStyle=c.accent;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(micX,cy,35,0,7);ctx.stroke();
+  mic(c.capsuleText);ctx.fillStyle=dark;
+ }else{
+  mic(dark);ctx.fillStyle=dark;
+ }
+ ctx.font=size+"px '"+tp.nameFont+"'";
+ ctx.fillText(label,textCx,textY);
+ if(style===2){ctx.fillStyle=c.accent;rr(ctx,x+10,cy+46,bw-20,6,3);ctx.fill()}
+ else if(style===4){
+  ctx.fillStyle=hexA(c.accent,.9);rr(ctx,x,cy+50,bw,7,3);ctx.fill();
+  ctx.fillStyle=hexA(dark,.35);rr(ctx,x,cy-54,bw,3,1);ctx.fill();
+ }
+ ctx.restore();
+}
+function drawSquareSimpleBackground(ctx,tp,W){
+ /* خلفية بسيطة هادية للمربع: تدرج بلون الغلاف الأصلي نفسه مأخوذ من
+    صورة الغلاف المخزن، وتأثيرات خفيفة بعرض الصورة يمين وشمال الشيخ
+    من غير زحمة ولا تشتيت، فالشيخ والعنوان والاسم هم البارزين */
+ var p=tp.palette,zones=p._squareZones;
+ if(zones&&zones.length===4){
+  var grad=document.createElement("canvas");grad.width=2;grad.height=3;
+  var gctx=grad.getContext("2d"),img=gctx.createImageData(2,3);
+  var cols=[zones[0],zones[1],zones[2],zones[3],zones[2],zones[3]];
+  cols.forEach(function(hex,i){
+   var rgb=hexRgb(hex);
+   img.data[i*4]=rgb[0];img.data[i*4+1]=rgb[1];img.data[i*4+2]=rgb[2];img.data[i*4+3]=255;
   });
- }).then(function(out){
-  saveBlob(coverDownloadName(c.title,out.ext),out.blob);
-  setCoversMsg("نزل الغلاف. ارفعه على Audius.","ok");
-  done();
- }).catch(function(){
-  setCoversMsg("الغلاف ما نزلش. جرّب تاني.","err");
-  done();
+  gctx.putImageData(img,0,0);
+  ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(grad,0,0,W,W);ctx.restore();
+ }else{
+  var g=ctx.createLinearGradient(0,0,W,W);
+  g.addColorStop(0,p.bg[1]);g.addColorStop(1,p.bg[0]);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,W);
+ }
+ var c=coverColors(tp);
+ ctx.save();
+ /* معينات خفيفة جدًا بعرض الصورة كلها */
+ ctx.strokeStyle=hexA(p.accent,c.light?.10:.07);ctx.lineWidth=2;
+ for(var y=88;y<W;y+=176)for(var x=88;x<W;x+=176){
+  ctx.beginPath();ctx.moveTo(x,y-30);ctx.lineTo(x+30,y);ctx.lineTo(x,y+30);ctx.lineTo(x-30,y);ctx.closePath();ctx.stroke();
+ }
+ /* قوسان رفيعان عند الطرفين يمين وشمال الشيخ */
+ ctx.strokeStyle=hexA(p.accent,c.light?.16:.13);ctx.lineWidth=3;
+ ctx.beginPath();ctx.arc(-210,W*.56,540,-1.15,1.15);ctx.stroke();
+ ctx.beginPath();ctx.arc(W+210,W*.56,540,Math.PI-1.15,Math.PI+1.15);ctx.stroke();
+ ctx.strokeStyle=hexA(p.pale,c.light?.10:.08);ctx.lineWidth=2;
+ ctx.beginPath();ctx.arc(-210,W*.56,470,-1.05,1.05);ctx.stroke();
+ ctx.beginPath();ctx.arc(W+210,W*.56,470,Math.PI-1.05,Math.PI+1.05);ctx.stroke();
+ ctx.restore();
+}
+function renderSquareAutoCover(c,templateIdx,shapeOffset,overrides){
+ return loadCoverAssets().then(function(img){
+  var W=1400,canvas=document.createElement("canvas");canvas.width=W;canvas.height=W;
+  var ctx=canvas.getContext("2d"),topic=coverTopic(c);
+  var tp=squareTemplateFor(c,templateIdx,shapeOffset,overrides);
+  drawSquareSimpleBackground(ctx,tp,W);
+  /* نفس أيقونة الغلاف الأصلي، في ركن فوق */
+  var coverShape=(overrides&&overrides.shape)||pickCoverShape(topic,tp,c,shapeOffset||0);
+  if(coverShape)drawCoverShape(ctx,coverShape,tp.side==="R"?104:W-104,96,50,tp);
+  var titleBottom=drawSquareTitle(ctx,tp,c.title);
+  /* الشيخ في نصف الصورة أفقيًا ويملى المسافة لتحت: ملتصق بأسفل
+     المربع بصفر فراغ تحته، ووجهه كامل تحت العنوان */
+  var pw=Math.min(1160,(W-12-titleBottom)/0.9624);
+  pw=Math.max(880,pw);
+  var px=W/2-pw*0.4866,py=W-pw;
+  ctx.save();
+  var cc=coverColors(tp);
+  var shadow=document.createElement("canvas");shadow.width=pw;shadow.height=pw;
+  var shctx=shadow.getContext("2d");shctx.drawImage(img,0,0,pw,pw);
+  shctx.globalCompositeOperation="source-in";shctx.fillStyle=tp.palette.deep;shctx.fillRect(0,0,pw,pw);
+  ctx.save();ctx.globalAlpha=cc.light?.10:.13;
+  try{ctx.filter="blur(13px)"}catch(e){}
+  ctx.drawImage(shadow,px,py,pw,pw);ctx.restore();
+  ctx.drawImage(img,px,py,pw,pw);
+  ctx.restore();
+  drawSquareName(ctx,tp);
+  return squareCanvasBlob(canvas);
+ });
+}
+function coverImageDiff(img,cand){
+ var w=128,h=72,a=document.createElement("canvas"),b=document.createElement("canvas");
+ a.width=w;a.height=h;b.width=w;b.height=h;
+ a.getContext("2d").drawImage(img,0,0,w,h);
+ b.getContext("2d").drawImage(cand,0,0,w,h);
+ var da=a.getContext("2d").getImageData(0,0,w,h).data;
+ var db=b.getContext("2d").getImageData(0,0,w,h).data;
+ var sum=0,wsum=0;
+ for(var y=0;y<h;y++)for(var x=0;x<w;x++){
+  var i=(y*w+x)*4;
+  /* وزن أكبر للخلفية والأيقونة فوق وعند الطرفين، وأقل لهيئة الشيخ
+     في النص، حتى تُطابَق هوية التصميم لا مجرد لون الخلفية */
+  var wt=1;
+  if(y<h*.28)wt+=1.2;
+  if(x<w*.16||x>w*.84)wt+=.8;
+  if(x>w*.34&&x<w*.66&&y>h*.34)wt*=.35;
+  sum+=wt*(Math.abs(da[i]-db[i])+Math.abs(da[i+1]-db[i+1])+Math.abs(da[i+2]-db[i+2]));
+  wsum+=wt;
+ }
+ return sum/(wsum*3);
+}
+function sampledCoverPalette(img){
+ /* لون الغلاف من صورته المخزنة نفسها بدقة، لا أقرب لوحة جاهزة:
+    اللون الغالب في حواف الصورة هو لون خلفيتها، ووسيط كل منطقة من
+    مناطقها الأربع هو تدرجها الأصلي كما هو. أقرب لوحة من لوحات
+    الأداة تمدنا فقط بالذهبي والفاتح والغامق المصاحبين للونه */
+ var w=160,h=90,canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+ var ctx=canvas.getContext("2d");ctx.drawImage(img,0,0,w,h);
+ var d=ctx.getImageData(0,0,w,h).data;
+ function pix(x,y){var i=(y*w+x)*4;return [d[i],d[i+1],d[i+2]]}
+ function medColor(list){
+  if(!list.length)return null;
+  return [0,1,2].map(function(k){
+   var a=list.map(function(c){return c[k]}).sort(function(m,n){return m-n});
+   return a[Math.floor(a.length/2)];
+  });
+ }
+ function toHex(c){
+  return "#"+c.map(function(v){return Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,"0")}).join("");
+ }
+ var border=[];
+ for(var x=0;x<w;x++){border.push(pix(x,0));border.push(pix(x,1));border.push(pix(x,2))}
+ for(var y=0;y<h*.7;y++){border.push(pix(0,y));border.push(pix(1,y));border.push(pix(w-2,y));border.push(pix(w-1,y))}
+ var bins={};
+ border.forEach(function(c){
+  var key=c.map(function(v){return Math.round(v/8)}).join(",");
+  (bins[key]=bins[key]||[]).push(c);
+ });
+ var dominant=null,dominantCount=-1;
+ Object.keys(bins).forEach(function(key){
+  if(bins[key].length>dominantCount){dominantCount=bins[key].length;dominant=medColor(bins[key])}
+ });
+ function isBg(c){
+  var dr=c[0]-dominant[0],dg=c[1]-dominant[1],db=c[2]-dominant[2];
+  return dr*dr+dg*dg+db*db<8100;
+ }
+ function zone(x0,x1,y0,y1){
+  var list=[];
+  for(var yy=y0;yy<y1;yy++)for(var xx=x0;xx<x1;xx++){
+   var c=pix(xx,yy);if(isBg(c))list.push(c);
+  }
+  return toHex(medColor(list)||dominant);
+ }
+ var zones=[
+  zone(0,Math.round(w*.015),0,Math.round(h*.18)),
+  zone(Math.round(w*.985),w,0,Math.round(h*.18)),
+  zone(0,Math.round(w*.015),Math.round(h*.35),Math.round(h*.65)),
+  zone(Math.round(w*.985),w,Math.round(h*.35),Math.round(h*.65))
+ ];
+ var best=null,bestD=1e18;
+ COVER_PALETTES.forEach(function(pal){
+  var mid=hexRgb(mixHex(pal.bg[0],pal.bg[1],.5));
+  var dist=(dominant[0]-mid[0])*(dominant[0]-mid[0])+
+   (dominant[1]-mid[1])*(dominant[1]-mid[1])+
+   (dominant[2]-mid[2])*(dominant[2]-mid[2]);
+  if(dist<bestD){bestD=dist;best=pal}
+ });
+ var sorted=zones.slice().sort(function(a,b){return relLum(a)-relLum(b)});
+ var out=Object.assign({},best);
+ out.bg=[sorted[0],sorted[sorted.length-1]];
+ out._squareZones=zones;
+ out._sampledBg=toHex(dominant);
+ return out;
+}
+var _squareMatchCache={};
+function matchStoredCover(c,img,templateIdx,shapeOffset,cacheKey){
+ /* الغلاف المخزن هو الأصل: لونه من صورته، وخطوطه وستايل اسمه
+    وأيقونته نطابقها بتصميمات الأداة. المربع خلفيته بسيطة، فلا نحتاج
+    مطابقة المشهد والتأثيرات؛ نطابق الخط والاسم والأيقونة فقط حتى
+    يقلّب المستخدم بسرعة، والنتيجة تتخزن لهذا الغلاف */
+ var palette=sampledCoverPalette(img);
+ var storeKey=cacheKey?("droos-square-match:"+cacheKey+"|"+(c.title||"")):"";
+ if(cacheKey&&_squareMatchCache[cacheKey])return Promise.resolve(_squareMatchCache[cacheKey]);
+ if(storeKey){
+  try{
+   var saved=JSON.parse(localStorage.getItem(storeKey)||"null");
+   if(saved&&saved.fontPair){
+    var cached={idx:saved.idx||templateIdx,diff:saved.diff||0,overrides:{
+     palette:palette,fontPair:saved.fontPair,side:saved.side,nameStyle:saved.nameStyle,
+     shape:saved.shapeId?coverShapeById(saved.shapeId):null}};
+    _squareMatchCache[cacheKey]=cached;
+    return Promise.resolve(cached);
+   }
+  }catch(e){}
+ }
+ function cand(idx,overrides){
+  var o=Object.assign({scale:.1,returnCanvas:true,fastMatch:true},overrides||{});
+  return renderAutoCover(c,idx,true,shapeOffset,o).then(function(canvas){
+   return coverImageDiff(img,canvas);
+  });
+ }
+ function search(list,fn){
+  var best=null,i=0;
+  function step(){
+   if(i>=list.length)return Promise.resolve(best);
+   var item=list[i++];
+   return fn(item).then(function(d){
+    if(!best||d<best.diff)best={item:item,diff:d};
+    return step();
+   });
+  }
+  return step();
+ }
+ function attachShape(overrides,idx){
+  /* الأيقونة من ركن الغلاف المخزن نفسه بمقارنة حبرها الذهبي،
+     فتظهر أيقونته هو لا أيقونة غيره */
+  var tp=squareTemplateFor(c,idx,shapeOffset,overrides);
+  /* كل الأشكال مرشحة: أيقونة الأصلي قد تكون من عائلة مشهده نفسه */
+  var shapes=COVER_SHAPES.slice();
+  var iw=img.naturalWidth,ih=img.naturalHeight;
+  var sx=(overrides.side==="R")?0:iw*.80,sy=0,sw=iw*.20,sh2=ih*.30;
+  var crop=document.createElement("canvas");crop.width=128;crop.height=108;
+  crop.getContext("2d").drawImage(img,sx,sy,sw,sh2,0,0,128,108);
+  function goldMask(canvas){
+   var d=canvas.getContext("2d").getImageData(0,0,128,108).data,m=[];
+   for(var i=0;i<d.length;i+=4)
+    m.push((d[i]>140&&d[i+1]>100&&d[i+2]<150&&d[i]>d[i+2]+45)?1:0);
+   return m;
+  }
+  var cropMask=goldMask(crop);
+  var bestShape=null,bestShapeD=1e18;
+  shapes.forEach(function(sh){
+   var cc=document.createElement("canvas");cc.width=128;cc.height=108;
+   var cx2=cc.getContext("2d");
+   cx2.fillStyle=palette.bg[0];cx2.fillRect(0,0,128,108);
+   var icx=(overrides.side==="R")?61:67;
+   drawCoverShape(cx2,sh,icx,62,27,tp);
+   var m=goldMask(cc),diff=0;
+   for(var i=0;i<m.length;i++)if(m[i]!==cropMask[i])diff++;
+   if(diff<bestShapeD){bestShapeD=diff;bestShape=sh}
+  });
+  if(bestShape)overrides.shape=bestShape;
+  return bestShape;
+ }
+ function finish(out){
+  if(cacheKey)_squareMatchCache[cacheKey]=out;
+  if(storeKey){
+   try{localStorage.setItem(storeKey,JSON.stringify({
+    idx:out.idx,diff:out.diff,fontPair:out.overrides.fontPair,side:out.overrides.side,
+    nameStyle:out.overrides.nameStyle,
+    shapeId:out.overrides.shape?out.overrides.shape.id:null}))}catch(e){}
+  }
+  return out;
+ }
+ function searchFonts(idx){
+  var modern=!!COVER_TEMPLATES[idx].modern;
+  var pairs=modern?COVER_MODERN_PAIRS:COVER_FONT_PAIRS;
+  return search(pairs,function(pair){
+   return cand(idx,{palette:palette,fontPair:pair});
+  }).then(function(bestF){
+   var combos=[];
+   ["L","R"].forEach(function(side){
+    for(var ns=0;ns<6;ns++)combos.push({side:side,nameStyle:ns});
+   });
+   return search(combos,function(combo){
+    return cand(idx,{palette:palette,fontPair:bestF.item,side:combo.side,nameStyle:combo.nameStyle});
+   }).then(function(bestS){
+    return {idx:idx,diff:bestS.diff,fontPair:bestF.item,side:bestS.item.side,nameStyle:bestS.item.nameStyle};
+   });
+  });
+ }
+ /* غلاف مولّد بهوية دورته الحالية يطابق من أول مرة، فلا بحث أصلًا */
+ return renderAutoCover(c,templateIdx,true,shapeOffset,
+  {scale:.15,returnCanvas:true,palette:palette}).then(function(canvas){
+  return coverImageDiff(img,canvas);
+ }).then(function(d0){
+  if(d0<12){
+   var idn=coverIdentity(c),modern0=!!COVER_TEMPLATES[templateIdx].modern;
+   var ov={palette:palette,fontPair:modern0?idn.modernPair:idn.classicPair,
+    side:idn.side,nameStyle:idn.nameStyle};
+   attachShape(ov,templateIdx);
+   return finish({idx:templateIdx,diff:d0,overrides:ov});
+  }
+  return searchFonts(templateIdx).then(function(best){
+   if(best.diff<=22)return best;
+   /* جرّب النوع التاني (كلاسيكي/حديث) لو الأول بعيد */
+   var altIdx=-1;
+   for(var i=0;i<COVER_TEMPLATES.length;i++){
+    if(!!COVER_TEMPLATES[i].modern!==!!COVER_TEMPLATES[templateIdx].modern){altIdx=i;break}
+   }
+   if(altIdx<0)return best;
+   return searchFonts(altIdx).then(function(alt){
+    return alt.diff<best.diff?alt:best;
+   });
+  }).then(function(best){
+   var overrides={palette:palette,fontPair:best.fontPair,side:best.side,nameStyle:best.nameStyle};
+   attachShape(overrides,best.idx);
+   return finish({idx:best.idx,diff:best.diff,overrides:overrides});
+  });
+ }).catch(function(){return null});
+}
+function squareCoverBlob(c,cov){
+ var data=COVER_FILES[cov]||cov;
+ return loadCoverImageEl(data).then(function(img){
+  if(!img.naturalWidth||Math.abs(img.naturalWidth/img.naturalHeight-16/9)>.03)
+   return squareFromManualCover(img);
+  var ord=coverTemplateOrder(c),key=coverCtxKey(c),off=COVER_TEMPLATE_OFFSET[key]||0;
+  var idx=ord.order[off%ord.order.length];
+  return matchStoredCover(c,img,idx,off,String(cov).slice(0,120)).then(function(m){
+   return (m&&m.diff<30)?renderSquareAutoCover(c,m.idx,off,m.overrides):squareFromManualCover(img);
+  });
+ });
+}
+function currentCoverValue(c){
+ try{expandCoverRefs()}catch(e){}
+ return liveCoverOf(c)||coverOf({cover:c.current});
+}
+function waitForCoverValue(c,tries){
+ var cov=currentCoverValue(c);
+ if(cov)return Promise.resolve(cov);
+ if(tries<=0)return Promise.resolve("");
+ if(!_coverAutoRunning){
+  if(_coverAutoTried[coverCtxKey(c)])return Promise.resolve("");
+  autoDesignEmptyCovers();
+  if(!_coverAutoRunning)return Promise.resolve(currentCoverValue(c));
+ }
+ return new Promise(function(r){setTimeout(r,200)}).then(function(){return waitForCoverValue(c,tries-1)});
+}
+function ensureCoverValue(c){
+ return waitForCoverValue(c,600).then(function(cov){
+  if(cov)return cov;
+  return autoCoverFor(c).then(function(){return currentCoverValue(c)});
+ });
+}
+function wideCoverBlob(cov){
+ var data=COVER_FILES[cov]||cov;
+ if(data.indexOf("data:image/")===0){
+  var mime=data.slice(5,data.indexOf(";"));
+  return Promise.resolve({blob:new Blob([dataUrlBytes(data)],{type:mime}),ext:coverFileExt(data)});
+ }
+ return fetch(data).then(function(r){
+  if(!r.ok)throw new Error("cover fetch");
+  return r.blob();
+ }).then(function(blob){
+  var ext=(String(data).match(/\.(webp|png|jpe?g)(?:\?|$)/i)||[])[1]||"jpg";
+  return {blob:blob,ext:ext.toLowerCase().replace("jpeg","jpg")};
  });
 }
 function coverControl(c){
  COVER_TARGETS.push(c);
  var wrap=document.createElement("div");wrap.className="cover-control";
+ var stage=document.createElement("div");stage.className="cover-stage";
  var tile=coverTile(c.current,c.title);c._tile=tile;
- wrap.appendChild(tile);
+ stage.appendChild(tile);
+ var modeLabel=document.createElement("span");modeLabel.className="cover-mode";modeLabel.textContent="عرضي";
+ var dots=document.createElement("span");dots.className="cover-dots";
+ dots.innerHTML="<i class=\"on\"></i><i></i>";
+ var flip=document.createElement("button");flip.type="button";flip.className="cover-flip";
+ flip.title="تقليب المقاس";flip.setAttribute("aria-label","تقليب مقاس غلاف "+(c.title||""));
+ flip.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h11l-3-3M17 16H6l3 3"/></svg>';
+ stage.appendChild(modeLabel);stage.appendChild(dots);stage.appendChild(flip);
+ wrap.appendChild(stage);
  var actions=document.createElement("div");actions.className="cover-actions";
  var up=document.createElement("button");up.type="button";up.className="cover-upload";
  up.title="رفع صورة";up.setAttribute("aria-label","رفع صورة غلاف "+(c.title||""));
  up.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5"/><path d="M4 20h16"/></svg><span>رفع صورة</span>';
  up.onclick=function(){pickCoverImage(c)};
- var dn=document.createElement("button");dn.type="button";dn.className="cover-download";
- dn.title="تنزيل الغلاف";dn.setAttribute("aria-label","تنزيل غلاف "+(c.title||""));
- dn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/></svg><span>تنزيل الغلاف</span>';
- dn.onclick=function(){downloadCover(c,dn)};
- actions.appendChild(up);actions.appendChild(dn);wrap.appendChild(actions);
+ actions.appendChild(up);wrap.appendChild(actions);
+
+ /* المقاسان في نفس المكان: العرضي للموقع والمربع، والزر الصغير في
+    منتصف الصورة على اليمين يقلّب بينهما. المربع يتولد أول مرة يُطلب
+    فقط حتى لا تثقل خانة الأغلفة، ويتخزن لهذا الغلاف في الجلسة */
+ var mode="wide",squareUrl="",squareBlob=null,squareFor="",busy=false;
+ function tileImg(){
+  var img=tile.querySelector("img");
+  if(!img){
+   tile.textContent="";
+   img=document.createElement("img");img.alt="";img.loading="lazy";img.decoding="async";img.fetchPriority="low";
+   tile.appendChild(img);
+  }
+  img.draggable=false;
+  return img;
+ }
+ function showWide(){
+  var cov=currentCoverValue(c);
+  if(cov)tileImg().src=coverDisplaySrc(cov);
+ }
+ function ensureSquare(){
+  return ensureCoverValue(c).then(function(cov){
+   if(!cov)throw new Error("nocover");
+   if(squareUrl&&squareFor===cov)return squareUrl;
+   return squareCoverBlob(c,cov).then(function(out){
+    if(squareUrl)URL.revokeObjectURL(squareUrl);
+    squareBlob=out.blob;squareFor=cov;squareUrl=URL.createObjectURL(out.blob);
+    return squareUrl;
+   });
+  });
+ }
+ function setMode(next){
+  mode=next;
+  tile.classList.toggle("square",mode==="square");
+  modeLabel.textContent=mode==="square"?"مربع":"عرضي";
+  dots.children[0].className=mode==="wide"?"on":"";
+  dots.children[1].className=mode==="square"?"on":"";
+  if(mode==="wide"){showWide();return}
+  modeLabel.textContent="مربع...";
+  ensureSquare().then(function(url){
+   if(mode!=="square")return;
+   tileImg().src=url;modeLabel.textContent="مربع";
+  }).catch(function(){
+   if(mode!=="square")return;
+   setMode("wide");
+   setCoversMsg("الغلاف المربع ما اتعملش. جرّب تاني.","err");
+  });
+ }
+ c._refreshCover=function(){
+  var cov=currentCoverValue(c);
+  if(squareFor&&cov&&squareFor!==cov){
+   if(squareUrl)URL.revokeObjectURL(squareUrl);
+   squareUrl="";squareBlob=null;squareFor="";
+   if(mode==="square")setMode("square");
+  }else if(mode==="wide")showWide();
+ };
+ flip.addEventListener("pointerdown",function(e){e.stopPropagation()});
+ flip.onclick=function(e){
+  e.stopPropagation();
+  setMode(mode==="wide"?"square":"wide");
+ };
+
+ /* الضغط المستمر على الصورة ينزّلها بالمقاس الظاهر حاليًا وباسم
+    عنوان الدرس. كليك يمين على الكمبيوتر يفضل طبيعي لحفظ الصورة */
+ function downloadCurrent(){
+  if(busy)return;
+  busy=true;
+  setCoversMsg("بجهز الغلاف للتنزيل...","");
+  var job;
+  if(mode==="square"){
+   job=ensureSquare().then(function(){return {blob:squareBlob,ext:"jpg"}});
+  }else{
+   job=ensureCoverValue(c).then(function(cov){
+    if(!cov)throw new Error("nocover");
+    return wideCoverBlob(cov);
+   });
+  }
+  job.then(function(out){
+   saveBlob(coverDownloadName(c.title,out.ext),out.blob);
+   setCoversMsg("نزل الغلاف.","ok");
+  }).catch(function(){
+   setCoversMsg("الغلاف ما نزلش. جرّب تاني.","err");
+  }).then(function(){busy=false});
+ }
+ var pressTimer=null,pressX=0,pressY=0,lastPointerType="";
+ function cancelPress(){
+  if(pressTimer)clearTimeout(pressTimer);
+  pressTimer=null;stage.classList.remove("pressing");
+ }
+ stage.addEventListener("pointerdown",function(e){
+  lastPointerType=e.pointerType||"";
+  if(e.button!==undefined&&e.button!==0)return;
+  pressX=e.clientX;pressY=e.clientY;
+  cancelPress();stage.classList.add("pressing");
+  pressTimer=setTimeout(function(){
+   pressTimer=null;stage.classList.remove("pressing");
+   downloadCurrent();
+  },550);
+ });
+ stage.addEventListener("pointermove",function(e){
+  if(pressTimer&&(Math.abs(e.clientX-pressX)>12||Math.abs(e.clientY-pressY)>12))cancelPress();
+ });
+ ["pointerup","pointercancel","pointerleave"].forEach(function(ev){
+  stage.addEventListener(ev,cancelPress);
+ });
+ stage.addEventListener("contextmenu",function(e){
+  /* لمس طويل على الموبايل للتنزيل، وكليك يمين بالماوس طبيعي */
+  if(lastPointerType==="touch")e.preventDefault();
+ });
+ stage.addEventListener("dragstart",function(e){e.preventDefault()});
  return wrap;
 }
 function coverDescOfItems(items){
