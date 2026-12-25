@@ -239,15 +239,16 @@ input,select,textarea{font-weight:500}
 @media(min-width:701px){.covers-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.covers-head{align-items:center}.covers-grp-head .cover-tile{width:128px}}
 .cover-control{min-width:0}
-.cover-actions{display:flex;gap:7px;margin-top:7px}
-.cover-change,.cover-upload{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--gold);border-radius:999px;padding:7px 8px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;min-height:38px;white-space:nowrap}
+.cover-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+.cover-change,.cover-upload,.cover-download{flex:1 1 92px;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--gold);border-radius:999px;padding:7px 8px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;min-height:38px;white-space:nowrap}
 .cover-change{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep)}
-.cover-upload{background:#fffaf0;color:var(--head)}
-.cover-change svg,.cover-upload svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.cover-change:focus-visible,.cover-upload:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cover-upload,.cover-download{background:#fffaf0;color:var(--head)}
+.cover-download:disabled{opacity:.55;cursor:wait}
+.cover-change svg,.cover-upload svg,.cover-download svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cover-change:focus-visible,.cover-upload:focus-visible,.cover-download:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .covers-head .cover-control{width:min(50vw,340px);flex:none}
 .covers-grp-head .cover-control{width:150px;flex:none}
-@media(max-width:520px){.covers-grp-head .cover-control{width:128px}.cover-change,.cover-upload{font-size:12px;padding:7px 5px;gap:4px}.cover-change svg,.cover-upload svg{width:16px;height:16px}.cover-lesson .cover-change,.cover-lesson .cover-upload{font-size:10px;padding:6px 2px;gap:2px;min-height:34px}.cover-lesson .cover-change svg,.cover-lesson .cover-upload svg{width:12px;height:12px}}
+@media(max-width:520px){.covers-grp-head .cover-control{width:128px}.cover-change,.cover-upload,.cover-download{font-size:12px;padding:7px 5px;gap:4px}.cover-change svg,.cover-upload svg,.cover-download svg{width:16px;height:16px}.cover-lesson .cover-change,.cover-lesson .cover-upload,.cover-lesson .cover-download{font-size:11px;padding:6px 2px;gap:2px;min-height:34px}.cover-lesson .cover-change svg,.cover-lesson .cover-upload svg,.cover-lesson .cover-download svg{width:13px;height:13px}}
 
 
 /* ===== وضع الترتيب (نفس شكل جوجل، بألوان الأدمن) ===== */
@@ -4171,6 +4172,57 @@ function autoDesignEmptyCovers(){
  }
  step();
 }
+function coverDownloadName(title,ext){
+ var n=String(title||"غلاف").replace(/[\\/:*?"<>|]+/g," ").replace(/\s+/g," ").trim().slice(0,80).trim();
+ return (n||"غلاف")+"."+ext;
+}
+function downloadCover(c,btn){
+ if(btn.disabled)return;
+ btn.disabled=true;
+ function done(){btn.disabled=false}
+ function currentCover(){
+  try{expandCoverRefs()}catch(e){}
+  return liveCoverOf(c)||coverOf({cover:c.current});
+ }
+ function waitForCover(tries){
+  var cov=currentCover();
+  if(cov)return Promise.resolve(cov);
+  if(tries<=0)return Promise.resolve("");
+  if(!_coverAutoRunning){
+   if(_coverAutoTried[coverCtxKey(c)])return Promise.resolve("");
+   autoDesignEmptyCovers();
+   if(!_coverAutoRunning)return Promise.resolve(currentCover());
+  }
+  return new Promise(function(r){setTimeout(r,200)}).then(function(){return waitForCover(tries-1)});
+ }
+ setCoversMsg("بجهز الغلاف للتنزيل...","");
+ waitForCover(600).then(function(cov){
+  if(cov)return cov;
+  /* التصميم التلقائي ما كملش قبل كده: صمّمه دلوقتي من نفس الضغطة */
+  return autoCoverFor(c).then(function(){return currentCover()});
+ }).then(function(cov){
+  if(!cov)throw new Error("nocover");
+  var data=COVER_FILES[cov]||cov;
+  if(data.indexOf("data:image/")===0){
+   var mime=(data.match(/^data:(image\/[a-z]+);/)||[])[1]||"image/jpeg";
+   return{blob:new Blob([dataUrlBytes(data)],{type:mime}),ext:coverFileExt(data)};
+  }
+  return fetch(cov).then(function(r){
+   if(!r.ok)throw new Error("fetch");
+   return r.blob();
+  }).then(function(blob){
+   var ext=blob.type==="image/png"?"png":(blob.type==="image/webp"?"webp":"jpg");
+   return{blob:blob,ext:ext};
+  });
+ }).then(function(out){
+  saveBlob(coverDownloadName(c.title,out.ext),out.blob);
+  setCoversMsg("نزل الغلاف. ارفعه على Audius.","ok");
+  done();
+ }).catch(function(){
+  setCoversMsg("الغلاف ما نزلش. جرّب تاني.","err");
+  done();
+ });
+}
 function coverControl(c){
  COVER_TARGETS.push(c);
  var wrap=document.createElement("div");wrap.className="cover-control";
@@ -4181,7 +4233,11 @@ function coverControl(c){
  up.title="رفع صورة";up.setAttribute("aria-label","رفع صورة غلاف "+(c.title||""));
  up.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5"/><path d="M4 20h16"/></svg><span>رفع صورة</span>';
  up.onclick=function(){pickCoverImage(c)};
- actions.appendChild(up);wrap.appendChild(actions);
+ var dn=document.createElement("button");dn.type="button";dn.className="cover-download";
+ dn.title="تنزيل الغلاف";dn.setAttribute("aria-label","تنزيل غلاف "+(c.title||""));
+ dn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/></svg><span>تنزيل الغلاف</span>';
+ dn.onclick=function(){downloadCover(c,dn)};
+ actions.appendChild(up);actions.appendChild(dn);wrap.appendChild(actions);
  return wrap;
 }
 function coverDescOfItems(items){
