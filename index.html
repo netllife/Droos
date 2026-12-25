@@ -2362,11 +2362,21 @@ function fillProviderMeta(it,titleEl,descEl,kindEl){
   if(kindEl){kindEl.textContent=pr.kind==="audio"?"صوتي":"فيديو";kindEl.hidden=false}
  });
 }
+var DESKTOP_COVER_PRIORITY=0;
+function isDesktopCoverView(){return !!(window.matchMedia&&window.matchMedia("(min-width:701px)").matches)}
+function resetDesktopCoverPriority(){DESKTOP_COVER_PRIORITY=isDesktopCoverView()?6:0}
+function boostDesktopCoverPriority(n){if(isDesktopCoverView())DESKTOP_COVER_PRIORITY=Math.max(DESKTOP_COVER_PRIORITY,n||4)}
 function coverEl(src,cls,label){
  var box=el("div",cls),c=coverOf({cover:src});
  if(c){
-  var img=document.createElement("img");img.src=c;img.alt=label||"";img.loading="lazy";img.decoding="async";
+  var img=document.createElement("img");img.alt=label||"";img.decoding="async";
+  if(isDesktopCoverView()){
+   img.width=1280;img.height=720;
+   if(DESKTOP_COVER_PRIORITY>0){DESKTOP_COVER_PRIORITY--;img.loading="eager";img.fetchPriority="high";img.setAttribute("fetchpriority","high")}
+   else{img.loading="lazy";img.fetchPriority="low";img.setAttribute("fetchpriority","low")}
+  }else img.loading="lazy";
   img.onerror=function(){img.remove()};
+  img.src=c;
   box.appendChild(img);
  }
  return box;
@@ -2906,6 +2916,7 @@ function appendCardsBatched(container,arr,batch){
  /* رسم على دفعات: أول دفعة بس، وزر «عرض المزيد» لباقي النتائج */
  var shown=0;
  function more(){
+  if(shown>0)boostDesktopCoverPriority(4);
   var end=Math.min(arr.length,shown+batch);
   for(var i=shown;i<end;i++){arr[i].showGrp=true;container.appendChild(cardEl(arr[i]))}
   shown=end;
@@ -2975,7 +2986,7 @@ function renderSection(sec){
   if(noGrp||GRPS_OPEN)buildGrpCards();
   s._buildGrpCards=buildGrpCards;
   body.appendChild(ul);s.appendChild(body);
-  function toggle(){s.classList.toggle("closed");if(!s.classList.contains("closed"))buildGrpCards();syncFoldBtn()}
+  function toggle(){s.classList.toggle("closed");if(!s.classList.contains("closed")){boostDesktopCoverPriority(4);buildGrpCards()}syncFoldBtn()}
   if(h){
    h.addEventListener("click",toggle);
    h.addEventListener("keydown",function(ev){if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();toggle()}});
@@ -3565,7 +3576,7 @@ function render(){
  if(st)restoreScrollState(st);
 }
 function syncFavSide(){}
-function renderPage(){wireAccount();syncFavSide();setTimeout(syncFoldBtn,0);
+function renderPage(){resetDesktopCoverPriority();wireAccount();syncFavSide();setTimeout(syncFoldBtn,0);
  if(CUR!=="cert"||Q)leaveCertRenamePause();
  ttl.style.display="";
  home.textContent="";list.textContent="";
