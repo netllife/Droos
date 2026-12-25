@@ -2143,6 +2143,68 @@ function pruneEmpty(data){
  }
  return data;
 }
+
+/* التاريخ الهجري بشكله الثابت: ١٥ ربيع الأول ١٤٤٨هـ. أي تاريخ قديم
+   في العنوان أو الوصف يتنقل لخانة التاريخ تلقائيًا ويتشال من مكانه */
+var HIJRI_MONTHS=["محرم","صفر","ربيع الأول","ربيع الآخر","جمادى الأولى","جمادى الآخرة","رجب","شعبان","رمضان","شوال","ذو القعدة","ذو الحجة"];
+function arDigits(s){return String(s==null?"":s).replace(/[0-9]/g,function(c){return "٠١٢٣٤٥٦٧٨٩"[+c]})}
+function westDigits(s){return String(s==null?"":s).replace(/[٠-٩]/g,function(c){return "٠١٢٣٤٥٦٧٨٩".indexOf(c)})}
+function canonHijriMonth(m){
+ m=String(m||"").replace(/\s+/g," ").trim();
+ var map={"ربيع الاخر":"ربيع الآخر","ربيع الثاني":"ربيع الآخر","جمادى الاخره":"جمادى الآخرة","جمادى الثانية":"جمادى الآخرة","جمادى الثانيه":"جمادى الآخرة","ذي القعدة":"ذو القعدة","ذي الحجة":"ذو الحجة"};
+ return map[m]||m;
+}
+var HIJRI_DATE_RE=/([٠-٩0-9]{1,2})\s*(?:من\s*)?(محرم|صفر|ربيع\s*الأول|ربيع\s*الآخر|ربيع\s*الاخر|ربيع\s*الثاني|جمادى\s*الأولى|جمادى\s*الآخرة|جمادى\s*الاخره|جمادى\s*الثانية|جمادى\s*الثانيه|رجب|شعبان|رمضان|شوال|ذو\s*القعدة|ذي\s*القعدة|ذو\s*الحجة|ذي\s*الحجة)\s*([٠-٩0-9]{3,4})\s*(?:هـ|هجرية|هجري|ه(?![\u0600-\u06FF]))?/;
+var HIJRI_NUM_RE=/([٠-٩0-9]{1,2})\s*[\/\-.]\s*([٠-٩0-9]{1,2})\s*[\/\-.]\s*([٠-٩0-9]{3,4})\s*(?:هـ|هجرية|هجري)/;
+function formatHijri(day,month,year){
+ var d=parseInt(westDigits(day),10),y=parseInt(westDigits(year),10);
+ if(!d||d>31||!y)return "";
+ return arDigits(d)+" "+canonHijriMonth(month)+" "+arDigits(y)+"هـ";
+}
+function extractHijriDate(t){
+ var s=String(t||""),m=s.match(HIJRI_DATE_RE),date="";
+ if(m)date=formatHijri(m[1],m[2],m[3]);
+ else{
+  m=s.match(HIJRI_NUM_RE);
+  if(m){var mo=parseInt(westDigits(m[2]),10);if(mo>=1&&mo<=12)date=formatHijri(m[1],HIJRI_MONTHS[mo-1],m[3])}
+ }
+ if(!m||!date)return {text:s.trim(),date:""};
+ var text=(s.slice(0,m.index)+" "+s.slice(m.index+m[0].length))
+  .replace(/\s+/g," ").replace(/^[\s،,:؛\-–—|]+|[\s،,:؛\-–—|]+$/g,"").trim();
+ return {text:text,date:date};
+}
+function normalizeHijriDate(t){
+ var s=String(t||"").trim();if(!s)return "";
+ var x=extractHijriDate(s);
+ return x.date||s;
+}
+function migrateItemDate(it){
+ if(!it)return it;
+ var found="";
+ if(it.d){
+  var xd=extractHijriDate(it.d);
+  if(xd.date){found=xd.date;it.d=xd.date;
+   if(xd.text&&!/^(يوم\s*)?(السبت|الأحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الخميس|الجمعة)$/.test(xd.text)){
+    it.p=(it.p||[]);if(it.p.indexOf(xd.text)<0)it.p.push(xd.text);
+   }
+  }else it.d=String(it.d).trim();
+ }
+ function take(text){
+  var x=extractHijriDate(text);
+  if(!x.date)return text;
+  if(!found){found=x.date;it.d=x.date;return x.text}
+  if(x.date===found)return x.text;
+  return text;
+ }
+ if(it.t)it.t=take(it.t);
+ if(Array.isArray(it.p)){
+  it.p=it.p.map(take).filter(function(x){return String(x||"").trim()});
+  if(!it.p.length)delete it.p;
+ }
+ if(it.v)it.v=take(it.v);
+ return it;
+}
+
 function clean(d){
  var out=[];
  (Array.isArray(d)?d:[]).forEach(function(s){
@@ -2162,6 +2224,7 @@ function clean(d){
     if(i.k==="audio"||i.k==="video")it.k=i.k;
     if(i.pid)it.pid=String(i.pid);
     if(coverOf(i)){it.cover=coverOf(i);it.coverTs=coverTsOf(i)}
+    migrateItemDate(it);
     grp.items.push(it);
    });
    if(grp.items.length)sec.groups.push(grp);
