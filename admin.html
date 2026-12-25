@@ -235,13 +235,9 @@ input,select,textarea{font-weight:500}
 .cover-tile{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;overflow:hidden;background:#d9d9d9;color:#777;display:grid;place-items:center;padding:0;font:inherit;transition:aspect-ratio .25s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}
 .cover-tile.square{aspect-ratio:1/1}
 .cover-stage.pressing .cover-tile{outline:3px solid var(--gold);outline-offset:2px}
-.cover-flip{position:absolute;right:8px;top:50%;transform:translateY(-50%);z-index:3;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gold);background:rgba(255,250,240,.94);color:var(--head);display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 3px 10px rgba(92,58,27,.22)}
+.cover-flip{flex:none;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--gold);background:#fffaf0;color:var(--head);display:grid;place-items:center;padding:0;cursor:pointer}
 .cover-flip svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .cover-flip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.cover-mode{position:absolute;left:8px;bottom:8px;z-index:3;background:rgba(255,250,240,.94);color:var(--head);border:1.5px solid var(--gold);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;line-height:1.5;pointer-events:none}
-.cover-dots{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);z-index:3;display:flex;gap:5px;pointer-events:none;direction:ltr}
-.cover-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,250,240,.65);border:1px solid rgba(92,58,27,.35)}
-.cover-dots i.on{background:var(--gold)}
 .cover-tile img{width:100%;height:100%;object-fit:cover;display:block}
 .cover-tile svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cover-tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -249,8 +245,8 @@ input,select,textarea{font-weight:500}
 @media(min-width:701px){.covers-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.covers-head{align-items:center}.covers-grp-head .cover-tile{width:128px}}
 .cover-control{min-width:0}
-.cover-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
-.cover-change,.cover-upload{flex:1 1 92px;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--gold);border-radius:999px;padding:7px 8px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;min-height:38px;white-space:nowrap}
+.cover-actions{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:7px}
+.cover-change,.cover-upload{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--gold);border-radius:999px;padding:7px 8px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;min-height:38px;white-space:nowrap}
 .cover-change{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep)}
 .cover-upload{background:#fffaf0;color:var(--head)}
 .cover-change svg,.cover-upload svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -2878,7 +2874,7 @@ function coverIdentity(ctx){
  var shadeVar=(h>>>20)%3;
  function shadePal(pal,amt){if(!amt)return pal;var c={};Object.keys(pal).forEach(function(k){c[k]=pal[k]});c.bg=[mixHex(pal.bg[0],pal.accent,amt),mixHex(pal.bg[1],pal.accent,amt*.7)];c.sil=mixHex(pal.sil,pal.accent,amt);return c}
  return {
-  key:key,family:family,shadeVar:shadeVar,
+  key:key,family:family,shadeVar:shadeVar,shade:(h>>>7)%2,
   dark:shadePal(COVER_PALETTES[family*2],shadeVar*.07),light:shadePal(COVER_PALETTES[family*2+1],shadeVar*.07),
   side:((h>>>4)%2)?"L":"R",
   nameStyle:(h>>>6)%6,
@@ -4076,19 +4072,19 @@ function renderAutoCover(ctxInfo,templateIdx,wantFull,shapeOffset,opts){
   var topic=coverTopic(ctxInfo),cat=topic.cat;
   var tp=Object.assign({},COVER_TEMPLATES[templateIdx%COVER_TEMPLATES.length]);tp._idx=templateIdx;
   var idn=coverIdentity(ctxInfo);
-  var shade=(coverHash(ctxInfo.title||"")+(shapeOffset||0))%2;
-  tp.palette=opts.palette||(shade?idn.light:idn.dark);
+  tp.palette=opts.palette||(idn.shade?idn.light:idn.dark);
   tp.side=opts.side||idn.side;tp.nameStyle=(typeof opts.nameStyle==="number")?opts.nameStyle:idn.nameStyle;
   tp.fontPair=opts.fontPair||(tp.modern?idn.modernPair:idn.classicPair);
   tp.titleFont=tp.fontPair.title;tp.subFont=tp.fontPair.sub;tp.nameFont=tp.fontPair.sub;
   drawScene(ctx,tp,W,H,tp.side);
-  var _researchSeed=(ctxInfo.title||"")+"|"+idn.key;
-  tp._researchStyle=(typeof ctxInfo._researchStyle==="number")?ctxInfo._researchStyle:(coverHash(_researchSeed+"|research")>>>6)%10;
-  tp._researchName=(coverHash(_researchSeed+"|researchName")>>>3)%2;
-  drawCoverResearch(ctx,tp,W,H,_researchSeed,tp._researchStyle);
+  var _researchSeed=opts.seed||((ctxInfo.title||"")+"|"+idn.key);
+  tp._researchStyle=(typeof opts.researchStyle==="number")?opts.researchStyle:((typeof ctxInfo._researchStyle==="number")?ctxInfo._researchStyle:(coverHash(_researchSeed+"|research")>>>6)%10);
+  tp._researchName=(typeof opts.researchName==="number")?opts.researchName:(coverHash(_researchSeed+"|researchName")>>>3)%2;
+  if(!opts.noEffects&&tp._researchStyle>=0)drawCoverResearch(ctx,tp,W,H,_researchSeed,tp._researchStyle);
   /* تنويع الملحقات دون ازدحام: الماندالا تنضم أو تحل محل التوهج/التحابيش
      بحسب الدرس، فلا تتكدس كل الملحقات في غلاف واحد */
-  var _fxSeed=(ctxInfo.title||"")+"|"+idn.key,_fxMix=coverHash(_fxSeed+"|fxmix")%6;
+  var _fxSeed=opts.seed||((ctxInfo.title||"")+"|"+idn.key),_fxMix=(typeof opts.fxMix==="number")?opts.fxMix:coverHash(_fxSeed+"|fxmix")%6;
+  if(!opts.noEffects){
   drawCoverParticles(ctx,tp,W,H,_fxSeed);
   if(tp._researchStyle===0||tp._researchStyle===1||tp._researchStyle===2||tp._researchStyle===6){
    /* القوس/المشربية هيكل الغلاف، فلا ماندالا ولا زخرفة خطية فوقها */
@@ -4101,9 +4097,10 @@ function renderAutoCover(ctxInfo,templateIdx,wantFull,shapeOffset,opts){
   else if(_fxMix===3){drawCoverLensFlare(ctx,tp,W,H,_fxSeed);drawCoverTahabish(ctx,tp,W,H,_fxSeed)}
   else if(_fxMix===4){drawCoverCalligraphy(ctx,tp,W,H,_fxSeed)}
   else{drawCoverCalligraphy(ctx,tp,W,H,_fxSeed);drawCoverMandala(ctx,tp,W,H,_fxSeed)}
-  drawCoverPerson(ctx,img,tp,W,H);
+  }
+  if(!opts.noPerson)drawCoverPerson(ctx,img,tp,W,H);
   var textArea=coverTextArea(tp.side),textX=textArea.x,textW=textArea.w;
-  var coverShape=pickCoverShape(topic,tp,ctxInfo,shapeOffset||0);
+  var coverShape=opts.noShape?null:(opts.shape||pickCoverShape(topic,tp,ctxInfo,shapeOffset||0));
   if(coverShape&&tp.modern){
    var icx=tp.side==="R"?122:1158,icc=coverColors(tp);
    ctx.save();ctx.fillStyle=hexA(tp.palette.accent,icc.light?.30:.24);
@@ -4111,8 +4108,10 @@ function renderAutoCover(ctxInfo,templateIdx,wantFull,shapeOffset,opts){
    ctx.strokeStyle=hexA(tp.palette.accent,.85);ctx.lineWidth=2.5;rr(ctx,icx-58,124-46,116,92,46);ctx.stroke();ctx.restore();
    drawCoverShape(ctx,coverShape,icx,124,46,tp);
   }else if(coverShape)drawCoverShape(ctx,coverShape,tp.side==="R"?122:1158,124,54,tp);
-  drawCoverTitle(ctx,tp,ctxInfo.title,textX,textW);
-  drawCoverName(ctx,tp,tp.side);
+  if(!opts.noText){
+   drawCoverTitle(ctx,tp,ctxInfo.title,textX,textW);
+   drawCoverName(ctx,tp,tp.side);
+  }
   if(opts.returnCanvas)return canvas;
   if(wantFull)return canvas.toDataURL("image/png");
   /* الغلاف الجديد يُحفظ بمقاس رسمه الكامل 1280×720 حتى يبان حادًا
@@ -4123,14 +4122,9 @@ function renderAutoCover(ctxInfo,templateIdx,wantFull,shapeOffset,opts){
  });
 }
 function coverCtxKey(c){return c.kind+":"+(c.secName||"")+"|"+(c.grpName||"")+"|"+(c.title||"")}
-function autoCoverFor(c,advance){
- var ord=coverTemplateOrder(c),key=coverCtxKey(c);
- var off=COVER_TEMPLATE_OFFSET[key]||0;
- if(advance)off=(off+1)%ord.order.length;
- COVER_TEMPLATE_OFFSET[key]=off;
- var idx=ord.order[off%ord.order.length];
+function autoCoverFor(c){
  setCoversMsg("بصمم الغلاف...","");
- return renderAutoCover(c,idx,false,off).then(function(data){
+ return renderNewAutoCover(c).then(function(data){
   saveCover(c.kind,c.sec,c.grp,c.it,c.secName,c.grpName,data);
  }).catch(function(){setCoversMsg("التصميم ما كملش. جرّب تاني.","err")});
 }
@@ -4170,8 +4164,7 @@ function autoDesignEmptyCovers(){
   var c=empties[idx++];
   if(liveCoverOf(c)){step();return}
   _coverAutoTried[coverCtxKey(c)]=1;
-  var ord=coverTemplateOrder(c),key=coverCtxKey(c),off=COVER_TEMPLATE_OFFSET[key]||0;
-  renderAutoCover(c,ord.order[off%ord.order.length],false,off).then(function(data){
+  renderNewAutoCover(c).then(function(data){
    if(!liveCoverOf(c)){
     saveCover(c.kind,c.sec,c.grp,c.it,c.secName,c.grpName,data,{noRender:true,noMsg:true,noLog:true});
     done++;
@@ -4241,18 +4234,17 @@ function squareTemplateFor(c,templateIdx,shapeOffset,overrides){
  overrides=overrides||{};
  var tp=Object.assign({},COVER_TEMPLATES[templateIdx%COVER_TEMPLATES.length]);tp._idx=templateIdx;
  var idn=coverIdentity(c);
- var shade=(coverHash(c.title||"")+(shapeOffset||0))%2;
  /* لون الغلاف المخزن وخطوطه هما الأصل: لو استخرجناهما من صورته
     نفسها يقدَّمان على هوية السياق الحالية، فلا يظهر غلاف بلون غيره */
- tp.palette=overrides.palette||(shade?idn.light:idn.dark);
+ tp.palette=overrides.palette||(idn.shade?idn.light:idn.dark);
  tp.side=overrides.side||idn.side;
  tp.nameStyle=(typeof overrides.nameStyle==="number")?overrides.nameStyle:idn.nameStyle;
  tp.fontPair=overrides.fontPair||(tp.modern?idn.modernPair:idn.classicPair);
  tp.titleFont=tp.fontPair.title;tp.subFont=tp.fontPair.sub;tp.nameFont=tp.fontPair.sub;
  /* نفس ستايل البحث والاسم بتاع الغلاف الأصلي بالضبط، الشكل هو هو */
- var _seed=(c.title||"")+"|"+idn.key;
- tp._researchStyle=(typeof c._researchStyle==="number")?c._researchStyle:(coverHash(_seed+"|research")>>>6)%10;
- tp._researchName=(coverHash(_seed+"|researchName")>>>3)%2;
+ var _seed=overrides.seed||((c.title||"")+"|"+idn.key);
+ tp._researchStyle=(typeof overrides.researchStyle==="number")?overrides.researchStyle:((typeof c._researchStyle==="number")?c._researchStyle:(coverHash(_seed+"|research")>>>6)%10);
+ tp._researchName=(typeof overrides.researchName==="number")?overrides.researchName:(coverHash(_seed+"|researchName")>>>3)%2;
  return tp;
 }
 function drawSquareTitle(ctx,tp,title){
@@ -4661,6 +4653,228 @@ function squareCoverBlob(c,cov){
   });
  });
 }
+/* هوية القسم/المجموعة ثابتة: أي غلاف جديد يرث لون وخطوط ومشهد
+   وستايل اسم وأيقونة أغلفة قسمه/مجموعته الموجودة بالضبط، في العرضي
+   والمربع معًا. الأغلفة اليدوية والمخزنة لا تُمس أبدًا؛ نقرأ صورة
+   مرجعية منها فقط لاستخراج هويتها. وإن لم يوجد غلاف مرجعي بعد،
+   فالهوية كلها من اسم القسم/المجموعة وحده، لا من عنوان الدرس،
+   فيطلع أول درس وباقي دروس القسم بالشكل نفسه. */
+function identityCoverProfile(c){
+ var idn=coverIdentity(c);
+ var base={kind:c.kind,sec:c.sec,grp:c.grp,it:null,
+  secName:c.secName||"",grpName:c.grpName||"",
+  title:(c.grpName&&coverNorm(c.grpName)!==coverNorm(c.secName||""))?c.grpName:(c.secName||c.title||""),
+  desc:""};
+ var ord=coverTemplateOrder(base),idx=ord.order[0];
+ var tp=COVER_TEMPLATES[idx];
+ var seed="identity-profile|"+idn.key;
+ return {idx:idx,diff:0,overrides:{
+  palette:idn.shade?idn.light:idn.dark,
+  fontPair:tp.modern?idn.modernPair:idn.classicPair,
+  side:idn.side,nameStyle:idn.nameStyle,
+  shape:pickCoverShape(coverTopic(base),tp,base,0),
+  researchStyle:(coverHash(seed+"|research")>>>6)%10,
+  researchName:(coverHash(seed+"|researchName")>>>3)%2,
+  fxMix:coverHash(seed+"|fxmix")%6,seed:seed}};
+}
+function coverReferenceCandidates(c){
+ if(!c||c.kind==="sec")return [];
+ var sec=c.sec||secByName(c.secName||"");
+ var out=[],seen={};
+ function add(ctx,cover){
+  cover=coverOf({cover:cover});
+  if(!cover)return;
+  var k=cover+"|"+(ctx.title||"")+"|"+(ctx.secName||"")+"|"+(ctx.grpName||"");
+  if(seen[k])return;seen[k]=1;
+  out.push({ctx:ctx,cover:cover});
+ }
+ function itemCtx(s,g,it){
+  return {kind:"item",sec:s,grp:g,it:it,secName:s?s.name:(c.secName||""),
+   grpName:g?g.g:(c.grpName||""),title:it.t||(it.p&&it.p[0])||it.u||"",
+   desc:((it.p||[]).join(" "))};
+ }
+ function grpCtx(s,g){
+  return {kind:"grp",sec:s,grp:g,it:null,secName:s?s.name:(c.secName||""),
+   grpName:g?g.g:"",title:g?g.g:"",desc:g?coverDescOfItems(g.items):""};
+ }
+ function secCtx(s){
+  return {kind:"sec",sec:s,grp:null,it:null,secName:s?s.name:(c.secName||""),
+   grpName:"",title:s?s.name:(c.secName||""),
+   desc:s?coverDescOfItems([].concat.apply([],(s.groups||[]).map(function(g){return g.items||[]}))):""};
+ }
+ function pending(kind,secName,grpName){
+  var p=PENDING_COVERS[pendingCoverKey(kind,secName,grpName)];
+  return p?coverOf(p):"";
+ }
+ if(c.kind==="item"){
+  if(c.grp&&sec&&!isNoGrp(sec,c.grp))add(grpCtx(sec,c.grp),coverOf(c.grp));
+  if(c.grp)(c.grp.items||[]).forEach(function(it){
+   if(it!==c.it)add(itemCtx(sec,c.grp,it),coverOf(it));
+  });
+  if(sec)add(secCtx(sec),coverOf(sec));
+  else add(secCtx(null),pending("sec",c.secName,""));
+  if(sec)(sec.groups||[]).forEach(function(g){
+   if(g!==c.grp&&!isNoGrp(sec,g))add(grpCtx(sec,g),coverOf(g));
+   (g.items||[]).forEach(function(it){
+    if(it!==c.it)add(itemCtx(sec,g,it),coverOf(it));
+   });
+  });
+ }else if(c.kind==="grp"){
+  if(sec)add(secCtx(sec),coverOf(sec));
+  else add(secCtx(null),pending("sec",c.secName,""));
+  if(sec)(sec.groups||[]).forEach(function(g){
+   if(g!==c.grp&&!isNoGrp(sec,g))add(grpCtx(sec,g),coverOf(g));
+   (g.items||[]).forEach(function(it){add(itemCtx(sec,g,it),coverOf(it))});
+  });
+ }
+ return out;
+}
+var _coverProfileCache={};
+function matchCoverProfile(ref,img){
+ var palette=sampledCoverPalette(img);
+ var cacheKey=ref.cover+"|"+(ref.ctx.title||"")+"|"+(ref.ctx.secName||"")+"|"+(ref.ctx.grpName||"");
+ if(_coverProfileCache[cacheKey])return Promise.resolve(_coverProfileCache[cacheKey]);
+ var storeKey="droos-cover-profile:"+cacheKey;
+ try{
+  var saved=JSON.parse(localStorage.getItem(storeKey)||"null");
+  if(saved&&saved.fontPair&&saved.palette){
+   var cached={idx:saved.idx||0,diff:saved.diff||0,overrides:{
+    palette:saved.palette,fontPair:saved.fontPair,side:saved.side,
+    nameStyle:saved.nameStyle,shape:saved.shapeId?coverShapeById(saved.shapeId):null,
+    researchStyle:saved.researchStyle,researchName:saved.researchName,
+    fxMix:saved.fxMix,seed:saved.seed}};
+   _coverProfileCache[cacheKey]=cached;
+   return Promise.resolve(cached);
+  }
+ }catch(e){}
+ var idn=coverIdentity(ref.ctx);
+ var seed=(ref.ctx.title||"")+"|"+idn.key;
+ function search(list,fn){
+  var best=null,i=0;
+  function step(){
+   if(i>=list.length)return Promise.resolve(best);
+   var item=list[i++];
+   return fn(item).then(function(d){
+    if(!best||d<best.diff)best={item:item,diff:d};
+    return step();
+   });
+  }
+  return step();
+ }
+ function cand(idx,overrides,full){
+  var tp=COVER_TEMPLATES[idx];
+  var o={scale:full?.1:.07,returnCanvas:true,palette:palette,seed:seed,
+   side:idn.side,nameStyle:idn.nameStyle,
+   fontPair:tp.modern?idn.modernPair:idn.classicPair};
+  if(!full){o.noEffects=true;o.noShape=true}
+  Object.assign(o,overrides||{});
+  return renderAutoCover(ref.ctx,idx,true,0,o).then(function(canvas){
+   return coverImageDiff(img,canvas);
+  });
+ }
+ function attachShape(overrides,idx){
+  var tp=squareTemplateFor(ref.ctx,idx,0,overrides);
+  var iw=img.naturalWidth,ih=img.naturalHeight;
+  var sx=(overrides.side==="R")?0:iw*.80,sy=0,sw=iw*.20,sh2=ih*.30;
+  var crop=document.createElement("canvas");crop.width=128;crop.height=108;
+  crop.getContext("2d").drawImage(img,sx,sy,sw,sh2,0,0,128,108);
+  function goldMask(canvas){
+   var d=canvas.getContext("2d").getImageData(0,0,128,108).data,m=[];
+   for(var i=0;i<d.length;i+=4)
+    m.push((d[i]>140&&d[i+1]>100&&d[i+2]<150&&d[i]>d[i+2]+45)?1:0);
+   return m;
+  }
+  var cropMask=goldMask(crop),bestShape=null,bestShapeD=1e18;
+  COVER_SHAPES.forEach(function(sh){
+   var cc=document.createElement("canvas");cc.width=128;cc.height=108;
+   var cx2=cc.getContext("2d");
+   cx2.fillStyle=palette.bg[0];cx2.fillRect(0,0,128,108);
+   drawCoverShape(cx2,sh,(overrides.side==="R")?61:67,62,27,tp);
+   var m=goldMask(cc),diff=0;
+   for(var i=0;i<m.length;i++)if(m[i]!==cropMask[i])diff++;
+   if(diff<bestShapeD){bestShapeD=diff;bestShape=sh}
+  });
+  if(bestShape)overrides.shape=bestShape;
+  return bestShape;
+ }
+ var allIdx=COVER_TEMPLATES.map(function(tp,i){return i});
+ var tplScores=[];
+ return search(allIdx,function(idx){
+  return cand(idx,{noPerson:true,noText:true},false).then(function(d){
+   tplScores.push({idx:idx,diff:d});return d;
+  });
+ }).then(function(){
+  tplScores.sort(function(a,b){return a.diff-b.diff});
+  return search(tplScores.slice(0,10),function(x){return cand(x.idx,null,false)});
+ }).then(function(bestTpl){
+  var idx=bestTpl.item.idx,modern=!!COVER_TEMPLATES[idx].modern;
+  var pairs=modern?COVER_MODERN_PAIRS:COVER_FONT_PAIRS;
+  return search(pairs,function(pair){
+   return cand(idx,{fontPair:pair,noPerson:true},false);
+  }).then(function(bestFont){
+   var combos=[];
+   ["L","R"].forEach(function(side){
+    for(var ns=0;ns<6;ns++)combos.push({side:side,nameStyle:ns});
+   });
+   return search(combos,function(combo){
+    return cand(idx,{fontPair:bestFont.item,side:combo.side,nameStyle:combo.nameStyle},false);
+   }).then(function(bestSide){
+    var overrides={palette:palette,fontPair:bestFont.item,
+     side:bestSide.item.side,nameStyle:bestSide.item.nameStyle,seed:seed};
+    attachShape(overrides,idx);
+    var researchCombos=[{researchStyle:-1,researchName:0}];
+    for(var rs=0;rs<10;rs++){
+     researchCombos.push({researchStyle:rs,researchName:0});
+     if(rs===9)researchCombos.push({researchStyle:9,researchName:1});
+    }
+    return search(researchCombos,function(combo){
+     return cand(idx,Object.assign({},overrides,combo),true);
+    }).then(function(bestResearch){
+     overrides.researchStyle=bestResearch.item.researchStyle;
+     overrides.researchName=bestResearch.item.researchName;
+     return search([0,1,2,3,4,5],function(fxMix){
+      return cand(idx,Object.assign({},overrides,{fxMix:fxMix}),true);
+     }).then(function(bestFx){
+      overrides.fxMix=bestFx.item;
+      return cand(idx,overrides,true).then(function(diff){
+       var out={idx:idx,diff:diff,overrides:overrides};
+       _coverProfileCache[cacheKey]=out;
+       try{localStorage.setItem(storeKey,JSON.stringify({
+        idx:idx,diff:diff,palette:palette,fontPair:overrides.fontPair,
+        side:overrides.side,nameStyle:overrides.nameStyle,
+        shapeId:overrides.shape?overrides.shape.id:null,
+        researchStyle:overrides.researchStyle,researchName:overrides.researchName,
+        fxMix:overrides.fxMix,seed:seed}))}catch(e){}
+       return out;
+      });
+     });
+    });
+   });
+  });
+ });
+}
+function coverProfileForNew(c){
+ var refs=coverReferenceCandidates(c),i=0;
+ function next(){
+  if(i>=refs.length)return Promise.resolve(identityCoverProfile(c));
+  var ref=refs[i++];
+  return loadCoverImageEl(coverDisplaySrc(ref.cover)).then(function(img){
+   if(!img.naturalWidth||Math.abs(img.naturalWidth/img.naturalHeight-16/9)>.03)
+    throw new Error("not a wide cover");
+   return matchCoverProfile(ref,img);
+  }).then(function(profile){
+   /* مرجع يدوي بعيد عن كل تصميمات الأداة: ناخد لونه من صورته
+      وخطوطه وأيقونته بأقرب مطابقة، ولا نغيّر صورته نفسها */
+   return profile;
+  }).catch(function(){return next()});
+ }
+ return next();
+}
+function renderNewAutoCover(c){
+ return coverProfileForNew(c).then(function(profile){
+  return renderAutoCover(c,profile.idx,false,0,profile.overrides);
+ });
+}
 function currentCoverValue(c){
  try{expandCoverRefs()}catch(e){}
  return liveCoverOf(c)||coverOf({cover:c.current});
@@ -4702,24 +4916,21 @@ function coverControl(c){
  var stage=document.createElement("div");stage.className="cover-stage";
  var tile=coverTile(c.current,c.title);c._tile=tile;
  stage.appendChild(tile);
- var modeLabel=document.createElement("span");modeLabel.className="cover-mode";modeLabel.textContent="عرضي";
- var dots=document.createElement("span");dots.className="cover-dots";
- dots.innerHTML="<i class=\"on\"></i><i></i>";
  var flip=document.createElement("button");flip.type="button";flip.className="cover-flip";
  flip.title="تقليب المقاس";flip.setAttribute("aria-label","تقليب مقاس غلاف "+(c.title||""));
  flip.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h11l-3-3M17 16H6l3 3"/></svg>';
- stage.appendChild(modeLabel);stage.appendChild(dots);stage.appendChild(flip);
  wrap.appendChild(stage);
  var actions=document.createElement("div");actions.className="cover-actions";
  var up=document.createElement("button");up.type="button";up.className="cover-upload";
  up.title="رفع صورة";up.setAttribute("aria-label","رفع صورة غلاف "+(c.title||""));
  up.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7 10l5-5 5 5"/><path d="M4 20h16"/></svg><span>رفع صورة</span>';
  up.onclick=function(){pickCoverImage(c)};
- actions.appendChild(up);wrap.appendChild(actions);
+ actions.appendChild(flip);actions.appendChild(up);wrap.appendChild(actions);
 
- /* المقاسان في نفس المكان: العرضي للموقع والمربع، والزر الصغير في
-    منتصف الصورة على اليمين يقلّب بينهما. المربع يتولد أول مرة يُطلب
-    فقط حتى لا تثقل خانة الأغلفة، ويتخزن لهذا الغلاف في الجلسة */
+ /* المقاسان في نفس المكان: العرضي للموقع والمربع، وزر التقليب
+    الصغير تحت الصورة بره خلفيتها خالص يقلّب بينهما، ولا كلمة فوق
+    الصورة. المربع يتولد أول مرة يُطلب فقط حتى لا تثقل خانة الأغلفة،
+    ويتخزن لهذا الغلاف في الجلسة */
  var mode="wide",squareUrl="",squareBlob=null,squareFor="",busy=false;
  function tileImg(){
   var img=tile.querySelector("img");
@@ -4749,18 +4960,14 @@ function coverControl(c){
  function setMode(next){
   mode=next;
   tile.classList.toggle("square",mode==="square");
-  modeLabel.textContent=mode==="square"?"مربع":"عرضي";
-  dots.children[0].className=mode==="wide"?"on":"";
-  dots.children[1].className=mode==="square"?"on":"";
   if(mode==="wide"){showWide();return}
-  modeLabel.textContent="مربع...";
   ensureSquare().then(function(url){
    if(mode!=="square")return;
-   tileImg().src=url;modeLabel.textContent="مربع";
+   tileImg().src=url;
   }).catch(function(){
    if(mode!=="square")return;
    setMode("wide");
-   setCoversMsg("الغلاف المربع ما اتعملش. جرّب تاني.","err");
+   setCoversMsg("الغلاف ما اتعملش. جرّب تاني.","err");
   });
  }
  c._refreshCover=function(){
