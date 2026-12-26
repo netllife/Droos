@@ -63,13 +63,13 @@ textarea{min-height:88px;resize:vertical}
 .grp-block h4{font-size:15px;color:var(--brown);display:flex;gap:8px;align-items:baseline}
 .grp-block h4 small{font-size:13px;color:var(--soft);font-weight:400}
 .item{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
-.it-main{min-width:0;flex:1}
+.it-main{min-width:0;flex:1;align-self:center}
 .it-title{font-weight:700;color:var(--head);font-size:15px;word-break:break-word}
 .it-head{display:flex;gap:9px;align-items:flex-start;min-width:0}.it-head .it-title{flex:1;min-width:0}
-.it-num{flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#fff8ec;font-weight:800;font-size:15px;line-height:1;box-shadow:inset 0 0 0 2px var(--brown)}
+.it-num{flex:none;width:28px;height:28px;margin-top:1px;align-self:center;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:#fff8ec;font-weight:800;font-size:15px;line-height:1;box-shadow:inset 0 0 0 2px var(--brown)}
 .it-meta{font-size:13px;color:var(--soft);word-break:break-all}
 .it-actions{display:flex;gap:8px;flex:none}
-.it-actions .btn{padding:7px 14px;font-size:14px}
+.it-actions .btn{padding:7px 14px;font-size:14px} .item:has(.lesson-edit) .it-main{flex:1 1 100%;order:5;min-width:0}.lesson-edit{margin-top:12px;border:1.5px solid var(--gold);border-radius:16px;background:#fffaf0;padding:14px;min-width:0;width:100%;box-sizing:border-box}.lesson-edit-field{display:grid;gap:5px;margin-top:12px;min-width:0}.lesson-edit-field label{font-size:16px;font-weight:800;color:var(--head);line-height:1.6}.lesson-edit-field input,.lesson-edit-field textarea{box-sizing:border-box;width:100%;min-width:0;border:1.5px solid var(--gold);border-radius:12px;background:#fffefa;color:var(--head);font:inherit;font-size:17px;line-height:1.6;padding:14px 15px;min-height:56px}.lesson-edit-field textarea{min-height:118px;resize:vertical}.lesson-edit-field input[dir="ltr"]{direction:ltr;text-align:left;unicode-bidi:plaintext;font-size:15px}.lesson-edit-done{margin-top:12px;padding:11px 42px!important;font-size:16px!important}.lesson-edit-series{font-size:19px;font-weight:800;color:var(--head);line-height:1.6;margin:0 0 12px;text-align:right;word-break:break-word}
 .empty{color:var(--soft);font-size:14px}
 .filepick{display:grid;gap:10px;margin-top:10px}
 /* ---- الإضافة بالجملة ---- */
@@ -223,30 +223,17 @@ input,select,textarea{font-weight:500}
 .fld label,.arcrow label,.chk,.summary,.msg,.cs-btn,.cs-pick,.tr-all{font-family:'Hand Letters','Segoe UI',Tahoma,system-ui,sans-serif;font-weight:600;letter-spacing:normal}
 
 /* ===== الأغلفة ===== */
-.covers-sec{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:14px;background:#fffefa}
-.covers-head{display:flex;align-items:center;gap:14px}
-.covers-head .cover-tile{width:min(50vw,340px);flex:none}
-.covers-name{font-size:20px;font-weight:800;color:var(--head);overflow-wrap:anywhere;flex:1 1 120px;min-width:120px}
-.covers-grp{margin-top:16px}
-.covers-grp-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
-.covers-grp-head .cover-tile{width:150px;flex:none}
-.covers-grp-name{font-size:17px;font-weight:800;color:var(--head);overflow-wrap:anywhere}
-.covers-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
-.cover-lesson{min-width:0}
 .cover-stage{position:relative;width:100%}
 .cover-tile{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;overflow:hidden;background:#d9d9d9;color:#777;display:grid;place-items:center;padding:0;font:inherit;transition:aspect-ratio .25s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}
 .cover-tile.square{aspect-ratio:1/1}
-.cover-flip,.cover-edit,.cover-download,.cover-upload{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--gold);border-radius:999px;background:#fffaf0;color:var(--head);font:inherit;font-weight:800;font-size:12.5px;padding:7px 10px;min-height:36px;cursor:pointer;white-space:nowrap}
-.cover-flip svg,.cover-edit svg,.cover-download svg,.cover-upload svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.cover-flip:focus-visible,.cover-edit:focus-visible,.cover-download:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cover-flip,.cover-edit,.cover-upload,.cover-match{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--gold);border-radius:999px;background:#fffaf0;color:var(--head);font:inherit;font-weight:800;font-size:12.5px;padding:7px 10px;min-height:36px;cursor:pointer;white-space:nowrap}
+.cover-flip svg,.cover-edit svg,.cover-upload svg,.cover-match svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cover-flip:focus-visible,.cover-edit:focus-visible,.cover-upload:focus-visible,.cover-match:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .cover-edit[aria-expanded="true"]{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep)}
 .cover-tile img{width:100%;height:100%;object-fit:cover;display:block}
 .cover-tile svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .cover-tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.cover-lesson-name{font-weight:700;color:var(--head);line-height:1.6;margin-top:7px;overflow-wrap:anywhere}
-@media(min-width:701px){.covers-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:520px){.covers-head{align-items:center}.covers-grp-head .cover-tile{width:128px}}
-.cover-control{min-width:0}
+@media(max-width:520px){.cover-control{min-width:0}}
 .cover-text-fields{display:grid;gap:7px;margin-top:8px}
 .cover-text-fields[hidden]{display:none}
 .cover-done{justify-self:start;border:1.5px solid var(--gold);border-radius:999px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep);font:inherit;font-weight:800;font-size:14px;padding:7px 30px;cursor:pointer;min-height:38px}
@@ -259,17 +246,33 @@ input,select,textarea{font-weight:500}
 .cover-text-field input:focus,.cover-text-field textarea:focus{outline:3px solid var(--gold);outline-offset:1px}
 .cover-actions{display:none;flex-wrap:wrap;align-items:center;gap:7px;margin-top:7px}
 .covers-tools{margin-top:12px}
-#coversCard[data-cover-mode="flip"] .cover-actions,#coversCard[data-cover-mode="edit"] .cover-actions,#coversCard[data-cover-mode="download"] .cover-actions,#coversCard[data-cover-mode="upload"] .cover-actions{display:flex}
-#coversCard[data-cover-mode] .cover-actions>*{display:none}
-#coversCard[data-cover-mode="flip"] .cover-actions>.cover-flip,#coversCard[data-cover-mode="edit"] .cover-actions>.cover-edit,#coversCard[data-cover-mode="download"] .cover-actions>.cover-download,#coversCard[data-cover-mode="upload"] .cover-actions>.cover-upload{display:inline-flex}
+#listCard[data-cover-mode="flip"] .cover-actions,#listCard[data-cover-mode="edit"] .cover-actions,#listCard[data-cover-mode="upload"] .cover-actions,#listCard[data-cover-mode="match"] .cover-actions{display:flex}
+#listCard[data-cover-mode] .cover-actions>*{display:none}
+#listCard[data-cover-mode="flip"] .cover-actions>.cover-flip,#listCard[data-cover-mode="edit"] .cover-actions>.cover-edit,#listCard[data-cover-mode="upload"] .cover-actions>.cover-upload{display:inline-flex}
+#listCard[data-cover-mode="match"] .cover-actions>.cover-match{display:inline-flex}
+/* مطابقة الأغلفة: نفس خلفية وخط الأزرار المجاورة، والأيقونة مثلث فقط */
+.cover-match{flex:0 0 auto;width:max-content;max-width:calc(100vw - 44px)}
 .cover-change{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep)}
 .cover-upload{background:#fffaf0;color:var(--head)}
 .cover-upload:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.covers-head .cover-control{width:min(50vw,340px);flex:none}
-.covers-grp-head .cover-control{width:150px;flex:none}
-@media(max-width:520px){.covers-grp-head .cover-control{width:128px}}
+@media(max-width:520px){
 
 
+/* الغلاف جنب الدرس في قائمة الروابط نفسها، لا خانة لوحدها */
+.item>.cover-control{width:132px;flex:none}
+.sec-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.sec-head>h3{flex:1;min-width:140px;margin:0}
+.sec-head>.cover-control{width:168px;flex:none}
+.grp-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.grp-head>h4{flex:1;min-width:140px;margin:0}
+.grp-head>.cover-control{width:132px;flex:none}
+.item>.cover-control:has(.cover-text-fields:not([hidden])),.sec-head>.cover-control:has(.cover-text-fields:not([hidden])),.grp-head>.cover-control:has(.cover-text-fields:not([hidden])){flex:1 1 100%;order:5;width:auto}
+.item>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage,.sec-head>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage,.grp-head>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage{width:168px}
+.covers-tools{margin-top:8px}
+.sec-head:has(.cover-text-fields:not([hidden]))>h3,.grp-head:has(.cover-text-fields:not([hidden]))>h4{order:-1;flex:1 1 100%;width:100%;margin:0 0 2px}
+@media(max-width:520px){.item>.cover-control{width:112px}.sec-head>.cover-control{width:140px}.grp-head>.cover-control{width:112px}}
+
+}
 /* ===== وضع الترتيب (نفس شكل جوجل، بألوان الأدمن) ===== */
 #reorderWrap{text-align:right;margin-top:10px}
 .list-tools{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
@@ -396,7 +399,7 @@ input,select,textarea{font-weight:500}
       <div id="reorderWrap">
         <div class="list-tools">
         <button class="btn small ghost" type="button" id="btnReorder"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/></svg><span>ترتيب</span></button>
-        <button class="btn small ghost list-mode" type="button" id="btnModeRename" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>تغيير الاسم</span></button>
+        <button class="btn small ghost list-mode" type="button" id="btnModeRename" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>تعديل</span></button>
         <button class="btn small ghost list-mode" type="button" id="btnModeMove" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/></svg><span>نقل</span></button>
         <button class="btn small ghost list-mode" type="button" id="btnModeDelete" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/></svg><span>حذف</span></button>
         </div>
@@ -406,23 +409,18 @@ input,select,textarea{font-weight:500}
           <div id="reorderBox"></div>
         </div>
       </div>
+      <div class="list-tools covers-tools">
+        <button class="btn small ghost list-mode cover-mode" type="button" id="btnCoverModeFlip" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg><span>مقاسات الأغلفة</span></button>
+        <button class="btn small ghost list-mode cover-mode" type="button" id="btnCoverModeUpload" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>رفع صورة</span></button>
+        <button class="btn small ghost list-mode cover-mode" type="button" id="btnCoverModeMatch" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21.5 20h-19Z"/><path d="M9.2 15.2h5.6"/></svg><span>مطابقة الأغلفة</span></button>
+      </div>
       <input type="search" id="listSearch" placeholder="ابحث في الروابط..." autocomplete="off" style="width:100%;box-sizing:border-box;margin:10px 0">
       <div id="listBox"></div>
+      <div class="msg" id="coversMsg"></div>
     </div>
   </details>
 
 
-  <details class="card logcard" id="coversCard">
-    <summary><span>الأغلفة</span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-    <div class="list-tools covers-tools">
-      <button class="btn small ghost list-mode cover-mode" type="button" id="btnCoverModeFlip" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg><span>تبديل</span></button>
-      <button class="btn small ghost list-mode cover-mode" type="button" id="btnCoverModeEdit" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>تعديل</span></button>
-      <button class="btn small ghost list-mode cover-mode" type="button" id="btnCoverModeDownload" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>تنزيل</span></button>
-      <button class="btn small ghost list-mode cover-mode" type="button" id="btnCoverModeUpload" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>رفع صورة</span></button>
-    </div>
-    <div id="coversBox"></div>
-    <div class="msg" id="coversMsg"></div>
-  </details>
 
 
   <div class="savebar">
@@ -666,8 +664,8 @@ function externalizeCovers(){
 }
 function waitAutoCovers(){
  /* أي تنزيل يستنى تصميم أغلفة الدروس الجديدة والأغلفة الفاضية يخلص،
-    فالغلاف الجديد يدخل ZIP نفسه ولا يضيع، حتى لو خانة الأغلفة
-    ما اتفتحتش أصلًا ولا حد ضغط زر التعديل اللي تحت الغلاف */
+    فالغلاف الجديد يدخل ZIP نفسه ولا يضيع، حتى لو ما اتفتحتش
+    قائمة الروابط أصلًا ولا حد ضغط زر التعديل اللي تحت الغلاف */
  var queued=(typeof _newLessonCoverChain!=="undefined")?_newLessonCoverChain:Promise.resolve();
  return queued.catch(function(){}).then(function(){return new Promise(function(resolve){
   try{if(typeof renderCoversNow==="function")renderCoversNow()}catch(e){}
@@ -1019,7 +1017,7 @@ function render(){
  renderSections();
  if(typeof refreshQuickDest==="function")refreshQuickDest();
  renderList();
- renderCoversLazy();
+ renderCoversNow();
  $("count").textContent=countItems()?("("+countItems()+" رابط)"):"";
 }
 function renderSections(){
@@ -1227,8 +1225,9 @@ function renderList(){
  var _rb=$("btnReorder");if(_rb)_rb.style.display=(DATA.length&&!REORDER_OPEN)?"":"none";
  ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.style.display=(DATA.length&&!REORDER_OPEN)?"":"none"});
  var box=$("listBox");box.textContent="";
+ if(typeof COVER_TARGETS!=="undefined")COVER_TARGETS=[];
  var _lq=nrm(LIST_QUERY),_shown=0,_skipped=0;
- if(!DATA.length){var p=document.createElement("div");p.className="empty";p.textContent="مفيش روابط لسه. أضف أول رابط من الفورم اللي فوق.";box.appendChild(p);return}
+ if(!DATA.length&&!Object.keys(PENDING_NEW_SECS).length){var p=document.createElement("div");p.className="empty";p.textContent="مفيش روابط لسه. أضف أول رابط من الفورم اللي فوق.";box.appendChild(p);return}
  DATA.forEach(function(s,si){
   var sb=document.createElement("div");sb.className="sec-block";
   var h=document.createElement("h3");h.textContent=s.name;
@@ -1253,7 +1252,9 @@ function renderList(){
    inp.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()});
   }})(s);
   if(LIST_MODE==="rename")h.appendChild(sr);
-  sb.appendChild(h);
+  var secHead=document.createElement("div");secHead.className="sec-head";
+  secHead.appendChild(coverControl({kind:"sec",sec:s,grp:null,it:null,secName:s.name,grpName:"",title:s.name,desc:coverDescOfItems([].concat.apply([],(s.groups||[]).map(function(g){return g.items||[]}))),current:s.cover}));
+  secHead.appendChild(h);sb.appendChild(secHead);
   if(!s.groups.length){var e=document.createElement("div");e.className="empty";e.textContent="مفيش مجموعات في القسم ده.";sb.appendChild(e)}
   s.groups.forEach(function(g,gi){
    var gb=document.createElement("div");gb.className="grp-block";
@@ -1303,7 +1304,12 @@ function renderList(){
     setDirty(true);render();
     setMsg("تم حذف المجموعة. "+moveSaveMsg(),"ok");
    }})(s,g);
-   if(LIST_MODE==="delete")gh.appendChild(dg);gb.appendChild(gh);
+   if(LIST_MODE==="delete")gh.appendChild(dg);
+   if(isNoGrp(s,g)){gb.appendChild(gh)}else{
+    var grpHead=document.createElement("div");grpHead.className="grp-head";
+    grpHead.appendChild(coverControl({kind:"grp",sec:s,grp:g,it:null,secName:s.name,grpName:g.g,title:g.g,desc:coverDescOfItems(g.items),current:g.cover}));
+    grpHead.appendChild(gh);gb.appendChild(grpHead);
+   }
    g.items.forEach(function(it,ii){
     if(_lq&&nrm((it.t||"")+" "+it.u+" "+s.name+" "+g.g).indexOf(_lq)<0)return;
     if(_shown>=LIST_LIMIT){_skipped++;return}
@@ -1313,9 +1319,9 @@ function renderList(){
     var head=document.createElement("div");head.className="it-head";
     var num=document.createElement("span");num.className="it-num";num.textContent=arNum(ii+1);num.setAttribute("aria-label","الدرس رقم "+arNum(ii+1));
     var t=document.createElement("div");t.className="it-title";
-    t.textContent=it.t||(it.p&&it.p[0])||it.u;head.appendChild(num);head.appendChild(t);main.appendChild(head);
-    var meta=document.createElement("div");meta.className="it-meta";
-    meta.textContent=((it.k==="audio"?"صوت":it.k==="video"?"فيديو":"")+(it.k?" — ":"")+(it.d||"")+" — "+it.u);main.appendChild(meta);
+    t.textContent=it.t||(it.p&&it.p[0])||"بدون عنوان";head.appendChild(t);main.appendChild(head);
+    row.appendChild(num);
+    row.appendChild(coverControl({kind:"item",sec:s,grp:g,it:it,secName:s.name,grpName:g.g,title:it.t||(it.p&&it.p[0])||"بدون عنوان",desc:((it.p||[]).join(" ")),date:it.d||"",current:it.cover}));
     row.appendChild(main);
     if(LIST_MODE){
      var acts=document.createElement("div");acts.className="it-actions";
@@ -1323,37 +1329,67 @@ function renderList(){
       var br=document.createElement("button");br.type="button";br.className="btn small ghost";
       br.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
       br.setAttribute("aria-label","تغيير اسم الدرس");
-      br.onclick=(function(item,titleEl,sec,grp){return function(){
-       var wrap=document.createElement("div");
-       wrap.style.cssText="display:grid;gap:7px;width:min(360px,78vw)";
+      br.onclick=(function(item,mainEl,sec,grp){return function(){
+       var oldEditor=mainEl.querySelector(".lesson-edit");
+       if(oldEditor){oldEditor.remove();br.setAttribute("aria-expanded","false");return}
+       br.setAttribute("aria-expanded","true");
+       var wrap=document.createElement("div");wrap.className="lesson-edit";
+       var seriesName=document.createElement("div");seriesName.className="lesson-edit-series";seriesName.textContent=isNoGrp(sec,grp)?sec.name:grp.g;wrap.appendChild(seriesName);
        var inp=document.createElement("input");inp.type="text";inp.value=item.t||"";
        inp.placeholder="عنوان الدرس";inp.setAttribute("aria-label","عنوان الدرس");
-       inp.style.cssText="font-size:14px;padding:6px 10px;width:100%;box-sizing:border-box;font-family:inherit";
-       var dinp=document.createElement("textarea");dinp.rows=2;dinp.value=((item.p||[]).join("\n"));
+       var dinp=document.createElement("textarea");dinp.rows=3;dinp.value=((item.p||[]).join("\n"));
        dinp.placeholder="وصف الدرس";dinp.setAttribute("aria-label","وصف الدرس");
-       dinp.style.cssText="font-size:14px;padding:6px 10px;width:100%;box-sizing:border-box;font-family:inherit;resize:vertical";
        var dateInp=document.createElement("input");dateInp.type="text";dateInp.value=item.d||"";
        dateInp.placeholder="التاريخ";dateInp.setAttribute("aria-label","التاريخ");
-       dateInp.style.cssText="font-size:14px;padding:6px 10px;width:100%;box-sizing:border-box;font-family:inherit";
-       var ok=document.createElement("button");ok.type="button";ok.className="btn small";ok.textContent="تم";
-       ok.style.cssText="padding:4px 12px;font-size:13px;justify-self:start";
-       wrap.appendChild(inp);wrap.appendChild(dinp);wrap.appendChild(dateInp);wrap.appendChild(ok);
-       titleEl.textContent="";titleEl.appendChild(wrap);inp.focus();
+       var linkInp=document.createElement("input");linkInp.type="url";linkInp.value=item.u||"";
+       linkInp.placeholder="الرابط";linkInp.setAttribute("aria-label","الرابط");linkInp.dir="ltr";linkInp.autocomplete="off";
+       var fields=[["عنوان الدرس",inp],["وصف الدرس",dinp],["التاريخ",dateInp],["الرابط",linkInp]];
+       fields.forEach(function(pair){
+        var field=document.createElement("div");field.className="lesson-edit-field";
+        var label=document.createElement("label");label.textContent=pair[0];
+        field.appendChild(label);field.appendChild(pair[1]);wrap.appendChild(field);
+       });
+       var ok=document.createElement("button");ok.type="button";ok.className="btn small lesson-edit-done";ok.textContent="تم";
+       wrap.appendChild(ok);mainEl.appendChild(wrap);inp.focus();
        ok.onclick=async function(){
         var nv=String(inp.value||"").replace(/\s+/g," ").trim();
         var nd=String(dinp.value||"").trim();
         var ndate=normalizeHijriDate(dateInp.value);
+        var rawLink=String(linkInp.value||"").trim();
+        var foundLinks=findUrls(rawLink);
+        var nlink=foundLinks.length?foundLinks[0]:cleanUrl(rawLink);
         var _xd=extractHijriDate(nv);if(_xd.date){nv=_xd.text||nv;if(!ndate)ndate=_xd.date}
         var _xdd=extractHijriDate(nd);if(_xdd.date){nd=_xdd.text;if(!ndate)ndate=_xdd.date}
-        var _old=item.t||"",_oldDesc=((item.p||[]).join("\n")).trim(),_oldDate=item.d||"";
-        if(!nv||(nv===_old&&nd===_oldDesc&&ndate===_oldDate)){render();return}
-        var confirmMsg=nv!==_old?("متأكد إنك عايز تغيّر اسم الدرس «"+_old+"» لـ«"+nv+"»؟"):"متأكد إنك عايز تغيّر وصف الدرس «"+_old+"»؟";
+        var _old=item.t||"",_oldDesc=((item.p||[]).join("\n")).trim(),_oldDate=item.d||"",_oldLink=item.u||"";
+        if(!nv){inp.focus();return}
+        if(!rawLink||!/^https?:\/\/[^\s]+\.[^\s]+/i.test(nlink)){linkInp.focus();setMsg("حط لينك صحيح للدرس.","warn");return}
+        if(nv===_old&&nd===_oldDesc&&ndate===_oldDate&&nlink===_oldLink){render();return}
+        var confirmMsg=nv!==_old?("متأكد إنك عايز تغيّر اسم الدرس «"+_old+"» لـ«"+nv+"»؟"):"متأكد إنك عايز تعدّل درس «"+_old+"»؟";
         if(!await appConfirm(confirmMsg))return;
         ok.disabled=true;
+        var linkChanged=nlink!==_oldLink,meta=null;
+        if(linkChanged){
+         meta=await fetchMeta(nlink);
+         if(meta&&meta.resolvedUrl)nlink=meta.resolvedUrl;
+         var newKey=meta&&meta.pid?canonicalItemKey(meta.pid):ukey(nlink),duplicate=false;
+         (DATA||[]).forEach(function(sec2){(sec2.groups||[]).forEach(function(grp2){(grp2.items||[]).forEach(function(other){
+          if(other!==item&&itemKey(other)===newKey)duplicate=true;
+         })})});
+         if(duplicate){ok.disabled=false;linkInp.focus();setMsg("اللينك ده موجود أصلًا في درس تاني.","warn");return}
+        }
         item.t=nv;item.p=nd?[nd]:[];item.d=ndate;
-        logEvent("غيّر عنوان/وصف درس «"+_old+"» لـ«"+nv+"»");
+        if(linkChanged){
+         item.u=nlink;
+         if(meta&&meta.pid)item.pid=meta.pid;else delete item.pid;
+         var detectedKind=(meta&&meta.kind)||await detectKind(nlink);
+         if(detectedKind)item.k=detectedKind;
+         if(meta&&meta.dur)item.dur=meta.dur;
+        }
+        logEvent("عدّل درس «"+_old+"» لـ«"+nv+"»");
         markPendingOldEdit();setDirty(true);
-        /* يسمع في الأغلفة: الغلاف يتجدد بالعنوان والوصف الجديدين بهوية قسمه */
+        if(nv===_old&&nd===_oldDesc&&ndate===_oldDate){
+         render();setMsg("تم تعديل لينك الدرس. "+moveSaveMsg(),"ok");return;
+        }
         var ctx={kind:"item",sec:sec,grp:grp,it:item,secName:sec.name,grpName:grp.g,title:_old,desc:_oldDesc,current:coverOf(item)};
         try{
          var canvas=await regenerateCoverWithText(ctx,nv,nd+(ndate?((nd?"\n":"")+ndate):""));
@@ -1361,14 +1397,14 @@ function renderList(){
          _coverTextEdits[coverTextEditKey(Object.assign({},ctx,{title:nv}))]={title:nv,desc:nd,date:ndate,saved:true};
          saveCover("item",sec,grp,item,sec.name,grp.g,encodeCover(canvas),{noRender:true,noMsg:true,noLog:true});
          render();
-         setMsg("تم تغيير العنوان والوصف وتجدد الغلاف بهوية قسمه. "+moveSaveMsg(),"ok");
+         setMsg("تم تعديل الدرس وتجدد الغلاف بهوية قسمه. "+moveSaveMsg(),"ok");
         }catch(e){
          render();
-         setMsg("اتغيّر العنوان والوصف، والغلاف ما اتجددش. جرّب من خانة الأغلفة.","warn");
+         setMsg("اتعدّل الدرس، والغلاف ما اتجددش. جرّب تعديل العنوان تاني.","warn");
         }
        };
-       inp.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()});
-      }})(it,t,s,g);
+       [inp,dateInp,linkInp].forEach(function(field){field.addEventListener("keydown",function(e){if(e.key==="Enter")ok.click()})});
+      }})(it,main,s,g);
       acts.appendChild(br);
      }else if(LIST_MODE==="move"){
       var bm=document.createElement("button");bm.type="button";bm.className="btn small ghost";bm.textContent="نقل";
@@ -1385,8 +1421,30 @@ function renderList(){
    });
    sb.appendChild(gb);
   });
+  Object.keys(PENDING_NEW_GRPS).forEach(function(k){
+   var i=k.indexOf("|");if(i<0)return;
+   var sn=secNameOf(k.slice(0,i)),gn=k.slice(i+1);
+   if(nrm(sn)!==nrm(s.name))return;
+   if(s.groups.some(function(x){return nrm(x.g)===nrm(gn)}))return;
+   var pgb=document.createElement("div");pgb.className="grp-block";
+   var pgh=document.createElement("div");pgh.className="grp-head";
+   var gp=PENDING_COVERS[pendingCoverKey("grp",s.name,gn)];
+   pgh.appendChild(coverControl({kind:"grp",sec:s,grp:null,it:null,secName:s.name,grpName:gn,title:gn,desc:"",current:gp&&gp.cover}));
+   var pgn=document.createElement("h4");pgn.textContent=gn;pgh.appendChild(pgn);
+   pgb.appendChild(pgh);sb.appendChild(pgb);
+  });
   box.appendChild(sb);
  });
+ Object.keys(PENDING_NEW_SECS).forEach(function(nm){
+  if(secByName(nm))return;
+  var psb=document.createElement("div");psb.className="sec-block";
+  var psh=document.createElement("div");psh.className="sec-head";
+  var pp=PENDING_COVERS[pendingCoverKey("sec",nm)];
+  psh.appendChild(coverControl({kind:"sec",sec:null,grp:null,it:null,secName:nm,grpName:"",title:nm,desc:"",current:pp&&pp.cover}));
+  var psh3=document.createElement("h3");psh3.textContent=nm;psh.appendChild(psh3);
+  psb.appendChild(psh);box.appendChild(psb);
+ });
+ if(typeof scheduleAutoDesignCovers==="function")scheduleAutoDesignCovers();
  if(_skipped){
   var mw=document.createElement("div");mw.style.cssText="text-align:center;margin:16px 0";
   var mb=document.createElement("button");mb.type="button";mb.className="btn small ghost";
@@ -5369,9 +5427,9 @@ function coverControl(c){
  var descInput=document.createElement("textarea");
  descInput.rows=2;descInput.value=savedEdit?savedEdit.desc:(c.kind==="item"?(c.desc||""):"");
  var initialDesc=descInput.value;
- descInput.placeholder="وصف الدرس (اختياري)";
- descInput.setAttribute("aria-label","وصف الدرس (اختياري)");
- textField("وصف الدرس (اختياري)",descInput);
+ descInput.placeholder="وصف الدرس";
+ descInput.setAttribute("aria-label","وصف الدرس");
+ textField("وصف الدرس",descInput);
  var dateInput=document.createElement("input");dateInput.type="text";
  dateInput.value=savedEdit&&savedEdit.date!=null?savedEdit.date:((c.it&&c.it.d)||"");
  dateInput.placeholder="التاريخ";dateInput.setAttribute("aria-label","التاريخ");
@@ -5383,7 +5441,7 @@ function coverControl(c){
 
  var flip=document.createElement("button");flip.type="button";flip.className="cover-flip";
  flip.title="تقليب المقاس";flip.setAttribute("aria-label","تقليب مقاس غلاف "+(c.title||""));
- flip.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg><span>تبديل</span>';
+ flip.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg><span>مقاسات الأغلفة</span>';
  var actions=document.createElement("div");actions.className="cover-actions";
  var edit=document.createElement("button");edit.type="button";edit.className="cover-edit";
  edit.title="تعديل الغلاف";edit.setAttribute("aria-label","تعديل غلاف "+(c.title||""));
@@ -5393,10 +5451,14 @@ function coverControl(c){
  up.title="رفع صورة";up.setAttribute("aria-label","رفع صورة غلاف "+(c.title||""));
  up.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>رفع صورة</span>';
  up.onclick=function(){pickCoverImage(c)};
- var dl=document.createElement("button");dl.type="button";dl.className="cover-download";
- dl.title="تنزيل الغلاف";dl.setAttribute("aria-label","تنزيل غلاف "+(c.title||""));
- dl.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>تنزيل</span>';
- actions.appendChild(flip);actions.appendChild(edit);actions.appendChild(dl);actions.appendChild(up);
+ actions.appendChild(flip);actions.appendChild(up);
+ if(c.kind==="sec"||c.kind==="grp"){
+  var mt=document.createElement("button");mt.type="button";mt.className="cover-match";
+  mt.title="مطابقة أغلفة السلسلة";mt.setAttribute("aria-label","مطابقة أغلفة سلسلة "+(c.title||""));
+  mt.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21.5 20h-19Z"/><path d="M9.2 15.2h5.6"/></svg><span>طابق أغلفة السلسلة</span>';
+  mt.onclick=function(e){e.stopPropagation();matchSeriesCovers(c,mt)};
+  actions.appendChild(mt);
+ }
  wrap.appendChild(actions);wrap.appendChild(fields);
 
  /* المقاسان في نفس المكان، وزر التقليب الصغير تحت الصورة بره
@@ -5553,26 +5615,6 @@ function coverControl(c){
   setMode(mode==="wide"?"square":"wide");
  };
 
- /* التنزيل من أيقونة التنزيل بس، بالمقاس الظاهر حاليًا وباسم عنوان
-    الغلاف المكتوب في الخانة. الضغط على الصورة نفسها ما ينزّلش */
- function downloadCurrent(){
-  if(busy)return;
-  busy=true;
-  setCoversMsg("بجهز الغلاف للتنزيل...","");
-  var t=coverText(),job;
-  if(mode==="square"){
-   job=ensureSquare().then(function(){return {blob:squareBlob,ext:"jpg"}});
-  }else{
-   job=ensureWide();
-  }
-  job.then(function(out){
-   saveBlob(coverDownloadName(t.title,out.ext),out.blob);
-   setCoversMsg("نزل الغلاف.","ok");
-  }).catch(function(){
-   setCoversMsg("الغلاف ما نزلش. جرّب تاني.","err");
-  }).then(function(){busy=false});
- }
- dl.onclick=function(e){e.stopPropagation();downloadCurrent()};
  if(savedEdit&&isCustomText(coverText()))
   setTimeout(refreshPreview,0);
  return wrap;
@@ -5581,23 +5623,75 @@ function coverDescOfItems(items){
  return (items||[]).slice(0,6).map(function(it){return (it.t||"")+" "+((it.p||[]).join(" "))}).join(" ");
 }
 
-function coverLesson(sec,grp,it){
- var box=document.createElement("div");box.className="cover-lesson";
- box.appendChild(coverControl({kind:"item",sec:sec,grp:grp,it:it,secName:sec.name,grpName:grp.g,title:it.t||(it.p&&it.p[0])||it.u,desc:((it.p||[]).join(" ")),date:it.d||"",current:it.cover}));
- var n=document.createElement("div");n.className="cover-lesson-name";n.textContent=it.t||(it.p&&it.p[0])||it.u;
- box.appendChild(n);return box;
+/* مطابقة الأغلفة: سلسلة ماشية بخط وغلاف معين، أغلفة دروسها كلها
+   تتغير لشكل السلسلة نفسه: نفس اللون والخطوط والمشهد والشكل
+   وستايل الاسم من غلاف السلسلة، وكل درس بعنوانه ووصفه وتاريخه */
+var _matchRunning=false;
+function seriesCoverProfile(c){
+ var cov=currentCoverValue(c);
+ if(!cov){
+  var items=c.kind==="grp"&&c.grp?(c.grp.items||[]):[].concat.apply([],((c.sec&&c.sec.groups)||[]).map(function(g){return g.items||[]}));
+  for(var i=0;i<items.length;i++){cov=coverOf(items[i]);if(cov)break}
+ }
+ if(!cov)return Promise.resolve(identityCoverProfile(c));
+ var job=loadCoverImageEl(coverDisplaySrc(cov)).then(function(img){
+  if(!img.naturalWidth||Math.abs(img.naturalWidth/img.naturalHeight-16/9)>.03)
+   return identityCoverProfile(c);
+  return matchCoverProfile({ctx:c,cover:cov},img);
+ });
+ return Promise.race([job,new Promise(function(res){setTimeout(function(){res(identityCoverProfile(c))},60000)})])
+  .catch(function(){return identityCoverProfile(c)});
+}
+function matchSeriesCovers(c,btn){
+ if(_matchRunning)return;
+ var sec=c.sec||secByName(c.secName||"");
+ var jobs=[];
+ if(c.kind==="grp"&&c.grp){
+  (c.grp.items||[]).forEach(function(it){jobs.push({grp:c.grp,it:it})});
+ }else if(sec){
+  (sec.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){jobs.push({grp:g,it:it})})});
+ }
+ if(!sec||!jobs.length){setCoversMsg("مفيش دروس في السلسلة دي لسه.","warn");return}
+ _matchRunning=true;if(btn)btn.disabled=true;
+ setCoversMsg("بطابق أغلفة السلسلة...","");
+ seriesCoverProfile(c).then(function(profile){
+  var idx=0,done=0;
+  function step(){
+   if(idx>=jobs.length){
+    _matchRunning=false;
+    logEvent("طابق أغلفة سلسلة «"+(c.title||"")+"» ("+done+" غلاف)");
+    render();
+    setCoversMsg("تمت مطابقة "+done+" غلاف لشكل السلسلة. احفظ بزر «حفظ» وارفع اللي جوه الملف.","ok");
+    return;
+   }
+   var j=jobs[idx++],it=j.it;
+   setCoversMsg("بطابق أغلفة السلسلة... ("+idx+" من "+jobs.length+")","");
+   var ctx={kind:"item",sec:sec,grp:j.grp,it:it,secName:sec.name,grpName:j.grp?j.grp.g:sec.name,
+    title:it.t||(it.p&&it.p[0])||it.u,desc:((it.p||[]).join(" ")),date:it.d||"",current:it.cover};
+   var dsc=String(ctx.desc||"").trim(),dt=String(ctx.date||"").trim();
+   var overrides=Object.assign({},profile.overrides,{coverDesc:dsc+(dt?((dsc?"\n":"")+dt):"")});
+   renderAutoCover(ctx,profile.idx,false,0,overrides).then(function(data){
+    saveCover("item",sec,j.grp,it,sec.name,ctx.grpName,data,{noRender:true,noMsg:true,noLog:true});
+    done++;step();
+   }).catch(function(){step()});
+  }
+  step();
+ }).catch(function(){
+  _matchRunning=false;if(btn)btn.disabled=false;
+  setCoversMsg("المطابقة ما كملتش. جرّب تاني.","err");
+ });
 }
 var COVER_MODE="";
-/* الأغلفة نضيفة افتراضيًا من غير أي أزرار تحتها، وكل زر فوق خانة
-   الأغلفة يبين الزر نفسه فقط تحت كل غلاف، والضغط عليه تاني يخفيه */
+/* الأغلفة نضيفة افتراضيًا من غير أي أزرار تحتها، وكل زر فوق قائمة
+   الروابط يبين الزر نفسه فقط تحت كل غلاف، والضغط عليه تاني يخفيه */
 function setCoverMode(mode){
  COVER_MODE=(COVER_MODE===mode)?"":mode;
- var card=$("coversCard");
+ var card=$("listCard");
  if(card){
   if(COVER_MODE)card.setAttribute("data-cover-mode",COVER_MODE);
   else card.removeAttribute("data-cover-mode");
  }
- [["btnCoverModeFlip","flip"],["btnCoverModeEdit","edit"],["btnCoverModeDownload","download"],["btnCoverModeUpload","upload"]].forEach(function(pair){
+ [["btnCoverModeFlip","flip"],["btnCoverModeEdit","edit"],["btnCoverModeUpload","upload"],["btnCoverModeMatch","match"]].forEach(function(pair){
   var b=$(pair[0]);if(b)b.setAttribute("aria-pressed",COVER_MODE===pair[1]?"true":"false");
  });
  if(COVER_MODE!=="edit"){
@@ -5605,88 +5699,52 @@ function setCoverMode(mode){
   document.querySelectorAll(".cover-edit").forEach(function(b){b.setAttribute("aria-expanded","false")});
  }
 }
-[["btnCoverModeFlip","flip"],["btnCoverModeEdit","edit"],["btnCoverModeDownload","download"],["btnCoverModeUpload","upload"]].forEach(function(pair){
+[["btnCoverModeFlip","flip"],["btnCoverModeEdit","edit"],["btnCoverModeUpload","upload"],["btnCoverModeMatch","match"]].forEach(function(pair){
  var b=$(pair[0]);if(b)b.onclick=function(){setCoverMode(pair[1])};
 });
-var _coversDirty=true,_coversObserver=null,_coversToggleWired=false,_coversIdleTimer=null;
-function renderCoversNow(){if(!_coversDirty&&COVER_TARGETS.length)return;_coversDirty=false;renderCovers()}
+var _coversDirty=true,_coversIdleTimer=null;
+/* الأغلفة جنب كل درس في قائمة الروابط، فلا خانة لوحدها: الرسم نفسه
+   في renderList، وهنا بس نضمن أهداف كل الأغلفة للتصميم التلقائي
+   والحفظ حتى اللي بره حد العرض الحالي */
+function collectAllCoverTargets(){
+ (DATA||[]).forEach(function(sec){
+  if(!COVER_TARGETS.some(function(c){return c.kind==="sec"&&c.sec===sec}))
+   COVER_TARGETS.push({kind:"sec",sec:sec,grp:null,it:null,secName:sec.name,grpName:"",title:sec.name,desc:coverDescOfItems([].concat.apply([],(sec.groups||[]).map(function(g){return g.items||[]}))),current:sec.cover});
+  (sec.groups||[]).forEach(function(grp){
+   if(!isNoGrp(sec,grp)&&!COVER_TARGETS.some(function(c){return c.kind==="grp"&&c.grp===grp}))
+    COVER_TARGETS.push({kind:"grp",sec:sec,grp:grp,it:null,secName:sec.name,grpName:grp.g,title:grp.g,desc:coverDescOfItems(grp.items),current:grp.cover});
+   (grp.items||[]).forEach(function(it){
+    if(!COVER_TARGETS.some(function(c){return c.kind==="item"&&c.it===it}))
+     COVER_TARGETS.push({kind:"item",sec:sec,grp:grp,it:it,secName:sec.name,grpName:grp.g,title:it.t||(it.p&&it.p[0])||it.u,desc:((it.p||[]).join(" ")),date:it.d||"",current:it.cover});
+   });
+  });
+ });
+ Object.keys(PENDING_NEW_SECS).forEach(function(nm){
+  if(secByName(nm))return;
+  if(!COVER_TARGETS.some(function(c){return c.kind==="sec"&&!c.sec&&nrm(c.secName)===nrm(nm)})){
+   var pp=PENDING_COVERS[pendingCoverKey("sec",nm)];
+   COVER_TARGETS.push({kind:"sec",sec:null,grp:null,it:null,secName:nm,grpName:"",title:nm,desc:"",current:pp&&pp.cover});
+  }
+ });
+ Object.keys(PENDING_NEW_GRPS).forEach(function(k){
+  var i=k.indexOf("|");if(i<0)return;
+  var sn=secNameOf(k.slice(0,i)),gn=k.slice(i+1),sec=secByName(sn);
+  if(sec&&sec.groups.some(function(x){return nrm(x.g)===nrm(gn)}))return;
+  if(!COVER_TARGETS.some(function(c){return c.kind==="grp"&&!c.grp&&nrm(c.secName)===nrm(sn)&&nrm(c.grpName)===nrm(gn)})){
+   var gp=PENDING_COVERS[pendingCoverKey("grp",sn,gn)];
+   COVER_TARGETS.push({kind:"grp",sec:sec,grp:null,it:null,secName:sn,grpName:gn,title:gn,desc:"",current:gp&&gp.cover});
+  }
+ });
+}
+function renderCoversNow(){_coversDirty=false;collectAllCoverTargets();scheduleAutoDesignCovers()}
 function renderCoversLazy(){
  _coversDirty=true;
- var card=$("coversCard");if(!card){renderCoversNow();return}
- if(!_coversToggleWired){_coversToggleWired=true;card.addEventListener("toggle",function(){if(card.open)renderCoversLazy()})}
- if(!card.open){
-  /* الخانة مقفولة آخر الأداة: نبني الأغلفة في الخلفية وقت الخمول حتى يشتغل التصميم التلقائي والحفظ من غير فتحها أبدًا */
-  if(_coversIdleTimer)return;
-  var run=function(){_coversIdleTimer=null;renderCoversNow()};
-  if(window.requestIdleCallback)_coversIdleTimer=requestIdleCallback(run,{timeout:2500});
-  else _coversIdleTimer=setTimeout(run,900);
-  return;
- }
- var r=card.getBoundingClientRect();
- if(r.top<(window.innerHeight||800)+700&&r.bottom>-700){renderCoversNow();return}
- if(_coversObserver||typeof IntersectionObserver==="undefined")return;
- _coversObserver=new IntersectionObserver(function(es){
-  if(es.some(function(e){return e.isIntersecting})){_coversObserver.disconnect();_coversObserver=null;renderCoversLazy()}
- },{rootMargin:"700px"});
- _coversObserver.observe(card);
+ if(_coversIdleTimer)return;
+ var run=function(){_coversIdleTimer=null;renderList()};
+ if(window.requestIdleCallback)_coversIdleTimer=requestIdleCallback(run,{timeout:1200});
+ else _coversIdleTimer=setTimeout(run,400);
 }
-var COVERS_LIMIT=150;
-function renderCovers(){
- var box=$("coversBox");if(!box)return;
- box.textContent="";COVER_TARGETS=[];
- var _covShown=0,_covSkipped=0;
- var shownSecs={};
- function secBlock(sec,secName){
-  shownSecs[nrm(secName)]=1;
-  var wrap=document.createElement("div");wrap.className="covers-sec";
-  var head=document.createElement("div");head.className="covers-head";
-  var pending=PENDING_COVERS[pendingCoverKey("sec",secName)];
-  head.appendChild(coverControl({kind:"sec",sec:sec,grp:null,it:null,secName:secName,grpName:"",title:secName,desc:sec?coverDescOfItems([].concat.apply([],(sec.groups||[]).map(function(g){return g.items||[]}))):"",current:sec?sec.cover:(pending&&pending.cover)}));
-  var nm=document.createElement("div");nm.className="covers-name";nm.textContent=secName;head.appendChild(nm);
-  wrap.appendChild(head);
-  var shownGrps={};
-  function grpBlock(grp,grpName){
-   shownGrps[nrm(grpName)]=1;
-   var gw=document.createElement("div");gw.className="covers-grp";
-   if(!(sec&&grp&&isNoGrp(sec,grp))){
-    var gh=document.createElement("div");gh.className="covers-grp-head";
-    var gp=PENDING_COVERS[pendingCoverKey("grp",secName,grpName)];
-    gh.appendChild(coverControl({kind:"grp",sec:sec,grp:grp,it:null,secName:secName,grpName:grpName,title:grpName,desc:grp?coverDescOfItems(grp.items):"",current:grp?grp.cover:(gp&&gp.cover)}));
-    var gn=document.createElement("div");gn.className="covers-grp-name";gn.textContent=grpName;gh.appendChild(gn);
-    gw.appendChild(gh);
-   }
-   if(grp&&grp.items&&grp.items.length){
-    var grid=document.createElement("div");grid.className="covers-grid";
-    grp.items.forEach(function(it){
-     if(_covShown>=COVERS_LIMIT){_covSkipped++;return}
-     _covShown++;grid.appendChild(coverLesson(sec,grp,it));
-    });
-    gw.appendChild(grid);
-   }
-   wrap.appendChild(gw);
-  }
-  if(sec)(sec.groups||[]).forEach(function(g){if(g.items&&g.items.length)grpBlock(g,g.g)});
-  Object.keys(PENDING_NEW_GRPS).forEach(function(k){
-   var i=k.indexOf("|");if(i<0)return;
-   var sn=secNameOf(k.slice(0,i)),gn=k.slice(i+1);
-   if(nrm(sn)===nrm(secName)&&!shownGrps[nrm(gn)])grpBlock(null,gn);
-  });
-  box.appendChild(wrap);
- }
- (DATA||[]).forEach(function(sec){if((sec.groups||[]).some(function(g){return g.items&&g.items.length}))secBlock(sec,sec.name)});
- Object.keys(PENDING_NEW_SECS).forEach(function(nm){if(!secByName(nm)&&!shownSecs[nrm(nm)])secBlock(null,nm)});
- if(!box.childNodes.length){
-  var e=document.createElement("div");e.className="empty";e.textContent="مفيش دروس لسه.";box.appendChild(e);
- }
- if(_covSkipped){
-  var mw2=document.createElement("div");mw2.style.cssText="text-align:center;margin:16px 0";
-  var mb2=document.createElement("button");mb2.type="button";mb2.className="btn small ghost";
-  mb2.textContent="عرض المزيد من الأغلفة ("+_covSkipped+" باقي)";
-  mb2.onclick=function(){var y=window.scrollY;COVERS_LIMIT+=300;renderCovers();window.scrollTo(0,y)};
-  mw2.appendChild(mb2);box.appendChild(mw2);
- }
- scheduleAutoDesignCovers();
-}
+function renderCovers(){renderList()}
 
 /* ---------- التنزيل ---------- */
 function buildLessonsJSON(){
@@ -6064,7 +6122,8 @@ fetch("lessons.json",{cache:"no-store"}).then(function(r){
      sel.dispatchEvent(new Event("change",{bubbles:true}));
     };
     item.appendChild(pick);
-    var deletable=(kind==="sec"&&o.value&&o.value!=="__new")||(kind==="grp"&&o.value&&o.value!=="__new");
+    var inMovePanel=!!(sel.closest&&sel.closest("#movePanel"));
+    var deletable=!inMovePanel&&((kind==="sec"&&o.value&&o.value!=="__new")||(kind==="grp"&&o.value&&o.value!=="__new"));
     if(deletable){
      var sep=document.createElement("span");sep.className="cs-sep";item.appendChild(sep);
      var del=document.createElement("button");del.type="button";del.className="cs-del";
