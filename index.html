@@ -2814,7 +2814,14 @@ function openVideo(it,x){
  var p=$("vplayer"),vv=$("vvid"),va=$("vaud"),fr=$("vframe"),aid=archiveId(it.u),pr=providerInfo(it.pid)||providerInfo(it.u);
  if(!p||!vv)return;
  var token=++VTOKEN;
- VCUR={it:it,x:x,kind:itemKind(it)};resetVState(0);VPT=null;VPTREADY=false;p.classList.remove("vcustom");hideVFail();setVPoster(coverOf(it),VCUR.kind!=="audio");
+ /* فصل كامل بين الدروس: إيقاف وتفريغ وسائط الدرس السابق فورًا قبل تجهيز الجديد،
+    حتى لا يظهر أو يستمر صوت/فيديو الدرس الأول أثناء تحميل الدرس الثاني. */
+ if(VHLS){try{VHLS.destroy()}catch(e){}VHLS=null}
+ try{vv.pause()}catch(e){}
+ vv.removeAttribute("src");vv.removeAttribute("poster");try{vv.load()}catch(e){}vv.hidden=true;vv.controls=false;
+ if(va){try{va.pause()}catch(e){}va.removeAttribute("src");try{va.load()}catch(e){}va.hidden=true}
+ if(fr){fr.hidden=true;fr.onload=null;fr.onerror=null;try{fr.src="about:blank"}catch(e){}fr.removeAttribute("src")}
+ VCUR={it:it,x:x,kind:itemKind(it)};resetVState(0);VPT=null;VPTREADY=false;VPENDINGPLAY=false;p.classList.remove("vcustom");hideVFail();setVPoster(coverOf(it),VCUR.kind!=="audio");p.dataset.lessonKey=itemKey(it);
  $("vtitle").textContent=it.t||(x&&x.grp?x.grp.g:(VCUR.kind==="audio"?"صوتي":"فيديو"));
  updateVDone();
  p.dataset.mode=(VCUR.kind==="audio"?"audio":"video");
@@ -2833,9 +2840,9 @@ function openVideo(it,x){
   VPT=null;VPTREADY=false;VPENDINGPLAY=false;p.classList.remove("vcustom");hideVFail();
   if(VHLS){try{VHLS.destroy()}catch(e){}VHLS=null}
   try{vv.pause()}catch(e){}
-  if(va){try{va.pause()}catch(e){}va.removeAttribute("src");va.hidden=true}
-  vv.removeAttribute("src");vv.controls=false;vv.hidden=true;
-  if(fr){fr.hidden=true;fr.removeAttribute("src")}
+  if(va){try{va.pause()}catch(e){}va.removeAttribute("src");try{va.load()}catch(e){}va.hidden=true}
+  vv.removeAttribute("src");vv.removeAttribute("poster");try{vv.load()}catch(e){}vv.controls=false;vv.hidden=true;
+  if(fr){fr.hidden=true;fr.onload=null;fr.onerror=null;try{fr.src="about:blank"}catch(e){}fr.removeAttribute("src")}
   syncVControls();
  }
  function showAudioBar(dur){
