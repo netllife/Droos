@@ -2708,7 +2708,7 @@ function showVFail(token){
  a.href=info.url;p.classList.add("vfailed");b.hidden=false;
 }
 function checkEmbedUnavailable(src,token){
- if(!/(?:facebook\.com\/plugins\/video\.php|t\.me\/|instagram\.com\/|tiktok\.com\/player\/)/i.test(src||""))return;
+ if(!/(?:facebook\.com\/plugins\/video\.php|t\.me\/|instagram\.com\/|tiktok\.com\/player\/|archive\.org\/embed\/|player\.vimeo\.com\/|dailymotion\.com\/embed\/|\/videos\/embed\/)/i.test(src||""))return;
  var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/check-embed?url="+encodeURIComponent(src);
  fetch(endpoint,{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){
   if(j&&j.unavailable)showVFail(token);

@@ -1713,6 +1713,7 @@ $("form").addEventListener("submit",async function(ev){
  var item={u:url,d:date,a:new Date().toISOString()};
  if(edit){var _oldItem=DATA[edit.si].groups[edit.gi].items[edit.ii];if(coverOf(_oldItem)){item.cover=coverOf(_oldItem);item.coverTs=coverTsOf(_oldItem)}}
  var _meta=await fetchMeta(url);
+ if(_meta.resolvedUrl){url=_meta.resolvedUrl;item.u=url}
  var _kind=_meta.kind||await detectKind(url);
  if(_kind)item.k=_kind;
  if(_meta.pid)item.pid=_meta.pid;
@@ -1798,7 +1799,7 @@ var BULK=[];
 var STOPW="من في علي عن الي هذا هذه ذلك التي الذي هو هي كان كانت قال مع بعد قبل كل ما لا ان او ثم قد بين حول عند عندما كما حتي لكن اي ايضا به بها له لها ولم وفي وعلي شيخ الشيخ للشيخ جزء الحلقه حلقه رقم الاولي الثانيه الثالثه جديده جديد حديثه سلسله شرح مقدمه كامل كلمه رابط لينكات لينك يوتيوب تليجرام قناه القناه".split(" ");
 var STOPX={};STOPW.forEach(function(w){STOPX[w]=1});
 
-function isVidUrl(u){return /\.(mp4|webm|m4v|ogv|mov)(\?|#|$)/i.test(String(u||""))}
+function isVidUrl(u){return /\.(mp4|webm|m4v|ogv|mov|m3u8)(\?|#|$)/i.test(String(u||""))}
 function isAudUrl(u){return /\.(mp3|m4a|ogg|oga|wav|opus)(\?|#|$)/i.test(String(u||""))}
 function isArchiveUrl(u){return !!archiveIdFromUrl(u)}
 function archiveIdFromUrl(u){
@@ -1825,15 +1826,20 @@ function ptShortToUuid(s){
  }catch(e){return ""}
 }
 function peerTubeInfo(u){
- var s=String(u||"").trim(),m,id="";
- m=s.match(/^peertube:(?:clip\.place:)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[1-9a-km-zA-HJ-NP-Z]{20,23})$/i);
- if(!m)m=s.match(/^(?:https?:\/\/)?(?:www\.)?clip\.place\/(?:w|videos\/(?:watch|embed))\/([^/?#\s]+)/i);
- if(!m)return null;
- id=m[1];try{id=decodeURIComponent(id)}catch(e){}
+ var s=String(u||"").trim(),m,id="",host="clip.place";
+ m=s.match(/^peertube:(?:([a-z0-9.-]+\.[a-z]{2,}):)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[1-9a-km-zA-HJ-NP-Z]{20,23})$/i);
+ if(m){host=(m[1]||host).toLowerCase();id=m[2]}
+ else{
+  m=s.match(/^(?:https?:\/\/)?(?:www\.)?([a-z0-9.-]+\.[a-z]{2,})\/(?:w|videos\/(?:watch|embed))\/([^/?#\s]+)/i);
+  if(!m)return null;
+  host=m[1].toLowerCase();id=m[2];
+  if(/^(youtube\.com|youtu\.be|facebook\.com|instagram\.com|tiktok\.com|archive\.org|audius\.co)$/.test(host))return null;
+ }
+ try{id=decodeURIComponent(id)}catch(e){}
  var uuid=/^[0-9a-f-]{36}$/i.test(id)?id.toLowerCase():ptShortToUuid(id);
  if(!uuid)return null;
- return {provider:"peertube",kind:"video",host:"clip.place",id:uuid,uuid:uuid,key:"peertube:clip.place:"+uuid,
-  embed:"https://clip.place/videos/embed/"+uuid,url:"https://clip.place/w/"+id};
+ return {provider:"peertube",kind:"video",host:host,id:uuid,uuid:uuid,key:"peertube:"+host+":"+uuid,
+  embed:"https://"+host+"/videos/embed/"+uuid,url:"https://"+host+"/w/"+id};
 }
 function audiusInfo(u){
  var s=String(u||"").trim(),m;
@@ -1876,6 +1882,8 @@ function canonicalTsMap(m){
 function archiveIdAdmin(u){return archiveIdFromUrl(u)}
 function detectKind(u){
  var pr=providerInfo(u);if(pr&&pr.kind)return Promise.resolve(pr.kind);
+ var sm=socialVideoMeta(u);if(sm.kind)return Promise.resolve(sm.kind);
+ if(needsLinkResolve(u))return Promise.resolve("video");
  if(isAudUrl(u))return Promise.resolve("audio");
  if(isVidUrl(u))return Promise.resolve("video");
  var aid=archiveIdAdmin(u);
@@ -2144,12 +2152,57 @@ function ukey(u){
   return host+path+(q.length?"?"+q.join("&"):"");
  }catch(e){return String(u).toLowerCase()}
 }
+function needsLinkResolve(u){
+ return /(?:facebook\.com\/share\/(?:v|r)\/|fb\.watch\/|(?:vm|vt)\.tiktok\.com\/|tiktok\.com\/t\/|instagram\.com\/share\/(?:reel|p)\/)/i.test(String(u||""));
+}
+function resolveShareLink(u){
+ if(!needsLinkResolve(u))return Promise.resolve("");
+ var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/resolve-link?url="+encodeURIComponent(u);
+ return fetch(endpoint,{cache:"no-store"}).then(function(r){return r.ok?r.json():null})
+  .then(function(j){return j&&j.url?String(j.url):""}).catch(function(){return ""});
+}
+function socialVideoMeta(u){
+ var raw=String(u||""),m;
+ m=raw.match(/(?:facebook\.com\/(?:watch\/?\?(?:.*&)?v=|(?:[^/]+\/)?videos\/(?:[^/?#]+\/)?|reels?\/)|fb\.watch\/)(\d{5,})/i);
+ if(m)return {pid:"fb:"+m[1],kind:"video"};
+ m=raw.match(/tiktok\.com\/(?:@[^/?#]+\/)?video\/(\d{5,})/i);
+ if(m)return {pid:"tt:"+m[1],kind:"video"};
+ m=raw.match(/instagram\.com\/(?:reel|p|tv)\/([A-Za-z0-9_-]+)/i);
+ if(m)return {pid:"ig:"+m[1],kind:"video"};
+ if(/(?:t\.me|telegram\.me)\/(?:s\/)?[A-Za-z0-9_]{3,}\/\d+/i.test(raw))return {pid:"",kind:"video"};
+ if(/(?:youtube\.com|youtu\.be)\//i.test(raw))return {pid:"",kind:"video"};
+ if(/vimeo\.com\/(?:video\/)?\d{5,}/i.test(raw)||/(?:dailymotion\.com\/video\/|dai\.ly\/)\w+/i.test(raw))return {pid:"",kind:"video"};
+ return {pid:"",kind:""};
+}
+function resolveExistingShareLinks(){
+ var jobs=[];
+ (DATA||[]).forEach(function(sec){(sec.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){
+  if(needsLinkResolve(it.u))jobs.push(resolveShareLink(it.u).then(function(resolved){
+   if(resolved){
+    it.u=resolved;
+    var sm=socialVideoMeta(resolved);
+    if(sm.pid)it.pid=sm.pid;
+    if(sm.kind)it.k=sm.kind;
+   }
+  }));
+ })})});
+ return Promise.all(jobs);
+}
 function fetchMeta(u){
  return new Promise(function(res){
   var done=false;
   function fin(m){if(!done){done=true;clearTimeout(t);res(m||{title:"",desc:"",dur:"",pid:"",kind:""})}}
-  var t=setTimeout(function(){fin(null)},8000);
+  var t=setTimeout(function(){fin(null)},15000);
   var pr=providerInfo(u);
+  if(needsLinkResolve(u)){
+   resolveShareLink(u).then(function(resolved){
+    var target=resolved||u,sm=socialVideoMeta(target);
+    fetch("https://noembed.com/embed?url="+encodeURIComponent(target),{cache:"no-store"})
+     .then(function(r){return r.json()}).catch(function(){return null})
+     .then(function(j){fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:sm.pid,kind:sm.kind||"video",resolvedUrl:resolved||""})});
+   });
+   return;
+  }
   if(pr&&pr.provider==="audius"){
    var req=pr.id?fetch("https://api.audius.co/v1/tracks/"+encodeURIComponent(pr.id)+"?app_name=Droos")
      :fetch("https://api.audius.co/v1/resolve?app_name=Droos&url="+encodeURIComponent(pr.url));
@@ -2165,9 +2218,9 @@ function fetchMeta(u){
    return;
   }
   if(pr&&pr.provider==="peertube"){
-   fetch("https://clip.place/api/v1/videos/"+encodeURIComponent(pr.uuid))
+   fetch("https://"+pr.host+"/api/v1/videos/"+encodeURIComponent(pr.uuid))
     .then(function(r){return r.ok?r.json():null}).then(function(j){
-     fin({title:(j&&j.name)||"",desc:(j&&j.description)||"",dur:j&&j.duration?String(Math.round(j.duration/60)):"",pid:"peertube:clip.place:"+((j&&j.uuid)||pr.uuid),kind:"video"});
+     fin({title:(j&&j.name)||"",desc:(j&&j.description)||"",dur:j&&j.duration?String(Math.round(j.duration/60)):"",pid:"peertube:"+pr.host+":"+((j&&j.uuid)||pr.uuid),kind:"video"});
     }).catch(function(){fin({title:"",desc:"",dur:"",pid:pr.key,kind:"video"})});
    return;
   }
@@ -2181,10 +2234,11 @@ function fetchMeta(u){
     }).catch(function(){fin({title:"",desc:"",dur:"",pid:"archive:"+aid,kind:""})});
    return;
   }
+  var _sm=socialVideoMeta(u);
   fetch("https://noembed.com/embed?url="+encodeURIComponent(u),{cache:"no-store"})
    .then(function(r){return r.json()})
-   .then(function(j){fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:"",kind:""})})
-   .catch(function(){fin(null)});
+   .then(function(j){fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:_sm.pid,kind:_sm.kind,resolvedUrl:""})})
+   .catch(function(){fin({title:"",desc:"",dur:"",pid:_sm.pid,kind:_sm.kind,resolvedUrl:""})});
  });
 }
 function fetchTitle(u){return fetchMeta(u).then(function(m){return m.title||""})}
@@ -2491,7 +2545,7 @@ function bulkSort(done){
  setBulkMsg("بجيب أسماء اللينكات...","");
  Promise.all(BULK.map(function(r){
   return fetchMeta(r.url).then(function(m){
-   r.meta=m;r.kind=m.kind||r.kind;if(m.pid)r.pid=m.pid;if(m.dur)r.dur=m.dur;if(m.desc)r.desc=m.desc;if(r.userDesc)r.desc=r.userDesc;
+   r.meta=m;if(m.resolvedUrl)r.url=m.resolvedUrl;r.kind=m.kind||r.kind;if(m.pid)r.pid=m.pid;if(m.dur)r.dur=m.dur;if(m.desc)r.desc=m.desc;if(r.userDesc)r.desc=r.userDesc;
    if(r.desc){var dd2=extractHijriDate(r.desc);if(dd2.date){r.desc=dd2.text;if(!r.date)r.date=dd2.date}}
    if(!r.text&&m.title){var dt2=extractHijriDate(m.title);r.text=dt2.text;if(dt2.date&&!r.date)r.date=dt2.date}
    return detectKind(r.url).then(function(k){if(k)r.kind=k});
@@ -5747,7 +5801,7 @@ function saveAll(){
  function finishSave(){
   setSaveMsg("بجهز الملف...");
   setStatus("بجهز الملف...","");
-  prepareCoversForDownload().then(function(){return pendingSquareCoverEntries()}).then(function(squareEntries){
+  resolveExistingShareLinks().then(function(){return prepareCoversForDownload()}).then(function(){return pendingSquareCoverEntries()}).then(function(squareEntries){
    /* ملف واحد فيه lessons.json مرة واحدة وصور الأغلفة الجديدة أو
       المعدّلة بس، مش كل صور المنصة كل مرة، ومن غير extra مكرر */
    var entries=[
