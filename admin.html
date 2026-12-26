@@ -224,8 +224,8 @@ input,select,textarea{font-weight:500}
 .fld label,.arcrow label,.chk,.summary,.msg,.cs-btn,.cs-pick,.tr-all{font-family:'Hand Letters','Segoe UI',Tahoma,system-ui,sans-serif;font-weight:600;letter-spacing:normal}
 
 /* ===== الأغلفة ===== */
-.cover-stage{position:relative;width:100%;transition:width .25s ease}
-.cover-tile{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;overflow:hidden;background:#d9d9d9;color:#777;display:grid;place-items:center;padding:0;font:inherit;transition:aspect-ratio .25s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}
+.cover-stage{position:relative;width:100%}
+.cover-tile{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;overflow:hidden;background:#d9d9d9;color:#777;display:grid;place-items:center;padding:0;font:inherit;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}
 .cover-tile.square{aspect-ratio:1/1}
 .cover-flip,.cover-edit,.cover-upload,.cover-match{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--gold);border-radius:999px;background:#fffaf0;color:var(--head);font:inherit;font-weight:800;font-size:12.5px;padding:7px 10px;min-height:36px;cursor:pointer;white-space:nowrap}
 .cover-flip svg,.cover-edit svg,.cover-upload svg,.cover-match svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -262,8 +262,13 @@ input,select,textarea{font-weight:500}
 @media(max-width:520px){
 
 
-/* الغلاف جنب الدرس في قائمة الروابط نفسها، لا خانة لوحدها */
-.item>.cover-control{width:132px;flex:none}
+/* غلاف الدرس كبير بعرض الكارت في الأدمن كله، زي حجمه وقت التعديل */
+.item{content-visibility:auto;contain-intrinsic-size:auto 340px}
+.item>.it-num{order:1}
+.item>.cover-control{flex:1 1 100%;order:2;width:auto}
+.item>.cover-control .cover-stage{width:min(100%,360px);margin-inline:auto}
+.item>.it-main{flex:1 1 100%;order:3}
+.item>.it-actions{order:4}
 .sec-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .sec-head>h3{flex:1;min-width:140px;margin:0}
 .sec-head>.cover-control{width:168px;flex:none}
@@ -277,7 +282,7 @@ input,select,textarea{font-weight:500}
 .item:has(.lesson-edit)>.cover-control .cover-stage{width:min(100%,360px);margin-inline:auto}
 .covers-tools{margin-top:8px}
 .sec-head:has(.cover-text-fields:not([hidden]))>h3,.grp-head:has(.cover-text-fields:not([hidden]))>h4{order:-1;flex:1 1 100%;width:100%;margin:0 0 2px}
-@media(max-width:520px){.item>.cover-control{width:112px}.sec-head>.cover-control{width:140px}.grp-head>.cover-control{width:112px}}
+@media(max-width:520px){.sec-head>.cover-control{width:140px}.grp-head>.cover-control{width:112px}}
 
 }
 /* ===== وضع الترتيب (نفس شكل جوجل، بألوان الأدمن) ===== */
@@ -4623,7 +4628,7 @@ function autoCoverFor(c){
   saveCover(c.kind,c.sec,c.grp,c.it,c.secName,c.grpName,data);
  }).catch(function(){setCoversMsg("التصميم ما كملش. جرّب تاني.","err")});
 }
-var _coverAutoRunning=false,_coverAutoAgain=false,_coverAutoTried={};
+var _coverAutoRunning=false,_coverAutoAgain=false,_coverAutoTried={},_coverAutoForce=false,_coverAutoScrollWatch=false,_coverAutoLastScroll=0;
 function liveCoverOf(c){
  var target=c.kind==="item"?c.it:(c.kind==="grp"?c.grp:c.sec);
  if(target)return coverOf(target);
@@ -4644,6 +4649,8 @@ function autoDesignEmptyCovers(){
  });
  if(!empties.length)return;
  _coverAutoRunning=true;
+ if(!_coverAutoScrollWatch){_coverAutoScrollWatch=true;
+  window.addEventListener("scroll",function(){_coverAutoLastScroll=Date.now();scheduleAutoDesignCovers()},{passive:true});}
  setCoversMsg("بصمم الأغلفة الفاضية تلقائيًا...","");
  var done=0,idx=0;
  function finish(){
@@ -4656,6 +4663,25 @@ function autoDesignEmptyCovers(){
  }
  function step(){
   if(idx>=empties.length){finish();return}
+  /* التصميم التلقائي للظاهر على الشاشة بس عشان الأدمن ما يعلّقش؛
+     الباقي يتصمم لما يقرب بالتمرير، أو كله وقت الحفظ */
+  if(!_coverAutoForce&&Date.now()-_coverAutoLastScroll<300){setTimeout(step,320);return}
+  if(!_coverAutoForce){
+   var picked=-1;
+   for(var j=idx;j<empties.length;j++){
+    var t=empties[j]._tile;
+    if(t&&document.body.contains(t)){
+     var r=t.getBoundingClientRect();
+     if(r.bottom>-200&&r.top<window.innerHeight+600){picked=j;break}
+    }
+   }
+   if(picked<0){
+    if(!_coverAutoScrollWatch){_coverAutoScrollWatch=true;
+     window.addEventListener("scroll",function(){_coverAutoLastScroll=Date.now();scheduleAutoDesignCovers()},{passive:true});}
+    finish();return;
+   }
+   var tmp=empties[idx];empties[idx]=empties[picked];empties[picked]=tmp;
+  }
   var c=empties[idx++];
   if(liveCoverOf(c)){step();return}
   _coverAutoTried[coverCtxKey(c)]=1;
@@ -4669,8 +4695,8 @@ function autoDesignEmptyCovers(){
      var img=document.createElement("img");img.src=coverDisplaySrc(data);img.alt="";img.loading="lazy";img.decoding="async";img.fetchPriority="low";c._tile.appendChild(img);
     }
    }
-   setTimeout(step,30);
-  }).catch(function(){setTimeout(step,30)});
+   if(window.requestIdleCallback)requestIdleCallback(step,{timeout:900});else setTimeout(step,60);
+  }).catch(function(){setTimeout(step,60)});
  }
  step();
 }
@@ -5559,7 +5585,7 @@ function waitForCoverValue(c,tries){
  if(tries<=0)return Promise.resolve("");
  if(!_coverAutoRunning){
   if(_coverAutoTried[coverCtxKey(c)])return Promise.resolve("");
-  autoDesignEmptyCovers();
+  _coverAutoForce=true;autoDesignEmptyCovers();
   if(!_coverAutoRunning)return Promise.resolve(currentCoverValue(c));
  }
  return new Promise(function(r){setTimeout(r,200)}).then(function(){return waitForCoverValue(c,tries-1)});
