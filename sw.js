@@ -1,4 +1,4 @@
-var CACHE = "droos-v34-scale-5000";
+var CACHE = "droos-v35-lessons-one-file";
 var CORE = ["./", "./index.html", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png"];
 
@@ -34,7 +34,7 @@ self.addEventListener("fetch", function (e) {
     return;
   }
   var fresh = e.request.mode === "navigate" ||
-    /\/(index\.html|data\.json|extra\.json|manifest\.webmanifest|sw\.js)?$/.test(url.pathname);
+    /\/(index\.html|lessons\.json|data\.json|extra\.json|manifest\.webmanifest|sw\.js)?$/.test(url.pathname);
   e.respondWith(
     fetch(e.request, fresh ? { cache: "no-store" } : undefined).then(function (res) {
       if (res.ok) {
