@@ -6,6 +6,7 @@
 <meta http-equiv="Expires" content="0">
 <title>إدارة الروابط — دروس وخطب</title>
 <meta name="robots" content="noindex,nofollow,noarchive">
+<script>window.DK_SHARED={url:"https://kkhdfgxaistdrfzavrlt.supabase.co",key:"sb_publishable_tZSavRLOjnWZtrtztJuUuw_RujIYwd6"};</script>
 <style>
 :root{--brown:#956535;--head:#6b4423;--soft:#5a4430;--deep:#5c3a1b;--gold:#c5ae68;--gold2:#e8d28a;--cream:#fcf5e3;--ink:#2e1c0c;--card:#fffaf0;--line:#d2bc84}
 *{box-sizing:border-box}
@@ -223,7 +224,7 @@ input,select,textarea{font-weight:500}
 .fld label,.arcrow label,.chk,.summary,.msg,.cs-btn,.cs-pick,.tr-all{font-family:'Hand Letters','Segoe UI',Tahoma,system-ui,sans-serif;font-weight:600;letter-spacing:normal}
 
 /* ===== الأغلفة ===== */
-.cover-stage{position:relative;width:100%}
+.cover-stage{position:relative;width:100%;transition:width .25s ease}
 .cover-tile{width:100%;aspect-ratio:16/9;border:0;border-radius:14px;overflow:hidden;background:#d9d9d9;color:#777;display:grid;place-items:center;padding:0;font:inherit;transition:aspect-ratio .25s ease;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:pan-y}
 .cover-tile.square{aspect-ratio:1/1}
 .cover-flip,.cover-edit,.cover-upload,.cover-match{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1.5px solid var(--gold);border-radius:999px;background:#fffaf0;color:var(--head);font:inherit;font-weight:800;font-size:12.5px;padding:7px 10px;min-height:36px;cursor:pointer;white-space:nowrap}
@@ -270,7 +271,10 @@ input,select,textarea{font-weight:500}
 .grp-head>h4{flex:1;min-width:140px;margin:0}
 .grp-head>.cover-control{width:132px;flex:none}
 .item>.cover-control:has(.cover-text-fields:not([hidden])),.sec-head>.cover-control:has(.cover-text-fields:not([hidden])),.grp-head>.cover-control:has(.cover-text-fields:not([hidden])){flex:1 1 100%;order:5;width:auto}
-.item>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage,.sec-head>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage,.grp-head>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage{width:168px}
+/* الغلاف يكبر وقت التعديل عشان يتشاف، ويصغر تاني بعد التعديل */
+.item>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage,.sec-head>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage,.grp-head>.cover-control:has(.cover-text-fields:not([hidden])) .cover-stage{width:min(100%,360px);margin-inline:auto}
+.item:has(.lesson-edit)>.cover-control{flex:1 1 100%;order:4;width:auto}
+.item:has(.lesson-edit)>.cover-control .cover-stage{width:min(100%,360px);margin-inline:auto}
 .covers-tools{margin-top:8px}
 .sec-head:has(.cover-text-fields:not([hidden]))>h3,.grp-head:has(.cover-text-fields:not([hidden]))>h4{order:-1;flex:1 1 100%;width:100%;margin:0 0 2px}
 @media(max-width:520px){.item>.cover-control{width:112px}.sec-head>.cover-control{width:140px}.grp-head>.cover-control{width:112px}}
@@ -282,6 +286,8 @@ input,select,textarea{font-weight:500}
 .list-tools .btn{display:inline-flex;align-items:center;gap:6px}
 .list-tools .btn svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .list-mode[aria-pressed="true"]{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep);border-color:var(--gold)}
+.lesson-views{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:6px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:rgba(197,174,104,.20);color:var(--head);font-weight:800;font-size:14px;line-height:1.5;white-space:nowrap}
+.lesson-views svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #btnReorder svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .reorder-chip{display:inline-flex;align-items:center;gap:9px;background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep);border:1.5px solid var(--gold);border-radius:999px;padding:10px 38px;font:inherit;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 4px 14px rgba(92,58,27,.16)}
 .reorder-chip:hover{filter:brightness(1.05)}
@@ -405,6 +411,7 @@ input,select,textarea{font-weight:500}
         <button class="btn small ghost list-mode" type="button" id="btnModeRename" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>تعديل</span></button>
         <button class="btn small ghost list-mode" type="button" id="btnModeMove" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/></svg><span>نقل</span></button>
         <button class="btn small ghost list-mode" type="button" id="btnModeDelete" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M10 11v6M14 11v6"/></svg><span>حذف</span></button>
+        <button class="btn small ghost list-mode" type="button" id="btnModeViews" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span>المشاهدات</span></button>
         </div>
         <div class="msg" id="reorderMsg"></div>
         <div id="reorderPanel" hidden>
@@ -1212,6 +1219,79 @@ function openMoveGroup(si,gi,anchor){
 function forgetPendingGrp(secName,grpName){Object.keys(PENDING_NEW_GRPS).forEach(function(k){var i=k.indexOf("|");if(nrm(secNameOf(k.slice(0,i)))===nrm(secName)&&nrm(k.slice(i+1))===nrm(grpName))delete PENDING_NEW_GRPS[k]})}
 function renamePendingSec(oldName,newName){if(PENDING_NEW_SECS[oldName]){delete PENDING_NEW_SECS[oldName];PENDING_NEW_SECS[newName]=1}Object.keys(PENDING_NEW_GRPS).forEach(function(k){var i=k.indexOf("|");if(nrm(secNameOf(k.slice(0,i)))===nrm(oldName)){var nm=k.slice(i+1);delete PENDING_NEW_GRPS[k];PENDING_NEW_GRPS[newName+"|"+nm]=1}})}
 var LIST_LIMIT=200,LIST_QUERY="",LIST_MODE="";
+/* المشاهدات من نفس دالة الموقع الحقيقية dk_unique_view_counts:
+   قراءة بس، والعدد صفر لو الدرس مالوش مشاهدات مسجلة */
+var LESSON_VIEWS={},LESSON_VIEWS_LOADING=false,LESSON_VIEWS_LOADED=false;
+function siteViewKey(u){
+ var pr=providerInfo(u);if(pr)return pr.key;
+ var s=String(u||"").trim(),low=s.toLowerCase(),m;
+ m=low.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/|v\/))([a-z0-9_-]{6,})/);
+ if(m)return "yt:"+m[1];
+ m=low.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([a-z0-9_-]{10,})/);
+ if(m)return "gd:"+m[1];
+ m=low.match(/(?:^|\/\/|\.)t\.me\/(?:s\/)?([a-z0-9_]{3,}(?:\/\d+)?)/);
+ if(m)return "tg:"+m[1].replace(/\/+$/,"");
+ return low.replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/[?#].*$/,"").replace(/\/+$/,"");
+}
+function viewKeyAliases(raw){
+ var out=[],seen={};
+ [raw,canonicalItemKey(raw),coverCanonKey(raw),siteViewKey(raw),ukey(raw)].forEach(function(k){
+  k=String(k||"").trim();if(k&&!seen[k]){seen[k]=1;out.push(k)}
+ });
+ return out;
+}
+function lessonViewCount(it){
+ var n=0;
+ [itemKey(it),it&&it.pid,it&&it.u].forEach(function(raw){
+  viewKeyAliases(raw).forEach(function(k){n=Math.max(n,Number(LESSON_VIEWS[k])||0)});
+ });
+ return n;
+}
+function paintLessonViews(){
+ document.querySelectorAll(".lesson-views").forEach(function(v){
+  var n=v._item?lessonViewCount(v._item):0,num=v.querySelector(".vnum");
+  if(num)num.textContent=arNum(n);
+  v.title="عدد المشاهدات";
+  v.setAttribute("aria-label","عدد المشاهدات "+arNum(n));
+ });
+}
+function loadLessonViews(){
+ if(LESSON_VIEWS_LOADING)return;
+ var cfg=window.DK_SHARED||{},url=String(cfg.url||"").trim().replace(/\/+$/,""),key=String(cfg.key||"").trim();
+ if(!url||!key){
+  if(!LESSON_VIEWS_LOADED)setCoversMsg("مش قادر أجيب عدد المشاهدات دلوقتي، والأصفار اللي ظاهرة مؤقتة.","warn");
+  return;
+ }
+ LESSON_VIEWS_LOADING=true;
+ var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+ var timer=ctrl?setTimeout(function(){ctrl.abort()},15000):null;
+ fetch(url+"/rest/v1/rpc/dk_unique_view_counts",{
+  method:"POST",
+  headers:{"apikey":key,"Authorization":"Bearer "+key,"Content-Type":"application/json"},
+  body:"{}",signal:ctrl?ctrl.signal:undefined
+ }).then(function(r){
+  if(!r.ok)throw new Error("views "+r.status);
+  return r.json();
+ }).then(function(rows){
+  LESSON_VIEWS={};
+  (Array.isArray(rows)?rows:[]).forEach(function(r){
+   if(!r||!r.lesson_key)return;
+   var n=Math.max(0,Number(r.views)||0);
+   viewKeyAliases(r.lesson_key).forEach(function(k){
+    LESSON_VIEWS[k]=Math.max(Number(LESSON_VIEWS[k])||0,n);
+   });
+  });
+  LESSON_VIEWS_LOADED=true;
+  paintLessonViews();
+  if(LIST_MODE==="views")setCoversMsg("","");
+ }).catch(function(){
+  if(!LESSON_VIEWS_LOADED&&LIST_MODE==="views")
+   setCoversMsg("مش قادر أجيب عدد المشاهدات دلوقتي، والأصفار اللي ظاهرة مؤقتة.","warn");
+ }).then(function(){
+  if(timer)clearTimeout(timer);
+  LESSON_VIEWS_LOADING=false;
+ });
+}
 /* القائمة نضيفة افتراضيًا من غير أي أزرار وظائف، وكل زر جنب الترتيب
    يبين أدوات وظيفته فقط، والضغط عليه تاني يخفيها */
 function setListMode(mode){
@@ -1219,17 +1299,18 @@ function setListMode(mode){
  /* وظيفة واحدة بس في المرة: فتح أي وظيفة روابط يقفل أي وظيفة أغلفة شغالة */
  if(LIST_MODE&&typeof COVER_MODE!=="undefined"&&COVER_MODE&&typeof setCoverMode==="function")setCoverMode(COVER_MODE);
  var _lc=$("listCard");if(_lc){if(LIST_MODE)_lc.setAttribute("data-list-mode",LIST_MODE);else _lc.removeAttribute("data-list-mode")}
- [["btnModeRename","rename"],["btnModeMove","move"],["btnModeDelete","delete"]].forEach(function(pair){
+ [["btnModeRename","rename"],["btnModeMove","move"],["btnModeDelete","delete"],["btnModeViews","views"]].forEach(function(pair){
   var b=$(pair[0]);if(b)b.setAttribute("aria-pressed",LIST_MODE===pair[1]?"true":"false");
  });
  var y=window.scrollY||0;renderList();window.scrollTo(0,y);
+ if(LIST_MODE==="views")loadLessonViews();
 }
-[["btnModeRename","rename"],["btnModeMove","move"],["btnModeDelete","delete"]].forEach(function(pair){
+[["btnModeRename","rename"],["btnModeMove","move"],["btnModeDelete","delete"],["btnModeViews","views"]].forEach(function(pair){
  var b=$(pair[0]);if(b)b.onclick=function(){setListMode(pair[1])};
 });
 function renderList(){
  var _rb=$("btnReorder");if(_rb)_rb.style.display=(DATA.length&&!REORDER_OPEN)?"":"none";
- ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.style.display=(DATA.length&&!REORDER_OPEN)?"":"none"});
+ ["btnModeRename","btnModeMove","btnModeDelete","btnModeViews"].forEach(function(id){var b=$(id);if(b)b.style.display=(DATA.length&&!REORDER_OPEN)?"":"none"});
  var box=$("listBox");box.textContent="";
  if(typeof COVER_TARGETS!=="undefined")COVER_TARGETS=[];
  var _lq=nrm(LIST_QUERY),_shown=0,_skipped=0;
@@ -1327,9 +1408,17 @@ function renderList(){
     var t=document.createElement("div");t.className="it-title";
     t.textContent=it.t||(it.p&&it.p[0])||"بدون عنوان";head.appendChild(t);main.appendChild(head);
     row.appendChild(num);
-    row.appendChild(coverControl({kind:"item",sec:s,grp:g,it:it,secName:s.name,grpName:g.g,title:it.t||(it.p&&it.p[0])||"بدون عنوان",desc:((it.p||[]).join(" ")),date:it.d||"",current:it.cover}));
+    var coverEl=coverControl({kind:"item",sec:s,grp:g,it:it,secName:s.name,grpName:g.g,title:it.t||(it.p&&it.p[0])||"بدون عنوان",desc:((it.p||[]).join(" ")),date:it.d||"",current:it.cover});
+    if(LIST_MODE==="views"){
+     var viewsBadge=document.createElement("div");viewsBadge.className="lesson-views";viewsBadge._item=it;
+     viewsBadge.title="عدد المشاهدات";
+     viewsBadge.setAttribute("aria-label","عدد المشاهدات "+arNum(lessonViewCount(it)));
+     viewsBadge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="vnum">'+arNum(lessonViewCount(it))+'</span>';
+     coverEl.appendChild(viewsBadge);
+    }
+    row.appendChild(coverEl);
     row.appendChild(main);
-    if(LIST_MODE){
+    if(LIST_MODE&&LIST_MODE!=="views"){
      var acts=document.createElement("div");acts.className="it-actions";
      if(LIST_MODE==="rename"){
       var br=document.createElement("button");br.type="button";br.className="btn small ghost";
@@ -1357,6 +1446,10 @@ function renderList(){
        });
        var ok=document.createElement("button");ok.type="button";ok.className="btn small lesson-edit-done";ok.textContent="تم";
        wrap.appendChild(ok);mainEl.appendChild(wrap);inp.focus();
+       /* التعديل دايركت: الغلاف الكبير يتحدث لحظيًا وهو بيكتب */
+       [inp,dinp,dateInp].forEach(function(el){el.addEventListener("input",function(){
+        if(coverEl&&coverEl._setCoverText)coverEl._setCoverText(inp.value,dinp.value,dateInp.value);
+       })});
        ok.onclick=async function(){
         var nv=String(inp.value||"").replace(/\s+/g," ").trim();
         var nd=String(dinp.value||"").trim();
@@ -1658,12 +1751,12 @@ function openReorder(){
  /* وظيفة واحدة بس في المرة: الترتيب يقفل أي وظيفة روابط أو أغلفة شغالة */
  if(LIST_MODE){
   LIST_MODE="";
-  ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.setAttribute("aria-pressed","false")});
+  ["btnModeRename","btnModeMove","btnModeDelete","btnModeViews"].forEach(function(id){var b=$(id);if(b)b.setAttribute("aria-pressed","false")});
   var _lc3=$("listCard");if(_lc3)_lc3.removeAttribute("data-list-mode");
  }
  if(typeof COVER_MODE!=="undefined"&&COVER_MODE&&typeof setCoverMode==="function")setCoverMode(COVER_MODE);
  var _ct=document.querySelector(".covers-tools");if(_ct)_ct.style.display="none";
- ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.style.display="none"});
+ ["btnModeRename","btnModeMove","btnModeDelete","btnModeViews"].forEach(function(id){var b=$(id);if(b)b.style.display="none"});
  REORDER_OPEN=true;
  REORDER_SIG=reorderSig();
  buildReorder();
@@ -1694,7 +1787,7 @@ function closeReorder(){
  $("listBox").hidden=false;
  $("btnReorder").style.display="";
  var _ct2=document.querySelector(".covers-tools");if(_ct2)_ct2.style.display="";
- ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.style.display=""});
+ ["btnModeRename","btnModeMove","btnModeDelete","btnModeViews"].forEach(function(id){var b=$(id);if(b)b.style.display=""});
  if(changed){
   /* الترتيب يتحفظ في lessons.json بالترتيب الجديد نفسه،
      فالموقع يعرض نفس الترتيب بالظبط من ملف البيانات الواحد */
@@ -5668,12 +5761,18 @@ function coverControl(c){
  function onTextInput(){
   _coverTextEdits[coverTextEditKey(c)]={
    title:String(titleInput.value||""),desc:String(descInput.value||""),date:String(dateInput.value||"")};
+  /* التعديل دايركت: الغلاف يتحدث لحظيًا وهو بيكتب */
   if(editTimer)clearTimeout(editTimer);
-  editTimer=setTimeout(function(){editTimer=null;refreshPreview()},450);
+  editTimer=setTimeout(function(){editTimer=null;refreshPreview()},150);
  }
  titleInput.addEventListener("input",onTextInput);
  descInput.addEventListener("input",onTextInput);
  dateInput.addEventListener("input",onTextInput);
+ /* تعديل الدرس دايركت على الغلاف: خانات الدرس تحدّث الغلاف لحظيًا */
+ wrap._setCoverText=function(t,d,dt){
+  titleInput.value=t||"";descInput.value=d||"";dateInput.value=dt||"";
+  onTextInput();
+ };
  edit.onclick=function(e){
   e.stopPropagation();
   fields.hidden=!fields.hidden;
@@ -5720,6 +5819,39 @@ function coverDescOfItems(items){
    تتغير لشكل السلسلة نفسه: نفس اللون والخطوط والمشهد والشكل
    وستايل الاسم من غلاف السلسلة، وكل درس بعنوانه ووصفه وتاريخه */
 var _matchRunning=false;
+/* عدد ضغطات «طابق أغلفة السلسلة» لكل سلسلة: أول ضغطة تطابق،
+   وكل ضغطة بعدها تغيّر الشكل بهوية جديدة للسلسلة كلها مع بعض */
+var _matchPress={};
+try{_matchPress=JSON.parse(localStorage.getItem("droos-match-press-v1")||"{}")||{}}catch(e){_matchPress={}}
+function matchPressKey(c,sec){
+ return (sec?sec.name:(c.secName||""))+"|"+(c.kind==="grp"?(c.grp?c.grp.g:(c.grpName||"")):"");
+}
+function seriesVariantProfile(c,sec,variant){
+ /* هوية جديدة كاملة كل ضغطة: عائلة ألوان وخطوط ومشهد وشكل وجهة
+    وستايل اسم مختلفين عن الضغطة اللي قبلها، والسلسلة كلها مع بعض */
+ var base={kind:c.kind,sec:sec,grp:c.grp||null,it:null,
+  secName:sec?sec.name:(c.secName||""),grpName:c.kind==="grp"?(c.grp?c.grp.g:(c.grpName||"")):"",
+  title:c.title||(sec?sec.name:""),desc:""};
+ var idn=coverIdentity(base);
+ var ord=coverTemplateOrder(base).order;
+ var idx=ord[(variant*7)%ord.length];
+ var tp=COVER_TEMPLATES[idx];
+ var family=(idn.family+variant*3)%10;
+ var shade=(idn.shade+variant)%2;
+ var pairs=tp.modern?COVER_MODERN_PAIRS:COVER_FONT_PAIRS;
+ var basePair=tp.modern?idn.modernPair:idn.classicPair;
+ var pairIdx=pairs.indexOf(basePair);if(pairIdx<0)pairIdx=0;
+ var seed="series-variant|"+idn.key+"|"+variant;
+ return {idx:idx,diff:0,overrides:{
+  palette:COVER_PALETTES[family*2+(shade?1:0)],
+  fontPair:pairs[(pairIdx+variant)%pairs.length],
+  side:(variant%2)?(idn.side==="R"?"L":"R"):idn.side,
+  nameStyle:(idn.nameStyle+variant)%6,
+  shape:pickCoverShape(coverTopic(base),tp,base,variant),
+  researchStyle:((coverHash(seed+"|research")>>>6)+variant*3)%10,
+  researchName:variant%2,
+  fxMix:(coverHash(seed+"|fxmix")+variant)%6,seed:seed}};
+}
 function seriesCoverProfile(c){
  /* الهوية من أغلفة الدروس نفسها الأول (هي المتضبطة)، وغلاف الدورة
     يتعمل بنفس شكلها، مش العكس */
@@ -5749,30 +5881,62 @@ function matchSeriesCovers(c,btn){
   (sec.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){jobs.push({grp:g,it:it})})});
  }
  if(!sec||!jobs.length){setCoversMsg("مفيش دروس في السلسلة دي لسه.","warn");return}
+ var pressKey=matchPressKey(c,sec);
+ var press=(_matchPress[pressKey]||0)+1,variant=press-1;
  _matchRunning=true;if(btn)btn.disabled=true;
- setCoversMsg("بطابق أغلفة السلسلة...","");
- seriesCoverProfile(c).then(function(profile){
-  var idx=0,done=0;
+ setCoversMsg(variant?"بغيّر شكل أغلفة السلسلة...":"بطابق أغلفة السلسلة...","");
+ (variant?Promise.resolve(seriesVariantProfile(c,sec,variant)):seriesCoverProfile(c)).then(function(profile){
+  /* أغلفة السلاسل نفسها جزء من المطابقة: ضغطة القسم تغيّر غلاف
+     القسم وأغلفة كل مجموعاته/سلاسله مع الدروس بنفس البروفايل،
+     فلا يفضل غلاف سلسلة بلون قديم والدروس بلون جديد */
+  var seriesJobs=[];
+  if(c.kind==="grp"&&c.grp){
+   seriesJobs.push({kind:"grp",grp:c.grp,grpName:c.grp.g,title:c.grp.g});
+  }else{
+   seriesJobs.push({kind:"sec",grp:null,grpName:"",title:sec.name});
+   (sec.groups||[]).forEach(function(g){
+    seriesJobs.push({kind:"grp",grp:g,grpName:g.g,title:g.g});
+   });
+  }
+  var idx=0,done=0,failed=0,total=jobs.length+seriesJobs.length;
   function finishMatch(){
    _matchRunning=false;
-   logEvent("طابق أغلفة سلسلة «"+(c.title||"")+"» ("+done+" غلاف)");
+   if(!failed){
+    _matchPress[pressKey]=press;
+    try{localStorage.setItem("droos-match-press-v1",JSON.stringify(_matchPress))}catch(e){}
+    logEvent((variant?"غيّر شكل أغلفة سلسلة «":"طابق أغلفة سلسلة «")+(c.title||"")+"» ("+done+" غلاف)");
+   }
    render();
-   setCoversMsg("تمت مطابقة "+done+" غلاف لشكل السلسلة. احفظ بزر «حفظ» وارفع اللي جوه الملف.","ok");
+   if(failed){
+    setCoversMsg("في "+failed+" غلاف ما اتعملش. دوس «طابق أغلفة السلسلة» تاني عشان يكمل بنفس الشكل.","warn");
+   }else{
+    setCoversMsg(variant
+     ?"اتغير شكل "+done+" غلاف. دوس «طابق أغلفة السلسلة» تاني لو عاوز شكل غيره، واحفظ بزر «حفظ» وارفع اللي جوه الملف."
+     :"تمت مطابقة "+done+" غلاف لشكل السلسلة. دوس «طابق أغلفة السلسلة» تاني لو عاوز تغيّر الشكل، واحفظ بزر «حفظ» وارفع اللي جوه الملف.","ok");
+   }
+  }
+  function seriesStep(sidx){
+   if(sidx>=seriesJobs.length){finishMatch();return}
+   var sj=seriesJobs[sidx];
+   setCoversMsg((variant?"بغيّر شكل أغلفة السلسلة... (":"بطابق أغلفة السلسلة... (")+(jobs.length+sidx+1)+" من "+total+")","");
+   var sctx={kind:sj.kind,sec:sec,grp:sj.grp,it:null,secName:sec.name,
+    grpName:sj.grpName,title:sj.title,desc:"",current:sj.grp?sj.grp.cover:sec.cover};
+   var soverrides=Object.assign({},profile.overrides,{coverDesc:""});
+   function renderSeries(retried){
+    renderAutoCover(sctx,profile.idx,false,0,soverrides).then(function(data){
+     saveCover(sj.kind,sec,sj.grp,null,sec.name,sj.grpName,data,{noRender:true,noMsg:true,noLog:true});
+     done++;seriesStep(sidx+1);
+    }).catch(function(){
+     if(!retried)renderSeries(true);
+     else{failed++;seriesStep(sidx+1)}
+    });
+   }
+   renderSeries(false);
   }
   function step(){
-   if(idx>=jobs.length){
-    /* غلاف الدورة/السلسلة نفسه يتعمل بنفس شكل دروسها بالظبط */
-    var sctx={kind:c.kind,sec:sec,grp:c.grp||null,it:null,secName:sec.name,
-     grpName:c.kind==="grp"?(c.grp?c.grp.g:c.grpName):"",title:c.title||sec.name,desc:"",current:currentCoverValue(c)};
-    var soverrides=Object.assign({},profile.overrides,{coverDesc:""});
-    renderAutoCover(sctx,profile.idx,false,0,soverrides).then(function(data){
-     saveCover(c.kind,sec,c.grp||null,null,sec.name,sctx.grpName,data,{noRender:true,noMsg:true,noLog:true});
-     finishMatch();
-    }).catch(finishMatch);
-    return;
-   }
+   if(idx>=jobs.length){seriesStep(0);return}
    var j=jobs[idx++],it=j.it;
-   setCoversMsg("بطابق أغلفة السلسلة... ("+idx+" من "+jobs.length+")","");
+   setCoversMsg((variant?"بغيّر شكل أغلفة السلسلة... (":"بطابق أغلفة السلسلة... (")+idx+" من "+total+")","");
    var ctx={kind:"item",sec:sec,grp:j.grp,it:it,secName:sec.name,grpName:j.grp?j.grp.g:sec.name,
     title:it.t||(it.p&&it.p[0])||it.u,desc:((it.p||[]).join(" ")),date:it.d||"",current:it.cover};
    var dsc=String(ctx.desc||"").trim(),dt=String(ctx.date||"").trim();
@@ -5780,7 +5944,7 @@ function matchSeriesCovers(c,btn){
    renderAutoCover(ctx,profile.idx,false,0,overrides).then(function(data){
     saveCover("item",sec,j.grp,it,sec.name,ctx.grpName,data,{noRender:true,noMsg:true,noLog:true});
     done++;step();
-   }).catch(function(){step()});
+   }).catch(function(){failed++;step()});
   }
   step();
  }).catch(function(){
@@ -5796,7 +5960,7 @@ function setCoverMode(mode){
  /* وظيفة واحدة بس في المرة: فتح أي وظيفة أغلفة يقفل أي وظيفة روابط شغالة */
  if(COVER_MODE&&typeof LIST_MODE!=="undefined"&&LIST_MODE){
   LIST_MODE="";
-  ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.setAttribute("aria-pressed","false")});
+  ["btnModeRename","btnModeMove","btnModeDelete","btnModeViews"].forEach(function(id){var b=$(id);if(b)b.setAttribute("aria-pressed","false")});
   var _lc2=$("listCard");if(_lc2)_lc2.removeAttribute("data-list-mode");
   var _y2=window.scrollY||0;renderList();window.scrollTo(0,_y2);
  }
