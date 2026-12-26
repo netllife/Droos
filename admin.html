@@ -252,6 +252,9 @@ input,select,textarea{font-weight:500}
 #listCard[data-cover-mode="match"] .cover-actions>.cover-match{display:inline-flex}
 /* مطابقة الأغلفة: نفس خلفية وخط الأزرار المجاورة، والأيقونة مثلث فقط */
 .cover-match{flex:0 0 auto;width:max-content;max-width:calc(100vw - 44px)}
+/* زر المطابقة مش في خانة التعديل: يختفي أول ما التعديل يفتح */
+.cover-control:has(.cover-text-fields:not([hidden])) .cover-match{display:none!important}
+#listCard[data-list-mode="rename"] .cover-match{display:none!important}
 .cover-change{background:linear-gradient(180deg,var(--gold2),var(--gold));color:var(--deep)}
 .cover-upload{background:#fffaf0;color:var(--head)}
 .cover-upload:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -1213,6 +1216,9 @@ var LIST_LIMIT=200,LIST_QUERY="",LIST_MODE="";
    يبين أدوات وظيفته فقط، والضغط عليه تاني يخفيها */
 function setListMode(mode){
  LIST_MODE=(LIST_MODE===mode)?"":mode;
+ /* وظيفة واحدة بس في المرة: فتح أي وظيفة روابط يقفل أي وظيفة أغلفة شغالة */
+ if(LIST_MODE&&typeof COVER_MODE!=="undefined"&&COVER_MODE&&typeof setCoverMode==="function")setCoverMode(COVER_MODE);
+ var _lc=$("listCard");if(_lc){if(LIST_MODE)_lc.setAttribute("data-list-mode",LIST_MODE);else _lc.removeAttribute("data-list-mode")}
  [["btnModeRename","rename"],["btnModeMove","move"],["btnModeDelete","delete"]].forEach(function(pair){
   var b=$(pair[0]);if(b)b.setAttribute("aria-pressed",LIST_MODE===pair[1]?"true":"false");
  });
@@ -1649,6 +1655,15 @@ function roDragEnd(ev){
 }
 function openReorder(){
  if(!DATA.length||REORDER_OPEN)return;
+ /* وظيفة واحدة بس في المرة: الترتيب يقفل أي وظيفة روابط أو أغلفة شغالة */
+ if(LIST_MODE){
+  LIST_MODE="";
+  ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.setAttribute("aria-pressed","false")});
+  var _lc3=$("listCard");if(_lc3)_lc3.removeAttribute("data-list-mode");
+ }
+ if(typeof COVER_MODE!=="undefined"&&COVER_MODE&&typeof setCoverMode==="function")setCoverMode(COVER_MODE);
+ var _ct=document.querySelector(".covers-tools");if(_ct)_ct.style.display="none";
+ ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.style.display="none"});
  REORDER_OPEN=true;
  REORDER_SIG=reorderSig();
  buildReorder();
@@ -1678,6 +1693,8 @@ function closeReorder(){
  $("reorderPanel").hidden=true;
  $("listBox").hidden=false;
  $("btnReorder").style.display="";
+ var _ct2=document.querySelector(".covers-tools");if(_ct2)_ct2.style.display="";
+ ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.style.display=""});
  if(changed){
   /* الترتيب يتحفظ في lessons.json بالترتيب الجديد نفسه،
      فالموقع يعرض نفس الترتيب بالظبط من ملف البيانات الواحد */
@@ -2328,6 +2345,9 @@ function clearAddedRows(){
   u.value="";if(ti)ti.value="";if(de)de.value="";if(da)da.value="";
   fillQuickDest(d,"","");
  });
+ /* بعد الإضافة ترجع خانة اللينكات لينك واحد فاضي، والزائد يزود */
+ while(box.children.length>1)box.removeChild(box.lastChild);
+ renumRows();
  saveRows();updateBulkBtn();
 }
 function renumRows(){
@@ -2879,11 +2899,12 @@ function modernArrow(ctx,x,y,dir,color){
  ctx.restore();
 }
 function drawModernTitle(ctx,tp,title,x,w,desc){
- var hasDesc=!!String(desc||"").trim();
- var p=hasDesc?{main:String(title||"").trim(),sub:String(desc||"").trim()}:splitCoverTitle(title),c=coverColors(tp),lay=tp.modernLayout||0;
- var main,lh,sub=null,subLh=0,subFont=tp.subFont,block;
+ var dd=splitCoverDescDate(desc);
+ var hasDesc=!!(dd.desc||dd.date);
+ var p=hasDesc?{main:String(title||"").trim(),sub:dd.desc}:splitCoverTitle(title),c=coverColors(tp),lay=tp.modernLayout||0;
+ var main,lh,sub=null,subLh=0,subFont=tp.subFont,block,fitted=null;
  if(hasDesc){
-  var fitted=fitCoverTitleDesc(ctx,tp,p.main,p.sub,w,true);
+  fitted=fitCoverTitleDesc(ctx,tp,p.main,p.sub,w,true,dd.date);
   main=fitted.main;lh=fitted.lh;sub=fitted.desc;subLh=fitted.descLh;subFont=fitted.descFont;block=fitted.block;
  }else{
   var scale=COVER_FONT_SCALE[tp.titleFont]||1;
@@ -2958,8 +2979,9 @@ function drawModernTitle(ctx,tp,title,x,w,desc){
   ctx.fillStyle=(lay===0||lay===5||lay===3)?c.ink:c.sub;
   var sy=cy+2;
   sub.lines.forEach(function(line){ctx.fillText(line,x+w-26,sy);sy+=subLh});
-  cy=sy;
+  cy=sy+10;
  }
+ cy=drawCoverDateChip(ctx,tp,fitted,x,w-8,cy,true);
  ctx.restore();return cy;
 }
 var COVER_PALETTES=[
@@ -3662,7 +3684,21 @@ function fitCoverText(ctx,text,maxW,maxLines,startSize,minSize,font){
  return {size:size,lines:lines};
 }
 function simpleCoverDescFont(tp){return tp.subFont==="CoverHand"?"CoverNaskh":tp.subFont}
-function fitCoverTitleDesc(ctx,tp,title,desc,w,modern){
+/* التاريخ خانة لوحده في الغلاف، مش ملزوق في آخر الوصف: نفصله عنه
+   دايمًا مهما وصلنا (سطر لوحده أو جوه الوصف) عشان يترسم تحته بفراغ
+   صغير أو شيب، وأصغر من الوصف في الهيراركي */
+function splitCoverDescDate(desc){
+ var s=String(desc||"").trim();
+ if(!s)return {desc:"",date:""};
+ var lines=s.split(/\n+/).map(function(x){return x.trim()}).filter(Boolean);
+ var last=lines[lines.length-1]||"";
+ var xd=extractHijriDate(last);
+ if(xd.date&&!xd.text)return {desc:lines.slice(0,-1).join(" "),date:xd.date};
+ xd=extractHijriDate(s.replace(/\n/g," "));
+ if(xd.date)return {desc:xd.text,date:xd.date};
+ return {desc:s.replace(/\n/g," "),date:""};
+}
+function fitCoverTitleDesc(ctx,tp,title,desc,w,modern,dateText){
  /* العنوان ضعف الوصف بصريًا بالضبط: عوامل مقاس الخطوط تطبيع بصري،
     فحجم الوصف الاسمي يُحسب منها حتى يظهر نصف العنوان فعلًا.
     الوصف بخط بسيط مفهوش لعب كثير، ويصغر الاثنان معًا بنفس النسبة
@@ -3682,25 +3718,48 @@ function fitCoverTitleDesc(ctx,tp,title,desc,w,modern){
   var titleLines=wrapCoverText(ctx,titleText,w-16);
   var titleWidest=Math.max.apply(null,titleLines.map(function(l){return ctx.measureText(l).width}));
   ctx.font=descSize+"px '"+descFont+"'";
-  var descLines=wrapCoverText(ctx,descText,w-(modern?56:16));
-  var descWidest=Math.max.apply(null,descLines.map(function(l){return ctx.measureText(l).width}));
+  var descLines=descText?wrapCoverText(ctx,descText,w-(modern?56:16)):[];
+  var descWidest=descLines.length?Math.max.apply(null,descLines.map(function(l){return ctx.measureText(l).width})):0;
   var lh=titleSize*(modern?1.22:((tp.titleFont==="CoverArefInk"||tp.titleFont==="CoverArefSwash"||tp.titleFont==="CoverNaskh"||tp.titleFont==="CoverHand")?1.45:1.24));
   var descLh=descSize*1.32;
-  var block=titleLines.length*lh+(modern?62:40)+descLines.length*descLh;
-  best={main:{size:titleSize,lines:titleLines},desc:{size:descSize,lines:descLines},descFont:descFont,lh:lh,descLh:descLh,block:block,titleWidth:titleWidest};
+  /* هيراركي: العنوان كبير، الوصف متوسط (نص العنوان)، التاريخ أصغرهم */
+  var dateSize=descSize*.78,dateLh=dateSize*1.3;
+  var dateGap=dateText?(descLines.length?18:14):0;
+  var block=titleLines.length*lh+(modern?62:40)+descLines.length*descLh+(dateText?dateGap+dateLh+16:0);
+  best={main:{size:titleSize,lines:titleLines},desc:{size:descSize,lines:descLines},descFont:descFont,lh:lh,descLh:descLh,block:block,titleWidth:titleWidest,date:dateText?{size:dateSize,text:dateText}:null,dateLh:dateLh,dateGap:dateGap};
   if(titleLines.length<=7&&descLines.length<=8&&titleWidest<=w-16&&descWidest<=w-(modern?56:16)&&block<=maxBlock)break;
  }
  return best;
 }
 /* منطقة النص الآمنة مقابل الشيخ: سيلويت الثوب في الأسفل يمتد حتى x≈782 (الشيخ يسارًا) أو x≈498 (يمينًا)، فالنص كله يبدأ بعد الثوب بمسافة واضحة ويصغر ويلتف على سطرين عند اللزوم بدل ما يتكتب على القفطان */
 function coverTextArea(personSide){return personSide==="R"?{x:80,w:370}:{x:830,w:370}}
+/* التاريخ تحت الوصف مفصول عنه بفراغ صغير وداخل شيب خفيف، بخط أصغر
+   من الوصف، حتى لو التصميم تقليدي خالص ومفيهوش شيب تاني */
+function drawCoverDateChip(ctx,tp,fitted,x,w,cy,modern){
+ if(!fitted||!fitted.date)return cy;
+ cy+=fitted.dateGap||16;
+ var c=coverColors(tp),font=fitted.descFont,size=fitted.date.size;
+ ctx.save();ctx.direction="rtl";ctx.textBaseline="top";
+ ctx.font=size+"px '"+font+"'";
+ var tw=ctx.measureText(fitted.date.text).width;
+ var chipW=Math.min(w-8,tw+44),chipH=fitted.dateLh+16,chipX=x+w-chipW;
+ ctx.fillStyle=hexA(tp.palette.accent,c.light?.22:.20);
+ rr(ctx,chipX,cy,chipW,chipH,chipH/2);ctx.fill();
+ ctx.strokeStyle=hexA(tp.palette.accent,.75);ctx.lineWidth=2;
+ rr(ctx,chipX,cy,chipW,chipH,chipH/2);ctx.stroke();
+ ctx.fillStyle=c.sub;ctx.textAlign="center";
+ ctx.fillText(fitted.date.text,chipX+chipW/2,cy+8);
+ ctx.restore();
+ return cy+chipH;
+}
 function drawCoverTitle(ctx,tp,title,x,w,desc){
  if(tp.modern)return drawModernTitle(ctx,tp,title,x,w,desc);
- var hasDesc=!!String(desc||"").trim();
- var p=hasDesc?{main:String(title||"").trim(),sub:String(desc||"").trim()}:splitCoverTitle(title),c=coverColors(tp);
+ var dd=splitCoverDescDate(desc);
+ var hasDesc=!!(dd.desc||dd.date);
+ var p=hasDesc?{main:String(title||"").trim(),sub:dd.desc}:splitCoverTitle(title),c=coverColors(tp);
  var main,lh,sub=null,subLh=0,subFont=tp.subFont,block,fitted=null;
  if(hasDesc){
-  fitted=fitCoverTitleDesc(ctx,tp,p.main,p.sub,w,false);
+  fitted=fitCoverTitleDesc(ctx,tp,p.main,p.sub,w,false,dd.date);
   main=fitted.main;lh=fitted.lh;sub=fitted.desc;subLh=fitted.descLh;subFont=fitted.descFont;block=fitted.block;
  }else{
   var scale=COVER_FONT_SCALE[tp.titleFont]||1;
@@ -3739,6 +3798,7 @@ function drawCoverTitle(ctx,tp,title,x,w,desc){
   ctx.font=sub.size+"px '"+subFont+"'";ctx.fillStyle=c.sub;
   sub.lines.forEach(function(line){ctx.fillText(line,x+w,cy);cy+=subLh});
  }
+ cy=drawCoverDateChip(ctx,tp,fitted,x,w,cy,false);
  ctx.restore();return cy;
 }
 function drawMic(ctx,cx,cy,color){
@@ -4618,8 +4678,10 @@ function drawSquareTitle(ctx,tp,title,desc){
  }
  var start=(p.main.length<=16?112:(p.main.length<=28?98:86))*scale;
  var main=fitOneLine(p.main,titleFont,start,34);
- var descText=String(desc||"").trim();
+ var _dd=splitCoverDescDate(desc);
+ var descText=_dd.desc,dateText=_dd.date;
  var descSize=main.size*descScale/(2*scale);
+ var dateSize=descSize*.78;
  var showDesc=false,descWidth=0;
  if(descText&&descText.length<=56&&descSize/descScale>=24){
   ctx.font=descSize+"px '"+descFont+"'";
@@ -4644,6 +4706,13 @@ function drawSquareTitle(ctx,tp,title,desc){
   var descY=216+descSize*1.18;
   ctx.fillText(descText,W/2,descY);
   bottom=descY+18;
+ }
+ if(dateText&&dateSize/descScale>=20){
+  /* التاريخ مفصول عن الوصف بفراغ صغير وبخط أصغر منه */
+  ctx.font=dateSize+"px '"+descFont+"'";ctx.fillStyle=c.sub;
+  var dateY=(showDesc?bottom+dateSize*.55:216+dateSize*1.18);
+  ctx.fillText(dateText,W/2,dateY);
+  bottom=dateY+16;
  }
  ctx.restore();
  return bottom;
@@ -5039,11 +5108,15 @@ function customCoverContext(c,title,desc){return Object.assign({},c,{title:title
 function coverProfileForCustom(c,cov){
  /* التعديل بالقلم يطلع بهوية القسم/المجموعة لوحدها، لا بهوية الغلاف
     القديم المختلف. غلاف القسم نفسه يفضل بهويته هو لأنه المرجع */
- if(c.kind!=="sec"){
-  /* المرجع: غلاف المجموعة الحقيقية أولًا، ثم غلاف القسم نفسه،
-     ثم دروس القسم. كده التعديل يطلع بهوية قسمه لا بهوية غلافه القديم */
+ if(true){
+  /* المرجع: للدرس غلاف مجموعته أولًا ثم القسم ثم الدروس، وللدورة
+     والقسم دروسهم نفسهم أولًا عشان غلافهم يبقى نفس شكل أغلفة
+     دروسهم مش مختلف عنهم */
   var refs=coverReferenceCandidates(c).slice().sort(function(a,b){
-   var rank=function(r){return r.ctx.kind==="grp"?0:(r.ctx.kind==="sec"?1:2)};
+   var rank=function(r){
+    if(c.kind==="item")return r.ctx.kind==="grp"?0:(r.ctx.kind==="sec"?1:2);
+    return r.ctx.kind==="item"?0:(r.ctx.kind==="grp"?1:2);
+   };
    return rank(a)-rank(b);
   });
   var i=0;
@@ -5134,7 +5207,7 @@ function identityCoverProfile(c){
   fxMix:coverHash(seed+"|fxmix")%6,seed:seed}};
 }
 function coverReferenceCandidates(c){
- if(!c||c.kind==="sec")return [];
+ if(!c)return [];
  var sec=c.sec||secByName(c.secName||"");
  var out=[],seen={};
  function add(ctx,cover){
@@ -5176,11 +5249,20 @@ function coverReferenceCandidates(c){
    });
   });
  }else if(c.kind==="grp"){
+  /* غلاف الدورة من دروسها هي الأول، عشان يبقى نفس شكل أغلفتهم
+     مش مختلف عنهم */
+  if(c.grp)(c.grp.items||[]).forEach(function(it){add(itemCtx(sec,c.grp,it),coverOf(it))});
   if(sec)add(secCtx(sec),coverOf(sec));
   else add(secCtx(null),pending("sec",c.secName,""));
   if(sec)(sec.groups||[]).forEach(function(g){
    if(g!==c.grp&&!isNoGrp(sec,g))add(grpCtx(sec,g),coverOf(g));
    (g.items||[]).forEach(function(it){add(itemCtx(sec,g,it),coverOf(it))});
+  });
+ }else if(c.kind==="sec"){
+  /* غلاف القسم من دروسه ومجموعاته الأول، نفس شكل أغلفتهم */
+  if(sec)(sec.groups||[]).forEach(function(g){
+   (g.items||[]).forEach(function(it){add(itemCtx(sec,g,it),coverOf(it))});
+   if(!isNoGrp(sec,g))add(grpCtx(sec,g),coverOf(g));
   });
  }
  return out;
@@ -5342,9 +5424,20 @@ function coverProfileForNew(c){
 }
 function renderNewAutoCover(c){
  return coverProfileForNew(c).then(function(profile){
-  var dsc=String(c.desc||"").trim(),dt=String(c.date||"").trim();
+  /* الدرس الجديد من خانة اللينكات يتعامل نفس معاملة النص على الغلاف:
+     العنوان لوحده والوصف لوحده والتاريخ لوحده مفصول عن الوصف،
+     وبنفس الهيراركي، مهما وصل التاريخ في خانته أو جوه العنوان/الوصف */
+  var dsc=String(c.desc||"").trim(),dt=normalizeHijriDate(c.date||"");
+  var ttl=String(c.title||"").trim();
+  if(c.kind==="item"){
+   var _xt=extractHijriDate(ttl);if(_xt.date){ttl=_xt.text||ttl;if(!dt)dt=_xt.date}
+   var _xd=extractHijriDate(dsc);if(_xd.date){dsc=_xd.text;if(!dt)dt=_xd.date}
+   if(ttl&&dsc===ttl)dsc="";
+   if(!ttl&&dsc){ttl=dsc;dsc=""}
+  }
+  var ctx2=(ttl&&ttl!==c.title)?Object.assign({},c,{title:ttl}):c;
   var overrides=Object.assign({},profile.overrides,{coverDesc:dsc+(dt?((dsc?"\n":"")+dt):"")});
-  return renderAutoCover(c,profile.idx,false,0,overrides);
+  return renderAutoCover(ctx2,profile.idx,false,0,overrides);
  });
 }
 var _newLessonCoverChain=Promise.resolve(),_newLessonCoverQueued={};
@@ -5628,16 +5721,20 @@ function coverDescOfItems(items){
    وستايل الاسم من غلاف السلسلة، وكل درس بعنوانه ووصفه وتاريخه */
 var _matchRunning=false;
 function seriesCoverProfile(c){
- var cov=currentCoverValue(c);
- if(!cov){
-  var items=c.kind==="grp"&&c.grp?(c.grp.items||[]):[].concat.apply([],((c.sec&&c.sec.groups)||[]).map(function(g){return g.items||[]}));
-  for(var i=0;i<items.length;i++){cov=coverOf(items[i]);if(cov)break}
- }
+ /* الهوية من أغلفة الدروس نفسها الأول (هي المتضبطة)، وغلاف الدورة
+    يتعمل بنفس شكلها، مش العكس */
+ var items=c.kind==="grp"&&c.grp?(c.grp.items||[]):[].concat.apply([],((c.sec&&c.sec.groups)||[]).map(function(g){return g.items||[]}));
+ var cov="",refItem=null,refGrp=null;
+ for(var i=0;i<items.length;i++){cov=coverOf(items[i]);if(cov){refItem=items[i];break}}
+ if(cov&&c.kind==="grp")refGrp=c.grp;
+ if(!cov)cov=currentCoverValue(c);
  if(!cov)return Promise.resolve(identityCoverProfile(c));
+ var refCtx=refItem?{kind:"item",sec:c.sec,grp:refGrp,it:refItem,secName:c.secName,grpName:refGrp?refGrp.g:c.grpName,
+   title:refItem.t||(refItem.p&&refItem.p[0])||refItem.u,desc:((refItem.p||[]).join(" "))}:c;
  var job=loadCoverImageEl(coverDisplaySrc(cov)).then(function(img){
   if(!img.naturalWidth||Math.abs(img.naturalWidth/img.naturalHeight-16/9)>.03)
    return identityCoverProfile(c);
-  return matchCoverProfile({ctx:c,cover:cov},img);
+  return matchCoverProfile({ctx:refCtx,cover:cov},img);
  });
  return Promise.race([job,new Promise(function(res){setTimeout(function(){res(identityCoverProfile(c))},60000)})])
   .catch(function(){return identityCoverProfile(c)});
@@ -5656,12 +5753,22 @@ function matchSeriesCovers(c,btn){
  setCoversMsg("بطابق أغلفة السلسلة...","");
  seriesCoverProfile(c).then(function(profile){
   var idx=0,done=0;
+  function finishMatch(){
+   _matchRunning=false;
+   logEvent("طابق أغلفة سلسلة «"+(c.title||"")+"» ("+done+" غلاف)");
+   render();
+   setCoversMsg("تمت مطابقة "+done+" غلاف لشكل السلسلة. احفظ بزر «حفظ» وارفع اللي جوه الملف.","ok");
+  }
   function step(){
    if(idx>=jobs.length){
-    _matchRunning=false;
-    logEvent("طابق أغلفة سلسلة «"+(c.title||"")+"» ("+done+" غلاف)");
-    render();
-    setCoversMsg("تمت مطابقة "+done+" غلاف لشكل السلسلة. احفظ بزر «حفظ» وارفع اللي جوه الملف.","ok");
+    /* غلاف الدورة/السلسلة نفسه يتعمل بنفس شكل دروسها بالظبط */
+    var sctx={kind:c.kind,sec:sec,grp:c.grp||null,it:null,secName:sec.name,
+     grpName:c.kind==="grp"?(c.grp?c.grp.g:c.grpName):"",title:c.title||sec.name,desc:"",current:currentCoverValue(c)};
+    var soverrides=Object.assign({},profile.overrides,{coverDesc:""});
+    renderAutoCover(sctx,profile.idx,false,0,soverrides).then(function(data){
+     saveCover(c.kind,sec,c.grp||null,null,sec.name,sctx.grpName,data,{noRender:true,noMsg:true,noLog:true});
+     finishMatch();
+    }).catch(finishMatch);
     return;
    }
    var j=jobs[idx++],it=j.it;
@@ -5686,6 +5793,13 @@ var COVER_MODE="";
    الروابط يبين الزر نفسه فقط تحت كل غلاف، والضغط عليه تاني يخفيه */
 function setCoverMode(mode){
  COVER_MODE=(COVER_MODE===mode)?"":mode;
+ /* وظيفة واحدة بس في المرة: فتح أي وظيفة أغلفة يقفل أي وظيفة روابط شغالة */
+ if(COVER_MODE&&typeof LIST_MODE!=="undefined"&&LIST_MODE){
+  LIST_MODE="";
+  ["btnModeRename","btnModeMove","btnModeDelete"].forEach(function(id){var b=$(id);if(b)b.setAttribute("aria-pressed","false")});
+  var _lc2=$("listCard");if(_lc2)_lc2.removeAttribute("data-list-mode");
+  var _y2=window.scrollY||0;renderList();window.scrollTo(0,_y2);
+ }
  var card=$("listCard");
  if(card){
   if(COVER_MODE)card.setAttribute("data-cover-mode",COVER_MODE);
@@ -5935,7 +6049,8 @@ var _fi=$("fileInput");if(_fi)_fi.onchange=function(ev){
  fr.readAsText(f,"utf-8");
 };
 var _plus=$("btnPlus");if(_plus)_plus.onclick=function(){addQuickRow()};
-fillRows(5);loadRows();
+/* خانة اللينكات لينك واحد بس يملاه، ولو عاوز يضيف من زر الزائد + */
+fillRows(1);loadRows();
 var _bi=$("bulkIn");
 if(_bi){
  var grow=function(){_bi.style.height="auto";_bi.style.height=Math.max(560,_bi.scrollHeight+4)+"px"};
