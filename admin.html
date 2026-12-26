@@ -588,6 +588,39 @@ function collectCoversToUpdates(){
  });
 }
 function encodeCover(canvas){var out=canvas.toDataURL("image/webp",.92);if(out.indexOf("data:image/webp")!==0)out=canvas.toDataURL("image/jpeg",.92);return out}
+/* نفس الترميز بس من غير ما يجمّد الشاشة وقت الضغط على «تم» */
+function encodeCoverAsync(canvas){
+ return new Promise(function(res){
+  var done=false;
+  function fallback(){if(!done){done=true;res(encodeCover(canvas))}}
+  try{
+   canvas.toBlob(function(b){
+    if(!b||b.type.indexOf("image/webp")!==0){
+     canvas.toBlob(function(b2){
+      if(!b2)return fallback();
+      var r=new FileReader();r.onload=function(){if(!done){done=true;res(String(r.result))}};r.onerror=fallback;r.readAsDataURL(b2);
+     },"image/jpeg",.92);
+     return;
+    }
+    var r=new FileReader();r.onload=function(){if(!done){done=true;res(String(r.result))}};r.onerror=fallback;r.readAsDataURL(b);
+   },"image/webp",.92);
+  }catch(e){fallback()}
+ });
+}
+function encodeCanvasAsync(canvas,type,q){
+ return new Promise(function(res){
+  try{
+   canvas.toBlob(function(b){
+    if(!b){res(canvas.toDataURL(type,q));return}
+    var r=new FileReader();
+    r.onload=function(){res(String(r.result))};
+    r.onerror=function(){res(canvas.toDataURL(type,q))};
+    r.readAsDataURL(b);
+   },type,q);
+  }catch(e){res(canvas.toDataURL(type,q))}
+ });
+}
+var _lastEditDoneAt=0;
 function pruneStaleCoverUpdates(){
  /* فهارس أهداف جاهزة بدل مسح كل البيانات لكل تحديث غلاف */
  var secSet={},grpSet={},itemSet={};
@@ -1499,7 +1532,8 @@ function renderList(){
          var canvas=await regenerateCoverWithText(ctx,nv,nd+(ndate?((nd?"\n":"")+ndate):""));
          _coverTextEdits[coverTextEditKey(ctx)]={title:nv,desc:nd,date:ndate,saved:true};
          _coverTextEdits[coverTextEditKey(Object.assign({},ctx,{title:nv}))]={title:nv,desc:nd,date:ndate,saved:true};
-         saveCover("item",sec,grp,item,sec.name,grp.g,encodeCover(canvas),{noRender:true,noMsg:true,noLog:true});
+         saveCover("item",sec,grp,item,sec.name,grp.g,await encodeCoverAsync(canvas),{noRender:true,noMsg:true,noLog:true});
+         _lastEditDoneAt=Date.now();
          render();
          setMsg("تم تعديل الدرس وتجدد الغلاف بهوية قسمه. "+moveSaveMsg(),"ok");
         }catch(e){
@@ -2822,9 +2856,7 @@ function compressCover(file){
     var scale=Math.max(W/sw,H/sh),dw=sw*scale,dh=sh*scale;
     ctx.fillStyle="#fcf5e3";ctx.fillRect(0,0,W,H);
     ctx.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);
-    var out=encodeCover(canvas);
-
-    URL.revokeObjectURL(url);resolve(out);
+    encodeCoverAsync(canvas).then(function(out){URL.revokeObjectURL(url);resolve(out)});
    }catch(e){URL.revokeObjectURL(url);reject(e)}
   };
   img.onerror=function(){URL.revokeObjectURL(url);reject(new Error("image"))};
@@ -3994,6 +4026,7 @@ function drawCoverName(ctx,tp,personSide){
  }
  ctx.restore();
 }
+var _personShadowCache={};
 function drawCoverPerson(ctx,img,tp,W,H){
  /* مقاس ومكان الشيخ بالظبط كما وضعه المستخدم بنفسه في صورته: الصورة المصدر كاملة بمقياس 0.495 وإزاحة (-105,-25) على غلاف 1280×720، فالشيخ كبير وملامحه قريبة، ملتصق بأسفل الغلاف بصفر فراغ، وكتفه/ثوبه مقصوص بحافة الغلاف من جهته، وأعلى رأسه قريب من الأعلى، بلا هامش حوله وبلا تذويب أو تدرج لوني */
  var w=1014,h=1014,y=-25;
@@ -4007,10 +4040,14 @@ function drawCoverPerson(ctx,img,tp,W,H){
  glow.addColorStop(1,hexA(p.bg[1],0));
  ctx.fillStyle=glow;ctx.fillRect(Math.max(0,cx-w),Math.max(0,cy-w),w*2,w*2);
  /* ظل ناعم من هيئة الشخص نفسه لفصله عن الخلفية الفاتحة من غير إطار أو شيب، في مكانه تمامًا بلا إزاحة حتى لا يصنع فراغًا تحته */
- var shadow=document.createElement("canvas");shadow.width=w;shadow.height=h;
- var sctx=shadow.getContext("2d");sctx.imageSmoothingEnabled=true;sctx.imageSmoothingQuality="high";
- sctx.drawImage(img,0,0,w,h);
- sctx.globalCompositeOperation="source-in";sctx.fillStyle=p.deep;sctx.fillRect(0,0,w,h);
+ var shadow=_personShadowCache[p.deep];
+ if(!shadow){
+  shadow=document.createElement("canvas");shadow.width=w;shadow.height=h;
+  var sctx=shadow.getContext("2d");sctx.imageSmoothingEnabled=true;sctx.imageSmoothingQuality="high";
+  sctx.drawImage(img,0,0,w,h);
+  sctx.globalCompositeOperation="source-in";sctx.fillStyle=p.deep;sctx.fillRect(0,0,w,h);
+  _personShadowCache[p.deep]=shadow;
+ }
  ctx.save();ctx.globalAlpha=c.light?.16:.22;
  try{ctx.filter="blur(12px)"}catch(e){}
  ctx.drawImage(shadow,x,y,w,h);ctx.restore();
@@ -4613,12 +4650,11 @@ function renderAutoCover(ctxInfo,templateIdx,wantFull,shapeOffset,opts){
    drawCoverName(ctx,tp,tp.side);
   }
   if(opts.returnCanvas)return canvas;
-  if(wantFull)return canvas.toDataURL("image/png");
+  if(wantFull)return encodeCanvasAsync(canvas,"image/png");
   /* الغلاف الجديد يُحفظ بمقاس رسمه الكامل 1280×720 حتى يبان حادًا
-     على كارت الموقع موبايل وكمبيوتر، بلا تصغير. */
-  var out=encodeCover(canvas);
-
-  return out;
+     على كارت الموقع موبايل وكمبيوتر، بلا تصغير، وبترميز غير متزامن
+     عشان ما يجمّدش الشاشة */
+  return encodeCoverAsync(canvas);
  });
 }
 function coverCtxKey(c){return c.kind+":"+(c.secName||"")+"|"+(c.grpName||"")+"|"+(c.title||"")}
@@ -4666,6 +4702,8 @@ function autoDesignEmptyCovers(){
   /* التصميم التلقائي للظاهر على الشاشة بس عشان الأدمن ما يعلّقش؛
      الباقي يتصمم لما يقرب بالتمرير، أو كله وقت الحفظ */
   if(!_coverAutoForce&&Date.now()-_coverAutoLastScroll<300){setTimeout(step,320);return}
+  /* وقت تعديل درس، التصميم التلقائي يقف عشان ما يزاحمش الكتابة والمعاينة */
+  if(!_coverAutoForce&&(document.querySelector(".lesson-edit")||Date.now()-_lastEditDoneAt<2500)){setTimeout(step,700);return}
   if(!_coverAutoForce){
    var picked=-1;
    for(var j=idx;j<empties.length;j++){
@@ -4974,12 +5012,23 @@ function renderSquareAutoCover(c,templateIdx,shapeOffset,overrides,desc){
   return squareCanvasBlob(canvas);
  });
 }
+var _diffRefCache=(typeof WeakMap!=="undefined")?new WeakMap():null;
+function diffRefData(img,w,h){
+ var per=_diffRefCache?_diffRefCache.get(img):null;
+ if(!per){per={};if(_diffRefCache)_diffRefCache.set(img,per)}
+ var k=w+"x"+h;
+ if(!per[k]){
+  var a=document.createElement("canvas");a.width=w;a.height=h;
+  a.getContext("2d").drawImage(img,0,0,w,h);
+  per[k]=a.getContext("2d").getImageData(0,0,w,h).data;
+ }
+ return per[k];
+}
 function coverImageDiff(img,cand){
- var w=128,h=72,a=document.createElement("canvas"),b=document.createElement("canvas");
- a.width=w;a.height=h;b.width=w;b.height=h;
- a.getContext("2d").drawImage(img,0,0,w,h);
+ var w=128,h=72,b=document.createElement("canvas");
+ b.width=w;b.height=h;
  b.getContext("2d").drawImage(cand,0,0,w,h);
- var da=a.getContext("2d").getImageData(0,0,w,h).data;
+ var da=diffRefData(img,w,h);
  var db=b.getContext("2d").getImageData(0,0,w,h).data;
  var sum=0,wsum=0;
  for(var y=0;y<h;y++)for(var x=0;x<w;x++){
@@ -4998,11 +5047,10 @@ function coverImageDiff(img,cand){
 function coverTextRegionDiff(img,cand,side){
  /* فرق منطقة النص والاسم بس، عشان خط القسم وشكله يطابقوا فعلًا
     وما يغلبهومش لون الخلفية وهيئة الشيخ */
- var w=256,h=144,a=document.createElement("canvas"),b=document.createElement("canvas");
- a.width=w;a.height=h;b.width=w;b.height=h;
- a.getContext("2d").drawImage(img,0,0,w,h);
+ var w=256,h=144,b=document.createElement("canvas");
+ b.width=w;b.height=h;
  b.getContext("2d").drawImage(cand,0,0,w,h);
- var da=a.getContext("2d").getImageData(0,0,w,h).data;
+ var da=diffRefData(img,w,h);
  var db=b.getContext("2d").getImageData(0,0,w,h).data;
  var x0=side==="R"?0:Math.floor(w*.54),x1=side==="R"?Math.ceil(w*.46):w;
  var sum=0,n=0;
@@ -5109,6 +5157,8 @@ function matchStoredCover(c,img,templateIdx,shapeOffset,cacheKey){
    var item=list[i++];
    return fn(item).then(function(d){
     if(!best||d<best.diff)best={item:item,diff:d};
+    /* نفَس للواجهة كل كام مرشح عشان الكتابة ما تهنّجش وقت البحث */
+    if(i%2===0)return new Promise(function(r){setTimeout(r,0)}).then(step);
     return step();
    });
   }
@@ -5224,48 +5274,35 @@ function squareCoverBlob(c,cov){
 var _coverTextEdits={},_customCoverProfileCache={};
 function coverTextEditKey(c){return c.kind+"|"+(c.secName||"")+"|"+(c.grpName||"")+"|"+(c.title||"")}
 function customCoverContext(c,title,desc){return Object.assign({},c,{title:title,desc:desc||""})}
+var _customProfileJobs={};
 function coverProfileForCustom(c,cov){
  /* التعديل بالقلم يطلع بهوية القسم/المجموعة لوحدها، لا بهوية الغلاف
-    القديم المختلف. غلاف القسم نفسه يفضل بهويته هو لأنه المرجع */
- if(true){
-  /* المرجع: للدرس غلاف مجموعته أولًا ثم القسم ثم الدروس، وللدورة
-     والقسم دروسهم نفسهم أولًا عشان غلافهم يبقى نفس شكل أغلفة
-     دروسهم مش مختلف عنهم */
-  var refs=coverReferenceCandidates(c).slice().sort(function(a,b){
-   var rank=function(r){
-    if(c.kind==="item")return r.ctx.kind==="grp"?0:(r.ctx.kind==="sec"?1:2);
-    return r.ctx.kind==="item"?0:(r.ctx.kind==="grp"?1:2);
-   };
-   return rank(a)-rank(b);
-  });
-  var i=0;
-  var nextRef=function(){
-   if(i>=refs.length)return Promise.resolve(identityCoverProfile(c));
-   var ref=refs[i++];
-   return loadCoverImageEl(coverDisplaySrc(ref.cover)).then(function(img){
-    if(!img.naturalWidth||Math.abs(img.naturalWidth/img.naturalHeight-16/9)>.03)
-     throw new Error("not a wide cover");
-    return matchCoverProfile(ref,img);
-   }).catch(function(){return nextRef()});
+    القديم المختلف. غلاف القسم نفسه يفضل بهويته هو لأنه المرجع.
+    الهوية بتتحسب مرة واحدة لكل سلسلة وتتخزن، فالمعاينة الدايركت
+    مع كل حرف ما تعيدش بحث المطابقة التقيل ولا تطلق نسخ متداخلة منه */
+ var refs=coverReferenceCandidates(c).slice().sort(function(a,b){
+  var rank=function(r){
+   if(c.kind==="item")return r.ctx.kind==="grp"?0:(r.ctx.kind==="sec"?1:2);
+   return r.ctx.kind==="item"?0:(r.ctx.kind==="grp"?1:2);
   };
-  return nextRef();
- }
- var cacheKey=String(cov||"")+"|"+coverTextEditKey(c);
- if(_customCoverProfileCache[cacheKey])return _customCoverProfileCache[cacheKey];
- var job;
- if(!cov){
-  job=coverProfileForNew(c);
- }else{
-  job=loadCoverImageEl(coverDisplaySrc(cov)).then(function(img){
+  return rank(a)-rank(b);
+ });
+ var refKey=refs.length?String(refs[0].cover).length+":"+coverHash(String(refs[0].cover)):"none";
+ var jobKey=c.kind+"|"+(c.secName||"")+"|"+(c.grpName||"")+"|"+refKey;
+ if(_customProfileJobs[jobKey])return _customProfileJobs[jobKey];
+ var i=0;
+ var nextRef=function(){
+  if(i>=refs.length)return Promise.resolve(identityCoverProfile(c));
+  var ref=refs[i++];
+  return loadCoverImageEl(coverDisplaySrc(ref.cover)).then(function(img){
    if(!img.naturalWidth||Math.abs(img.naturalWidth/img.naturalHeight-16/9)>.03)
-    return coverProfileForNew(c);
-   return matchCoverProfile({ctx:c,cover:cov},img).then(function(profile){
-    return profile&&profile.diff<=35?profile:coverProfileForNew(c);
-   });
-  }).catch(function(){return coverProfileForNew(c)});
- }
- _customCoverProfileCache[cacheKey]=job;
- job.catch(function(){delete _customCoverProfileCache[cacheKey]});
+    throw new Error("not a wide cover");
+   return matchCoverProfile(ref,img);
+  }).catch(function(){return nextRef()});
+ };
+ var job=nextRef();
+ _customProfileJobs[jobKey]=job;
+ job.catch(function(){delete _customProfileJobs[jobKey]});
  return job;
 }
 function canvasJpegBlob(canvas){
@@ -5273,16 +5310,16 @@ function canvasJpegBlob(canvas){
   canvas.toBlob(function(b){b?res({blob:b,ext:"jpg"}):rej(new Error("encode"))},"image/jpeg",.92);
  });
 }
-function customWideCoverCanvas(c,cov,title,desc){
+function customWideCoverCanvas(c,cov,title,desc,scale){
  return coverProfileForCustom(c,cov).then(function(profile){
   var overrides=Object.assign({},profile.overrides,{
-   coverDesc:desc||"",returnCanvas:true,
+   coverDesc:desc||"",returnCanvas:true,scale:scale||1,
    seed:profile.overrides.seed||((c.title||"")+"|"+coverIdentity(c).key)});
   return renderAutoCover(customCoverContext(c,title,desc),profile.idx,true,0,overrides);
  });
 }
-function customWideCoverBlob(c,cov,title,desc){
- return customWideCoverCanvas(c,cov,title,desc).then(canvasJpegBlob);
+function customWideCoverBlob(c,cov,title,desc,scale){
+ return customWideCoverCanvas(c,cov,title,desc,scale).then(canvasJpegBlob);
 }
 function customSquareCoverBlob(c,cov,title,desc){
  return coverProfileForCustom(c,cov).then(function(profile){
@@ -5388,9 +5425,9 @@ function coverReferenceCandidates(c){
 }
 var _coverProfileCache={};
 function matchCoverProfile(ref,img){
- var palette=sampledCoverPalette(img);
  var cacheKey=ref.cover+"|"+(ref.ctx.title||"")+"|"+(ref.ctx.secName||"")+"|"+(ref.ctx.grpName||"");
  if(_coverProfileCache[cacheKey])return Promise.resolve(_coverProfileCache[cacheKey]);
+ var palette=sampledCoverPalette(img);
  var storeKey="droos-cover-profile-v5:"+cacheKey;
  try{
   var saved=JSON.parse(localStorage.getItem(storeKey)||"null");
@@ -5413,6 +5450,8 @@ function matchCoverProfile(ref,img){
    var item=list[i++];
    return fn(item).then(function(d){
     if(!best||d<best.diff)best={item:item,diff:d};
+    /* نفَس للواجهة كل كام مرشح عشان الكتابة ما تهنّجش وقت البحث */
+    if(i%2===0)return new Promise(function(r){setTimeout(r,0)}).then(step);
     return step();
    });
   }
@@ -5676,7 +5715,7 @@ function coverControl(c){
  /* المقاسان في نفس المكان، وزر التقليب الصغير تحت الصورة بره
     خلفيتها خالص، ولا كلمة فوق الصورة. كل مقاس يتولد أول مرة
     يُطلب ويتخزن لهذا الغلاف ونصه في الجلسة */
- var mode="wide",busy=false,renderToken=0,editTimer=null;
+ var mode="wide",busy=false,renderToken=0,editTimer=null,previewRunning=false,previewPending=false;
  var wideUrl="",wideBlob=null,wideFor="";
  var squareUrl="",squareBlob=null,squareFor="";
  function coverText(){
@@ -5720,7 +5759,7 @@ function coverControl(c){
   var cov=currentCoverValue(c);
   var key=String(cov||"")+"|"+t.title+"|"+t.descWithDate;
   if(wideUrl&&wideFor===key)return Promise.resolve({blob:wideBlob,ext:"jpg",url:wideUrl});
-  return customWideCoverBlob(c,cov,t.title,t.descWithDate).then(function(out){
+  return customWideCoverBlob(c,cov,t.title,t.descWithDate,.5).then(function(out){
    if(wideUrl)URL.revokeObjectURL(wideUrl);
    wideBlob=out.blob;wideFor=key;wideUrl=URL.createObjectURL(out.blob);
    return {blob:wideBlob,ext:"jpg",url:wideUrl};
@@ -5753,14 +5792,20 @@ function coverControl(c){
   });
  }
  function refreshPreview(){
+  if(previewRunning){previewPending=true;return}
+  previewRunning=true;
   var token=++renderToken,currentMode=mode;
   tile.setAttribute("aria-busy","true");
   var job=currentMode==="square"?ensureSquare():ensureWide().then(function(out){return out.url});
   job.then(function(url){
+   previewRunning=false;
+   if(previewPending){previewPending=false;refreshPreview();return}
    if(token!==renderToken||mode!==currentMode)return;
    tileImg().src=url;
    tile.removeAttribute("aria-busy");
   }).catch(function(){
+   previewRunning=false;
+   if(previewPending){previewPending=false;refreshPreview();return}
    if(token!==renderToken||mode!==currentMode)return;
    tile.removeAttribute("aria-busy");
    if(currentMode==="square"){
@@ -5821,7 +5866,10 @@ function coverControl(c){
    }
    /* الحفظ هنا هو نفس حفظ أي غلاف: يدخل coverUpdates في lessons.json
       وصورته ملف covers/ جوه ZIP «حفظ» */
-   saveCover(c.kind,c.sec,c.grp,c.it,c.secName,c.grpName,encodeCover(canvas));
+   encodeCoverAsync(canvas).then(function(data){
+    _lastEditDoneAt=Date.now();
+    saveCover(c.kind,c.sec,c.grp,c.it,c.secName,c.grpName,data);
+   });
   }).catch(function(){
    doneBtn.disabled=false;
    setCoversMsg("الغلاف ما اتحفظش. جرّب تاني.","err");
