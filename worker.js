@@ -64,6 +64,19 @@ const FB_SHARE_CANONICAL = {
   "1CniUx5Tod": "https://www.facebook.com/reel/4235593779910237/",
   "1Bm1SdfKWX": "https://www.facebook.com/reel/2243979509547065/",
   "1FUcuUVw1r": "https://www.facebook.com/reel/1410370091347416/",
+  /* دروس «مقاطع دعوية» المضافة 2026-12-31: فيسبوك حاجب فك روابط
+     المشاركة من Cloudflare، فأصولها متحقق منها حيًا واحد واحد. */
+  "1EVWHU4baN": "https://www.facebook.com/reel/1230469035979313/",
+  "1d6XCVPaum": "https://www.facebook.com/reel/1746684013683994/",
+  "1ED6Vzw2CJ": "https://www.facebook.com/reel/1172841012326943/",
+  "1ACTEFtEp1": "https://www.facebook.com/reel/1829040578349222/",
+  "1Jaj15ouqy": "https://www.facebook.com/reel/1466094921859934/",
+  "1EiMUAnJfE": "https://www.facebook.com/reel/1185768607278341/",
+  "1ALGyutiAL": "https://www.facebook.com/reel/1714740920438557/",
+  "1FvCrtNqSf": "https://www.facebook.com/reel/1718098243311876/",
+  "159hq1dbVxX": "https://www.facebook.com/reel/1057408040729219/",
+  "1MtuiARn46": "https://www.facebook.com/reel/1719561699681009/",
+  "1Ehcp5WC23": "https://www.facebook.com/reel/1866170137960667/",
 };
 
 function canonicalFromUrl(raw) {

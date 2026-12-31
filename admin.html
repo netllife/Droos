@@ -54,6 +54,10 @@ textarea{min-height:88px;resize:vertical}
 .lastrow{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
 .lastrow .lt{font-weight:700;font-size:15px;margin-bottom:4px}
 .lastrow .lm{font-size:13px;opacity:.75;word-break:break-all}
+.fbhelp{display:grid;gap:6px}
+.fbhelp [hidden]{display:none!important}
+.fbhelp .fbhelp-msg{font-size:13px;font-weight:700;line-height:1.6}
+.fbhelp .fbhelp-msg.err{color:#8a3519}.fbhelp .fbhelp-msg.ok{color:#2f5a24}
 .msg.err{color:#8a3519}
 .msg.ok{color:#2f5a24}
 .secret{display:none}
@@ -1976,7 +1980,7 @@ $("form").addEventListener("submit",async function(ev){
  var wasEdit=!!edit;
  logEvent((wasEdit?"عدّل لينك «":"اضاف لينك «")+(desc||url)+"» في قسم «"+target.name+"»");
  if(wasEdit)markPendingOldEdit();
- var okMsg=(wasEdit?"تم حفظ التعديل.":"تمت إضافة الرابط.")+(_meta.fbOpen?" ده فيسبوك مقفول، هيفتح جوه الموقع ولو ما اشتغلش هيظهر رابط لفيسبوك.":"");
+ var okMsg=(wasEdit?"تم حفظ التعديل.":"تمت إضافة الرابط.")+(_meta.fbOpen?(/facebook\.com\/share\/(?:v|r)\//i.test(url)?" تنبيه: ده رابط مشاركة فيسبوك ما اتفكش، فمش هيشتغل جوه الموقع وهيظهر رابط «شاهده على فيسبوك» بس. عشان يشتغل جوه الموقع هات الرابط الأصلي اللي فيه reel أو watch من تطبيق فيسبوك وعدّله هنا.":" ده فيسبوك مقفول، هيفتح جوه الموقع ولو ما اشتغلش هيظهر رابط لفيسبوك."):"");
  setDirty(true);
  var keepSec=target.id,keepGrp=grpName;
  render();
@@ -2459,6 +2463,91 @@ function resolveExistingShareLinks(){
  })})});
  return Promise.all(jobs);
 }
+function fbShareNeedsHelp(u){
+ return isFacebookShareUrl(u)&&!facebookOriginalUrl(u);
+}
+function showFbShareHelper(row,shareUrl){
+ if(!row)return null;
+ var old=row.querySelector(".fbhelp");
+ if(old){old._shareUrl=shareUrl;old.hidden=false;var oi0=old.querySelector(".fboriginal");if(oi0&&oi0.value)oi0.readOnly=true;var oq=row.querySelector(".qurl");if(oq&&old.previousElementSibling!==oq)oq.after(old);return old}
+ var box=document.createElement("div");box.className="fbhelp";box._shareUrl=shareUrl;
+ var inp=document.createElement("input");inp.type="text";inp.dir="ltr";inp.className="fboriginal";inp.placeholder="الرابط الجديد";inp.setAttribute("aria-label","الرابط الجديد");
+ var msg=document.createElement("div");msg.className="fbhelp-msg";msg.setAttribute("role","status");
+ function say(t,kind){msg.textContent=t||"";msg.className="fbhelp-msg "+(kind||"")}
+ var busy=false,lastTried="";
+ async function completeFromInput(){
+  var raw=inp.value.trim();
+  if(!raw||busy||raw===lastTried)return;
+  var found=(typeof findUrls==="function")?findUrls(raw):[];
+  var candidate=found.length?found[0]:raw;
+  if(isFacebookShareUrl(candidate)){say("ده لسه رابط مشاركة. لازم يكون فيه reel أو watch.","err");return}
+  var original=facebookOriginalUrl(candidate);
+  if(!original){say("الرابط ده مش رابط فيديو فيسبوك أصلي. لازم يكون فيه reel أو watch.","err");return}
+  busy=true;lastTried=raw;say("بأتأكد إن الفيديو عام...","");
+  var unavailable=await facebookEmbedUnavailable(original);
+  busy=false;
+  if(unavailable===true){say("الفيديو ده مش عام أو مش متاح، فمش هيشتغل جوه الموقع. جرّب رابط فيديو عام.","err");return}
+  if(unavailable===null){lastTried="";say("ما قدرتش أتأكد دلوقتي. امسح آخر حرف واكتبه تاني بعد شوية.","err");return}
+  inp.value=original;inp.readOnly=true;
+  var q=row.querySelector(".qurl");
+  if(q){q.value=original;q.dispatchEvent(new Event("input",{bubbles:true}))}
+  say("تمام، جاهز.","ok");
+  setBulkMsg("تمام، ده الرابط الأصلي والفيديو عام. بكمل الإضافة بنفس العنوان والوصف والتاريخ.","ok");
+  if(typeof bulkSort==="function")bulkSort();
+ }
+ var timer=null;
+ inp.addEventListener("input",function(){clearTimeout(timer);timer=setTimeout(completeFromInput,350)});
+ inp.addEventListener("paste",function(){clearTimeout(timer);timer=setTimeout(completeFromInput,50)});
+ inp.addEventListener("change",completeFromInput);
+ box.appendChild(inp);box.appendChild(msg);
+ var q0=row.querySelector(".qurl");
+ if(q0)q0.after(box);else row.appendChild(box);
+ return box;
+}
+async function tryClientFbResolve(u){
+ var endpoints=[
+  "https://graph.facebook.com/v19.0/oembed_video?url="+encodeURIComponent(u),
+  "https://noembed.com/embed?url="+encodeURIComponent(u)
+ ];
+ for(var i=0;i<endpoints.length;i++){
+  try{
+   var r=await fetch(endpoints[i],{cache:"no-store"});
+   if(!r.ok)continue;
+   var j=await r.json().catch(function(){return null});
+   var text=j?JSON.stringify(j):"";
+   var urls=(typeof findUrls==="function")?findUrls(text.replace(/\\\//g,"/")):[];
+   for(var k=0;k<urls.length;k++){
+    var original=facebookOriginalUrl(urls[k]);
+    if(original)return original;
+   }
+  }catch(e){}
+ }
+ return "";
+}
+async function checkFbShareHelper(row){
+ var q=row&&row.querySelector(".qurl");if(!q)return;
+ var raw=q.value.trim();
+ var found=(typeof findUrls==="function")?findUrls(raw):[];
+ var url=found.length?found[0]:raw;
+ if(!fbShareNeedsHelp(url)){var old=row.querySelector(".fbhelp");if(old){var oi=old.querySelector(".fboriginal");old.hidden=!(oi&&oi.value&&facebookOriginalUrl(oi.value)===facebookOriginalUrl(url))}return}
+ if(row._fbShareAsIs===url)return;
+ var prevBox=row.querySelector(".fbhelp"),prevShare=prevBox?prevBox._shareUrl:"";
+ var box=showFbShareHelper(row,url);
+ var inp=box.querySelector(".fboriginal"),msg=box.querySelector(".fbhelp-msg");
+ if(inp&&prevShare&&prevShare!==url){inp.value="";inp.readOnly=false}
+ if(inp&&!inp.value)inp.placeholder="الرابط الجديد";
+ if(msg){msg.textContent="بجهزه لوحده...";msg.className="fbhelp-msg"}
+ var info=await resolveShareLinkInfo(url);
+ var original=(info.url&&facebookOriginalUrl(info.url))||await tryClientFbResolve(url);
+ if(original){
+  if(inp){inp.value=original;inp.readOnly=true}
+  q.value=original;q.dispatchEvent(new Event("input",{bubbles:true}));
+  if(msg){msg.textContent="تمام، جاهز.";msg.className="fbhelp-msg ok"}
+  return;
+ }
+ if(inp&&!inp.value){inp.readOnly=false;inp.placeholder="الرابط الجديد"}
+ if(msg){msg.textContent="الصق رابطه الأصلي هنا.";msg.className="fbhelp-msg err"}
+}
 function fetchMeta(u){
  return new Promise(function(res){
   var done=false;
@@ -2538,6 +2627,24 @@ function fetchTitle(u){return fetchMeta(u).then(function(m){return m.title||""})
 /* ---------- الشاشة ---------- */
 function setBulkMsg(t,kind){var e=$("bulkMsg");e.className="msg "+(kind||"");e.textContent=t||""}
 function bulkRefresh(){refreshQuickDest()}
+/* آخر قسم ومجموعة اختارهم يفضلوا واقفين لوحدهم على اللينك اللي بعده،
+   من غير أي زر أو خطوة منه، وحتى بعد قفل الأدمن وفتحه */
+var LAST_QUICK_DEST=null;
+try{var _lastDest=JSON.parse(localStorage.getItem("dkLastDest")||"null");if(_lastDest&&_lastDest.secId)LAST_QUICK_DEST=_lastDest}catch(e){}
+function normalizeQuickDest(secId,grp){
+ if(secId&&secId.indexOf("__p:")===0){var sc=secByName(secId.slice(4));if(sc)secId=sc.id}
+ return {secId:secId||"",grp:grp||""};
+}
+function lastQuickDest(){return LAST_QUICK_DEST?normalizeQuickDest(LAST_QUICK_DEST.secId,LAST_QUICK_DEST.grp):null}
+function rememberQuickDest(d){
+ if(!d)return;
+ var secId=destSecVal(d),grp=destGrpResolved(d),tog=d.querySelector(".qgtog");
+ if(!secId||secId==="__new"||grp==="__new")return;
+ if(grp===NOGRP)grp="";
+ else if(!grp&&tog&&tog.checked)grp="__blank";
+ LAST_QUICK_DEST=normalizeQuickDest(secId,grp);
+ try{localStorage.setItem("dkLastDest",JSON.stringify(LAST_QUICK_DEST))}catch(e){}
+}
 
 function arNum(n){return String(n).replace(/[0-9]/g,function(c){return "٠١٢٣٤٥٦٧٨٩"[+c]})}
 function bulkCount(){
@@ -2556,14 +2663,19 @@ function bulkCount(){
 function updateBulkBtn(){}
 function clearAddedRows(){
  var box=$("quickRows");if(!box)return;
+ var keep=null;
  Array.prototype.forEach.call(box.children,function(d){
   var u=d.querySelector(".qurl"),ti=d.querySelector(".qtitle"),de=d.querySelector(".qdesc"),da=d.querySelector(".qdate");
   if(!u||!u.value.trim())return;
+  /* اللينك اللي بعده يقف على نفس القسم والمجموعة لوحده */
+  rememberQuickDest(d);keep=lastQuickDest();
   u.value="";if(ti)ti.value="";if(de)de.value="";if(da)da.value="";
-  fillQuickDest(d,"","");
+  var fh=d.querySelector(".fbhelp");if(fh)fh.hidden=true;
  });
  /* بعد الإضافة ترجع خانة اللينكات لينك واحد فاضي، والزائد يزود */
  while(box.children.length>1)box.removeChild(box.lastChild);
+ var first=box.children[0],dest=keep||lastQuickDest();
+ if(first&&dest)fillQuickDest(first,dest.secId,dest.grp);
  renumRows();
  saveRows();updateBulkBtn();
 }
@@ -2605,14 +2717,14 @@ function destWraps(d){
   var ss=d.querySelector(".qsec");
   if(d.__pendSec){delete PENDING_NEW_SECS[d.__pendSec];d.__pendSec=""}
   sw.i.value="";d.__userNewSec=false;
-  fillQuickDest(d,"",destGrpVal(d));refreshQuickDest();
+  fillQuickDest(d,"",destGrpVal(d));refreshQuickDest();rememberQuickDest(d);
   if(typeof saveRows==="function")saveRows();
  };
  gw.x.onclick=function(){
   var ss=d.querySelector(".qsec");
   if(d.__pendGrp){forgetPendingGrp(secNameOf(ss.value==="__new"?("__p:"+sw.i.value.trim()):ss.value),d.__pendGrp);d.__pendGrp=""}
   gw.i.value="";d.__userNewGrp=false;
-  fillQuickDest(d,ss.value,"__blank");refreshQuickDest();
+  fillQuickDest(d,ss.value,"__blank");refreshQuickDest();rememberQuickDest(d);
   if(typeof saveRows==="function")saveRows();
  };
  sw.i.addEventListener("input",function(){
@@ -2620,7 +2732,7 @@ function destWraps(d){
   if(d.__pendSec&&d.__pendSec!==nm)renamePendingEverywhere(d.__pendSec,nm);
   if(nm)PENDING_NEW_SECS[nm]=1;
   d.__pendSec=nm;
-  refreshQuickDest();
+  refreshQuickDest();rememberQuickDest(d);
   if(typeof saveRows==="function")saveRows();
  });
  gw.i.addEventListener("input",function(){
@@ -2633,7 +2745,7 @@ function destWraps(d){
   }
   if(nm&&secNm)PENDING_NEW_GRPS[secNm+"|"+nm]=1;
   d.__pendGrp=nm;
-  refreshQuickDest();
+  refreshQuickDest();rememberQuickDest(d);
   if(typeof saveRows==="function")saveRows();
  });
  d.__nw={secW:sw.w,secInp:sw.i,grpW:gw.w,grpInp:gw.i};
@@ -2643,14 +2755,14 @@ function bindDest(d,extra){
  var ss=d.querySelector(".qsec"),gs=d.querySelector(".qgrp"),tog=d.querySelector(".qgtog");
  ss.onchange=function(){
   d.__userNewSec=ss.value==="__new";
-  fillQuickDest(d,ss.value,destGrpVal(d));
+  fillQuickDest(d,ss.value,destGrpVal(d));rememberQuickDest(d);
   if(ss.value==="__new")destWraps(d).secInp.focus();
   if(extra)extra();
  };
- if(tog)tog.onchange=function(){fillQuickDest(d,ss.value,tog.checked?"__keep":"");if(extra)extra()};
+ if(tog)tog.onchange=function(){fillQuickDest(d,ss.value,tog.checked?"__keep":"");rememberQuickDest(d);if(extra)extra()};
  gs.onchange=function(){
   d.__userNewGrp=gs.value==="__new";
-  fillQuickDest(d,ss.value,gs.value);
+  fillQuickDest(d,ss.value,gs.value);rememberQuickDest(d);
   if(gs.value==="__new")destWraps(d).grpInp.focus();
   if(extra)extra();
  };
@@ -2722,7 +2834,10 @@ function refreshQuickDest(){
  var box=$("quickRows");
  if(box)Array.prototype.forEach.call(box.children,function(d){
   var ss=d.querySelector(".qsec"),gs=d.querySelector(".qgrp");
-  if(ss&&gs)fillQuickDest(d,ss.value,destGrpVal(d));
+  if(!ss||!gs)return;
+  var secVal=ss.value,grpVal=destGrpVal(d),last=lastQuickDest();
+  if(!secVal&&last){secVal=last.secId;grpVal=last.grp}
+  fillQuickDest(d,secVal,grpVal);
  });
 }
 function addQuickRow(noFocus){
@@ -2743,10 +2858,12 @@ function addQuickRow(noFocus){
  var gs=document.createElement("select");gs.className="qgrp";gs.setAttribute("aria-label","المجموعة");
  gw.appendChild(lab);gw.appendChild(gs);
  dest.appendChild(ss);dest.appendChild(gw);
- u.addEventListener("input",saveRows);t.addEventListener("input",saveRows);de.addEventListener("input",saveRows);da.addEventListener("input",saveRows);
+ u.addEventListener("input",saveRows);u.addEventListener("input",function(){clearTimeout(d._fbHelpTimer);d._fbHelpTimer=setTimeout(function(){checkFbShareHelper(d)},700)});t.addEventListener("input",saveRows);de.addEventListener("input",saveRows);da.addEventListener("input",saveRows);
  d.appendChild(q);d.appendChild(u);d.appendChild(t);d.appendChild(de);d.appendChild(da);d.appendChild(dest);
  bindDest(d,saveRows);
- box.appendChild(d);renumRows();fillQuickDest(d,"","");
+ box.appendChild(d);renumRows();
+ var _last=lastQuickDest();
+ if(_last)fillQuickDest(d,_last.secId,_last.grp);else fillQuickDest(d,"","");
  if(!noFocus&&u.focus)u.focus();
  return d;
 }
@@ -2801,7 +2918,7 @@ function quickData(){
   if(!ue)return;
   var u=ue.value.trim(),t=te?te.value.trim():"",de=dee?dee.value.trim():"",da=dae?normalizeHijriDate(dae.value):"";
   if(!u)return;
-  out.push({url:u,text:t,title:t,desc:de,date:da,secId:destSecVal(d),grp:destGrpResolved(d)});
+  out.push({url:u,text:t,title:t,desc:de,date:da,secId:destSecVal(d),grp:destGrpResolved(d),row:d});
  });
  return out;
 }
@@ -2823,7 +2940,7 @@ function bulkSort(done){
  qd.forEach(function(r){
   var urls=findUrls(r.url);
   if(!urls.length)urls=[cleanUrl(r.url)];
-  urls.forEach(function(u){chunks.push({url:u,text:r.title||r.text||"",desc:r.desc||"",date:r.date||"",secId:r.secId,grp:r.grp})});
+  urls.forEach(function(u){chunks.push({url:u,text:r.title||r.text||"",desc:r.desc||"",date:r.date||"",secId:r.secId,grp:r.grp,row:r.row})});
  });
  if(!chunks.length){setBulkMsg("مالقيتش أي لينك في الكلام ده. اتأكد إن اللينكات مكتوبة كاملة زي https://t.me/...","err");return false}
  if(chunks.some(function(c){return !c.secId||c.secId==="__new"||c.grp==="__new"||!c.grp})){setBulkMsg("اختار القسم والمجموعة لكل لينك.","err");return false}
@@ -2852,12 +2969,19 @@ function bulkSort(done){
    if(existing[k]||seen2[k])r.dup=true;
    seen2[k]=1;
   });
+  var fbHelp=BULK.filter(function(r){return !r.dup&&r.fbOpen&&fbShareNeedsHelp(r.url)&&!(r.row&&r.row._fbShareAsIs===r.url)})[0];
+  if(fbHelp){
+   showFbShareHelper(fbHelp.row,fbHelp.url);
+   setBulkMsg("في رابط فيسبوك محتاج الخطوة اللي تحت الرابط، وبعدها الإضافة هتكمل بنفس العنوان والوصف والتاريخ.","err");
+   if(fbHelp.row)fbHelp.row.scrollIntoView({behavior:"smooth",block:"center"});
+   return;
+  }
   setBulkMsg("");var addedNow=bulkAdd();if(done)done(addedNow);
  });
  return true;
 }
 function bulkAdd(){
- var n=0,skip=0,added=[];
+ var n=0,skip=0,added=[],fbShareOpen=0;
  BULK.forEach(function(r){
   if(r.dup){skip++;return}
   var s=(r.secId&&r.secId.indexOf("__p:")===0)?ensureSecByName(r.secId.slice(4)):(findSec(r.secId)||DATA[0]);
@@ -2868,6 +2992,7 @@ function bulkAdd(){
   var item={u:r.url,d:normalizeHijriDate(r.date),a:new Date().toISOString()};
   if(r.kind==="audio"||r.kind==="video")item.k=r.kind;
   if(r.fbOpen)item.fbOpen=1;
+  if(r.fbOpen&&/facebook\.com\/share\/(?:v|r)\//i.test(r.url))fbShareOpen++;
   if(r.pid)item.pid=r.pid;
   if(r.text)item.t=r.text;
   var _desc=(r.userDesc||r.desc||"").trim();if(_desc&&_desc!==r.text)item.p=[_desc];
@@ -2884,7 +3009,7 @@ function bulkAdd(){
  added.forEach(function(a){designNewLessonCover(a._sec,a._grp,a._it)});
  BULK=[];clearAddedRows();
  render();bulkRefresh();
- setBulkMsg("تمت إضافة "+n+" لينك"+(skip?(" (و"+skip+" كانوا موجودين قبل كده)"):"")+".","ok");
+ setBulkMsg("تمت إضافة "+n+" لينك"+(skip?(" (و"+skip+" كانوا موجودين قبل كده)"):"")+"."+(fbShareOpen?(" تنبيه: "+fbShareOpen+" رابط مشاركة فيسبوك ما اتفكش، فمش هيشتغل جوه الموقع وهيظهر رابط «شاهده على فيسبوك» بس. عشان يشتغل جوه الموقع هات الرابط الأصلي اللي فيه reel أو watch من تطبيق فيسبوك وعدّله هنا."):""),fbShareOpen?"err":"ok");
  return n;
 }
 
