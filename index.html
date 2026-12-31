@@ -2945,7 +2945,7 @@ function openVideo(it,x){
   else showVFail(token);
   fitVPlayer();syncVControls();
  }
- function playEmbedVideo(src,poster,dur,ratio,kind){
+ function playEmbedVideo(src,poster,dur,ratio,kind,fbResolved){
   hideAll();p.dataset.mode="embed-video";if(VCUR){VCUR.kind=kind||"video";updateVDone()}resetVState(dur||0);
   VEMBEDRATIO=ratio||16/9;
   setVPoster(poster||coverOf(it),true);fitVPlayer();syncVControls();
@@ -2953,7 +2953,7 @@ function openVideo(it,x){
   /* فيسبوك المقفول المعروف (fbOpen) أو رابط مشاركة ما اتفكش لأصل عام:
      المشغّل هيقول «الفيديو غير متوفر»، فشريط «شاهده على فيسبوك» يظهر
      بعده على طول عشان المستخدم يضغط على الرابط. */
-  if(/facebook\.com\/plugins\/video\.php/i.test(src)&&(it.fbOpen||(!facebookVideoUrl(it.u)&&!facebookVideoUrl(it.pid)&&facebookOriginalUrl(it)))){
+  if(!fbResolved&&/facebook\.com\/plugins\/video\.php/i.test(src)&&(it.fbOpen||(!facebookVideoUrl(it.u)&&!facebookVideoUrl(it.pid)&&facebookOriginalUrl(it)))){
    VFAILSHOW=setTimeout(function(){VFAILSHOW=0;showVFail(token)},2500);
   }
  }
@@ -3039,7 +3039,7 @@ function openVideo(it,x){
   if(resolvedUrl&&!needsLinkResolve(resolvedUrl)){
    var copy=Object.assign({},it,{u:resolvedUrl});
    var fb2=facebookEmbedUrl(copy);
-   if(fb2){playEmbedVideo(fb2,coverOf(it),0,facebookRatio(copy));return}
+   if(fb2){playEmbedVideo(fb2,coverOf(it),0,facebookRatio(copy),"video",true);return}
    var social2=socialEmbedInfo(copy);
    if(social2){playEmbedVideo(social2.src,coverOf(it),0,social2.ratio);return}
   }
