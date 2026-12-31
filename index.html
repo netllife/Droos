@@ -601,7 +601,7 @@ body.dark .lesson-cover .views{background:rgba(42,33,23,.94);color:#f4e8c9}
 
 <main class="wrap">
 <h1 class="seo-title">Droos | دروس وخطب</h1>
-<noscript><section><h2>Droos | دروس وخطب</h2><p>droos | دروس وخطب (samehismail): سماع الدروس والخطب وخطب الجمعة ودروس السيرة ومحاضرات صوتية منظمة، ومنها دروس وخطب سامح إسماعيل، مع متابعة التقدم ولوحة الشرف والشهادات.</p><p>تضم أقسام الموقع خطب الجمعة ودروس السيرة وشهر رجب وعاشوراء، مع دروس صوتية وخطب صوتية لسماع الدروس والخطب.</p><p><a href="privacy.html">سياسة الخصوصية</a></p></section></noscript>
+<noscript><section><h2>Droos | دروس وخطب</h2><p>droos | دروس وخطب (samehismail): سماع الدروس والخطب وخطب الجمعة ودروس السيرة ومحاضرات صوتية منظمة، ومنها دروس وخطب سامح إسماعيل، مع متابعة التقدم ولوحة الشرف والشهادات.</p><p>تضم أقسام الموقع خطب الجمعة ودروس السيرة وعاشوراء، مع دروس صوتية وخطب صوتية لسماع الدروس والخطب.</p><p><a href="privacy.html">سياسة الخصوصية</a></p></section></noscript>
 
 <section aria-live="polite">
 <div class="tools" hidden><input id="q" type="search" placeholder="ابحث بكلمة" aria-label="ابحث في الدروس والخطب"><button class="x" type="button" id="qclear" aria-label="مسح البحث" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
@@ -4084,8 +4084,18 @@ function enableNotify(){
   }else appAlert("التنبيهات متقفلة في المتصفح. تقدر تفتحها من إعدادات الموقع.");
  });
 }
+/* أقسام مخفية مؤقتًا من الزوار (بياناتها ودروسها وتقدمها زي ما هي، والأدمن شايفها عادي).
+   للرجوع: خلي القائمة فاضية [] وارفع الملف. */
+var HIDDEN_SECTIONS=["rajab","شهر رجب"];
+var HIDDEN_LESSONS=["facebook.com/share/v/1G2dkuMgbR"];
 function boot(raw){
  DATA=clean(raw);
+ DATA=DATA.filter(function(s){return HIDDEN_SECTIONS.indexOf(s.id)<0&&HIDDEN_SECTIONS.indexOf(String(s.name||"").trim())<0});
+ DATA=DATA.filter(function(s){
+  var hadHidden=false;
+  (s.groups||[]).forEach(function(g){var before=(g.items||[]).length;g.items=(g.items||[]).filter(function(it){return !HIDDEN_LESSONS.some(function(u){return String(it.u||"").indexOf(u)>=0})});if(g.items.length<before)hadHidden=true});
+  return !hadHidden||(s.groups||[]).some(function(g){return (g.items||[]).length});
+ });
  dedupe();
  flatten();if(!AUTH_STARTED){loadState();initGoogle()}buildTopics();buildSources();
  COUNT=(function(raw){var o={};Object.keys(raw||{}).forEach(function(rawK){var k=canonicalItemKey(rawK);if(Number(raw[rawK])>0)o[k]=1});return o})(lsGet("dkCount",{})||{});loadViews();
