@@ -742,7 +742,7 @@ function openSharedLesson(key){
  var x=findSharedLesson(key);
  if(!x)return false;
  Q="";var q=$("q");if(q)q.value="";var qc=$("qclear");if(qc)qc.hidden=true;
- var media=!telegramLessonUrl(x.it)&&!facebookLessonUrl(x.it)&&(isVid(x.it.u)||x.it.k==="audio"||x.it.k==="video");
+ var media=!telegramLessonUrl(x.it)&&(isVid(x.it.u)||x.it.k==="audio"||x.it.k==="video");
  if(media){
   if(VCUR&&itemKey(VCUR.it)===itemKey(x.it)&&!$("vplayer").hidden)return true;
   CUR="home";render();openVideo(x.it,x);return true;
@@ -1928,7 +1928,7 @@ function openAuth(mode,presetEmail,presetMsg){
   if(/invalid login/i.test(m))return "الإيميل أو كلمة السر غلط.";
   if(/already registered|already exists/i.test(m))return "الإيميل ده مسجل قبل كده، سجّل الدخول.";
   if(/rate limit|too many/i.test(m))return "حاولت كتير في وقت قصير. استنى شوية وحاول تاني.";
-  if(/signups? not allowed|signup.*disabled/i.test(m))return "إنشاء الحساب مقفول دلوقتي من إعدادات الموقع.";
+  if(/signups? not allowed|signup.*disabled/i.test(m))return "إنشاء الحساب مش متاح دلوقتي.";
   if(/password/i.test(m))return "كلمة السر لازم ٦ حروف أو أكتر.";
   if(/email/i.test(m))return "اكتب بريد إلكتروني صحيح.";
   return "حصلت مشكلة، اتأكد إن النت شغال وحاول تاني."};
@@ -2459,8 +2459,15 @@ function facebookVideoUrl(u){
   return "";
  }catch(e){return ""}
 }
+function facebookShareRawUrl(u){
+ var raw=String(u||"").trim();
+ var share=raw.match(/facebook\.com\/share\/([vr])\/([A-Za-z0-9_-]+)/i);
+ if(share)return "https://www.facebook.com/share/"+share[1]+"/"+share[2]+"/";
+ if(/^https?:\/\/fb\.watch\/[A-Za-z0-9_-]+\/?(?:[?#].*)?$/i.test(raw))return raw;
+ return "";
+}
 function facebookEmbedUrl(it){
- var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid);if(!href)return "";
+ var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid)||facebookShareRawUrl(it&&it.u)||facebookShareRawUrl(it&&it.pid);if(!href)return "";
  /* أبعاد التضمين لازم تطابق نسبة الفيديو نفسه؛ لو طلبنا 1280×720 لريلز
     طولي، فيسبوك يرسمه شريطًا عرضيًا صغيرًا فوق ويسيب باقي الكادر فاضيًا. */
  var portrait=/facebook\.com\/(?:share\/r\/|reels?\/)/i.test(href);
@@ -2470,10 +2477,10 @@ function facebookRatio(it){
  var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid)||String((it&&it.u)||(it&&it.pid)||"");
  return /facebook\.com\/(?:share\/r\/|reels?\/)/i.test(href)?9/16:16/9;
 }
-/* فيسبوك المقفول/المقيد، أو رابط مشاركة ما اتفكش لأصل عام، يفتح على
-   فيسبوك علطول زي تيليجرام، بدل مشغّل يقول «الفيديو غير متوفر».
-   اللي أصله معروف وعام (reel/watch/videos أو من الخريطة فوق) يفضل جوه الموقع. */
-function facebookLessonUrl(it){
+/* رابط الدرس الأصلي على فيسبوك لشريط الفشل: الدرس المقفول يفتح جوه
+   الموقع بمشغّل فيسبوك، ولو ظهر «الفيديو غير متوفر» يظهر شريط فيه
+   رابط «شاهده على فيسبوك» يفتح الرابط ده. */
+function facebookOriginalUrl(it){
  function one(v){
   var raw=String(v||"").trim();
   var share=raw.match(/facebook\.com\/share\/([vr])\/([A-Za-z0-9_-]+)/i);
@@ -2682,8 +2689,6 @@ function lessonCardEl(x,rail){
  function openLesson(){
   var tgUrl=telegramLessonUrl(it);
   if(tgUrl){markSeen(it,x);bump(it);window.open(tgUrl,"_blank","noopener");return}
-  var fbUrl=facebookLessonUrl(it);
-  if(fbUrl){markSeen(it,x);bump(it);window.open(fbUrl,"_blank","noopener");return}
   if(media){openVideo(it,x);return}
   markSeen(it,x);bump(it);window.open(it.u,"_blank","noopener");
  }
@@ -2722,12 +2727,12 @@ function pickArchiveFile(files,aid){
 }
 var VTOKEN=0,VCUR=null,VHIST=false,VPT=null,VPTREADY=false,VPENDINGPLAY=false,VPOSTER="",VSTARTED=false,VEMBEDRATIO=16/9;
 var VSTATE={paused:true,currentTime:0,duration:0,volume:1,muted:false};var VYTQUALITY="auto";
-var VFAILTIMER=0,VFAILASK=0,VNATIVETIMER=0;
+var VFAILTIMER=0,VFAILASK=0,VNATIVETIMER=0,VFAILSHOW=0;
 var VPTAPI=null,VHLS=null,VHLSAPI=null;
 function resetVState(dur){VSTATE={paused:true,currentTime:0,duration:+dur||0,volume:1,muted:false};VSTARTED=false;VPENDINGPLAY=false}
 function setVPoster(src,show){VPOSTER=src||"";var b=$("vposter"),img=$("vposterImg");if(!b)return;if(img){img.onerror=function(){img.hidden=true};if(VPOSTER){img.src=VPOSTER;img.hidden=false}else{img.removeAttribute("src");img.hidden=true}}b.hidden=!show}
 function showVPoster(show){var b=$("vposter");if(b)b.hidden=!show}
-function clearVFailWatch(){if(VFAILTIMER){clearTimeout(VFAILTIMER);VFAILTIMER=0}if(VFAILASK){clearInterval(VFAILASK);VFAILASK=0}if(VNATIVETIMER){clearTimeout(VNATIVETIMER);VNATIVETIMER=0}}
+function clearVFailWatch(){if(VFAILTIMER){clearTimeout(VFAILTIMER);VFAILTIMER=0}if(VFAILASK){clearInterval(VFAILASK);VFAILASK=0}if(VNATIVETIMER){clearTimeout(VNATIVETIMER);VNATIVETIMER=0}if(VFAILSHOW){clearTimeout(VFAILSHOW);VFAILSHOW=0}}
 function hideVFail(){clearVFailWatch();var b=$("vfail"),p=$("vplayer");if(b)b.hidden=true;if(p)p.classList.remove("vfailed")}
 function watchUrl(raw){
  var u=String(raw||"").trim();if(!u)return "";
@@ -2739,7 +2744,7 @@ function originalWatchInfo(it){
  if(!it)return {url:"",label:"منصته الأصلية"};
  var yt=youtubeId(it.u)||youtubeId(it.pid);
  if(yt){return {url:"https://www.youtube.com/watch?v="+encodeURIComponent(yt),label:"يوتيوب"}}
- var fb=facebookVideoUrl(it.u)||facebookVideoUrl(it.pid)||facebookLessonUrl(it);
+ var fb=facebookVideoUrl(it.u)||facebookVideoUrl(it.pid)||facebookOriginalUrl(it);
  if(fb)return {url:fb,label:"فيسبوك"};
  var raw=watchUrl(it.u),pidRaw=watchUrl(it.pid);
  var tg=String(it.u||it.pid||"").match(/(?:t\.me|telegram\.me)\/(?:s\/)?([A-Za-z0-9_]{3,})\/(\d+)/i);
@@ -2766,7 +2771,7 @@ function showVFail(token){
  a.href=info.url;p.classList.add("vfailed");b.hidden=false;
 }
 function checkEmbedUnavailable(src,token){
- if(!/(?:instagram\.com\/|tiktok\.com\/player\/|archive\.org\/embed\/|player\.vimeo\.com\/|dailymotion\.com\/embed\/|\/videos\/embed\/)/i.test(src||""))return;
+ if(!/(?:facebook\.com\/plugins\/video\.php|instagram\.com\/|tiktok\.com\/player\/|archive\.org\/embed\/|player\.vimeo\.com\/|dailymotion\.com\/embed\/|\/videos\/embed\/)/i.test(src||""))return;
  var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/check-embed?url="+encodeURIComponent(src);
  fetch(endpoint,{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){
   if(j&&j.unavailable)showVFail(token);
@@ -2880,8 +2885,6 @@ document.addEventListener("loadedmetadata",function(e){if(e.target&&e.target.id=
 function openVideo(it,x){
  var tgUrl=telegramLessonUrl(it);
  if(tgUrl){window.open(tgUrl,"_blank","noopener");return}
- var fbUrl=facebookLessonUrl(it);
- if(fbUrl){window.open(fbUrl,"_blank","noopener");return}
  wireLogo();
  var p=$("vplayer"),vv=$("vvid"),va=$("vaud"),fr=$("vframe"),aid=archiveId(it.u),pr=providerInfo(it.pid)||providerInfo(it.u);
  if(!p||!vv)return;
@@ -2947,6 +2950,12 @@ function openVideo(it,x){
   VEMBEDRATIO=ratio||16/9;
   setVPoster(poster||coverOf(it),true);fitVPlayer();syncVControls();
   if(fr){fr.hidden=false;fr.src=src;watchEmbedFailure(src,token);syncVControls();fitVPlayer()}
+  /* فيسبوك المقفول المعروف (fbOpen) أو رابط مشاركة ما اتفكش لأصل عام:
+     المشغّل هيقول «الفيديو غير متوفر»، فشريط «شاهده على فيسبوك» يظهر
+     بعده على طول عشان المستخدم يضغط على الرابط. */
+  if(/facebook\.com\/plugins\/video\.php/i.test(src)&&(it.fbOpen||(!facebookVideoUrl(it.u)&&!facebookVideoUrl(it.pid)&&facebookOriginalUrl(it)))){
+   VFAILSHOW=setTimeout(function(){VFAILSHOW=0;showVFail(token)},2500);
+  }
  }
  function playPeerTubeEmbed(m){
   var poster=(m&&m.poster)||coverOf(it),dur=(m&&m.durSec)||0;
@@ -3034,8 +3043,8 @@ function openVideo(it,x){
    var social2=socialEmbedInfo(copy);
    if(social2){playEmbedVideo(social2.src,coverOf(it),0,social2.ratio);return}
   }
-  /* رابط فيسبوك اللي ما اتفكش لأصل عام بيتحول لفيسبوك قبل فتح المشغّل،
-     فاللي يوصل هنا أصل معروف بس. */
+  /* رابط فيسبوك اللي ما اتفكش لأصل عام يتضمّن زي ما هو جوه المشغّل،
+     ولو ظهر «غير متوفر» شريط الفشل فيه رابط «شاهده على فيسبوك». */
   var fbDirect=facebookEmbedUrl(it);
   if(fbDirect){playEmbedVideo(fbDirect,coverOf(it),0,facebookRatio(it));return}
   var socialDirect=socialEmbedInfo(it);

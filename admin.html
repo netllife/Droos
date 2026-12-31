@@ -1976,7 +1976,7 @@ $("form").addEventListener("submit",async function(ev){
  var wasEdit=!!edit;
  logEvent((wasEdit?"عدّل لينك «":"اضاف لينك «")+(desc||url)+"» في قسم «"+target.name+"»");
  if(wasEdit)markPendingOldEdit();
- var okMsg=(wasEdit?"تم حفظ التعديل.":"تمت إضافة الرابط.")+(_meta.fbOpen?" ده فيسبوك مقفول، هيفتح على فيسبوك علطول.":"");
+ var okMsg=(wasEdit?"تم حفظ التعديل.":"تمت إضافة الرابط.")+(_meta.fbOpen?" ده فيسبوك مقفول، هيفتح جوه الموقع ولو ما اشتغلش هيظهر رابط لفيسبوك.":"");
  setDirty(true);
  var keepSec=target.id,keepGrp=grpName;
  render();
@@ -2366,8 +2366,9 @@ function needsLinkResolve(u){
  return /(?:facebook\.com\/share\/(?:v|r)\/|fb\.watch\/|(?:vm|vt)\.tiktok\.com\/|tiktok\.com\/t\/|instagram\.com\/share\/(?:reel|p)\/)/i.test(String(u||""));
 }
 /* فيسبوك: الأصلي العام (reel/watch/videos) يتضمّن جوه الموقع، والمقفول
-   أو رابط المشاركة اللي ما يتفكش لأصل عام يتعلم fbOpen فيفتح على فيسبوك
-   علطول زي تيليجرام. الأدمن بيفرق لوحده من غير اختيار يدوي. */
+   أو رابط المشاركة اللي ما يتفكش لأصل عام يتعلم fbOpen فيفتح جوه الموقع
+   برضه، ولو ما اشتغلش يظهر شريط فيه رابط «شاهده على فيسبوك».
+   الأدمن بيفرق لوحده من غير اختيار يدوي. */
 var FB_SHARE_CANONICAL={
  "18AqdEAebT":"https://www.facebook.com/reel/2831840570496241/",
  "1N548simLy":"https://www.facebook.com/reel/994295273406740/",
@@ -2438,7 +2439,7 @@ function resolveExistingShareLinks(){
       if(unavailable===true)it.fbOpen=1;else delete it.fbOpen;
      });
     }
-    /* ما اتفكش لأصل عام: مقفول، يفتح على فيسبوك علطول */
+    /* ما اتفكش لأصل عام: مقفول، يفتح جوه الموقع وشريط الفشل فيه رابط فيسبوك */
     it.fbOpen=1;it.k="video";
    }));
   }else if(it.fbOpen&&facebookOriginalUrl(it.u)){

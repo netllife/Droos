@@ -312,11 +312,12 @@ export default {
         const resolved = await resolveUrl(target);
         if (!resolved) {
           /* فيسبوك اللي ما اتفكش لأصل عام مقفول/مقيد: الأدمن يعلمه fbOpen
-             والموقع يحوّل لفيسبوك علطول بدل مشغّل «غير متوفر». */
+             والموقع يفتحه جوه المشغّل، ولو ما اشتغلش يظهر شريط فيه
+             رابط «شاهده على فيسبوك». */
           const host = target.hostname.replace(/^www\./, "").toLowerCase();
           const isFacebook = host === "facebook.com" || host === "m.facebook.com" ||
             host === "web.facebook.com" || host === "fb.watch";
-          return json(request, { error: "not_resolved", fbOpen: isFacebook, mode: isFacebook ? "external" : "" }, 422);
+          return json(request, { error: "not_resolved", fbOpen: isFacebook, mode: isFacebook ? "embed" : "" }, 422);
         }
         return json(request, { url: resolved, fbOpen: false, mode: "embed" });
       } catch {
