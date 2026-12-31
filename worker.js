@@ -475,15 +475,17 @@ function facebookVideoInfoFromHtml(html, expectedId) {
     ? text.search(new RegExp('"video_id"\\s*:\\s*"?' + expectedId + '"?'))
     : text.search(/"video_id"\s*:\s*"?\d{5,}"?/);
   if (idAt < 0) return null;
-  const seg = text.slice(idAt, idAt + 60000);
+  let seg = text.slice(idAt, idAt + 60000); const nextId = seg.slice(20).search(/"video_id"\s*:\s*"?\d{5,}"?/); if (nextId > 0) seg = seg.slice(0, nextId + 20);
   const aspect = seg.match(/"aspect_ratio"\s*:\s*([0-9.]+)/);
   const oh = seg.match(/"original_height"\s*:\s*(\d+)/);
   const ow = seg.match(/"original_width"\s*:\s*(\d+)/);
   if (!aspect || !oh || !ow) return null;
-  const ratio = parseFloat(aspect[1]);
   const height = parseInt(oh[1], 10);
   const width = parseInt(ow[1], 10);
-  if (!(ratio > 0) || !(width > 0) || !(height > 0)) return null;
+  if (!(width > 0) || !(height > 0)) return null;
+  const ratio = width / height;
+  const declared = parseFloat(aspect[1]);
+  if (declared > 0 && Math.abs(declared - ratio) > 0.05 && Math.abs(declared - height / width) > 0.05) return null;
   return { ratio, width, height, portrait: ratio < 1 };
 }
 
@@ -502,7 +504,7 @@ async function facebookVideoInfo(target) {
       "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
       "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
     },
-    cf: { cacheTtl: 86400, cacheEverything: false },
+    cf: { cacheTtl: 0, cacheEverything: false },
   });
   const contentType = response.headers.get("Content-Type") || "";
   if (!contentType.includes("text/html")) return null;

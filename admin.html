@@ -55,7 +55,7 @@ textarea{min-height:88px;resize:vertical}
 .lastrow .lt{font-weight:700;font-size:15px;margin-bottom:4px}
 .lastrow .lm{font-size:13px;opacity:.75;word-break:break-all}
 .fbhelp{display:grid;gap:6px}
-.fbhelp [hidden]{display:none!important}
+.fbhelp[hidden],.fbhelp [hidden]{display:none!important}
 .fbhelp .fbhelp-msg{font-size:13px;font-weight:700;line-height:1.6}
 .fbhelp .fbhelp-msg.err{color:#8a3519}.fbhelp .fbhelp-msg.ok{color:#2f5a24}
 .msg.err{color:#8a3519}
@@ -2466,10 +2466,23 @@ function resolveExistingShareLinks(){
 function fbShareNeedsHelp(u){
  return isFacebookShareUrl(u)&&!facebookOriginalUrl(u);
 }
+function hideFbShareHelper(row){
+ if(!row)return;
+ var old=row.querySelector(".fbhelp");
+ if(old){old.hidden=true;var oi=old.querySelector(".fboriginal");if(oi){oi.value="";oi.readOnly=false}var om=old.querySelector(".fbhelp-msg");if(om)om.textContent=""}
+ delete row._fbResolvedOriginal;
+}
+function syncFbShareVisibility(row){
+ var q=row&&row.querySelector(".qurl");if(!q)return;
+ var raw=q.value.trim(),found=(typeof findUrls==="function")?findUrls(raw):[],url=found.length?found[0]:raw;
+ if(fbShareNeedsHelp(url))return;
+ if(row._fbResolvedOriginal&&facebookOriginalUrl(url)===row._fbResolvedOriginal)return;
+ hideFbShareHelper(row);
+}
 function showFbShareHelper(row,shareUrl){
  if(!row)return null;
  var old=row.querySelector(".fbhelp");
- if(old){old._shareUrl=shareUrl;old.hidden=false;var oi0=old.querySelector(".fboriginal");if(oi0&&oi0.value)oi0.readOnly=true;var oq=row.querySelector(".qurl");if(oq&&old.previousElementSibling!==oq)oq.after(old);return old}
+ if(old){var _diff=old._shareUrl!==shareUrl;old._shareUrl=shareUrl;old.hidden=false;var oi0=old.querySelector(".fboriginal");if(oi0&&_diff){oi0.value="";oi0.readOnly=false}else if(oi0&&oi0.value)oi0.readOnly=true;var oq=row.querySelector(".qurl");if(oq&&old.previousElementSibling!==oq)oq.after(old);return old}
  var box=document.createElement("div");box.className="fbhelp";box._shareUrl=shareUrl;
  var inp=document.createElement("input");inp.type="text";inp.dir="ltr";inp.className="fboriginal";inp.placeholder="الرابط الجديد";inp.setAttribute("aria-label","الرابط الجديد");
  var msg=document.createElement("div");msg.className="fbhelp-msg";msg.setAttribute("role","status");
@@ -2488,7 +2501,7 @@ function showFbShareHelper(row,shareUrl){
   busy=false;
   if(unavailable===true){say("الفيديو ده مش عام أو مش متاح، فمش هيشتغل جوه الموقع. جرّب رابط فيديو عام.","err");return}
   if(unavailable===null){lastTried="";say("ما قدرتش أتأكد دلوقتي. امسح آخر حرف واكتبه تاني بعد شوية.","err");return}
-  inp.value=original;inp.readOnly=true;
+  inp.value=original;inp.readOnly=true;row._fbResolvedOriginal=original;
   var q=row.querySelector(".qurl");
   if(q){q.value=original;q.dispatchEvent(new Event("input",{bubbles:true}))}
   say("تمام، جاهز.","ok");
@@ -2529,7 +2542,7 @@ async function checkFbShareHelper(row){
  var raw=q.value.trim();
  var found=(typeof findUrls==="function")?findUrls(raw):[];
  var url=found.length?found[0]:raw;
- if(!fbShareNeedsHelp(url)){var old=row.querySelector(".fbhelp");if(old){var oi=old.querySelector(".fboriginal");old.hidden=!(oi&&oi.value&&facebookOriginalUrl(oi.value)===facebookOriginalUrl(url))}return}
+ if(!fbShareNeedsHelp(url)){syncFbShareVisibility(row);return}
  if(row._fbShareAsIs===url)return;
  var prevBox=row.querySelector(".fbhelp"),prevShare=prevBox?prevBox._shareUrl:"";
  var box=showFbShareHelper(row,url);
@@ -2538,9 +2551,12 @@ async function checkFbShareHelper(row){
  if(inp&&!inp.value)inp.placeholder="الرابط الجديد";
  if(msg){msg.textContent="بجهزه لوحده...";msg.className="fbhelp-msg"}
  var info=await resolveShareLinkInfo(url);
+ if(q.value.trim()!==raw&&!(findUrls(q.value.trim())[0]===url))return;
  var original=(info.url&&facebookOriginalUrl(info.url))||await tryClientFbResolve(url);
+ if(q.value.trim()!==raw&&!(findUrls(q.value.trim())[0]===url))return;
  if(original){
   if(inp){inp.value=original;inp.readOnly=true}
+  row._fbResolvedOriginal=original;
   q.value=original;q.dispatchEvent(new Event("input",{bubbles:true}));
   if(msg){msg.textContent="تمام، جاهز.";msg.className="fbhelp-msg ok"}
   return;
@@ -2670,7 +2686,7 @@ function clearAddedRows(){
   /* اللينك اللي بعده يقف على نفس القسم والمجموعة لوحده */
   rememberQuickDest(d);keep=lastQuickDest();
   u.value="";if(ti)ti.value="";if(de)de.value="";if(da)da.value="";
-  var fh=d.querySelector(".fbhelp");if(fh)fh.hidden=true;
+  hideFbShareHelper(d);
  });
  /* بعد الإضافة ترجع خانة اللينكات لينك واحد فاضي، والزائد يزود */
  while(box.children.length>1)box.removeChild(box.lastChild);
@@ -2858,7 +2874,7 @@ function addQuickRow(noFocus){
  var gs=document.createElement("select");gs.className="qgrp";gs.setAttribute("aria-label","المجموعة");
  gw.appendChild(lab);gw.appendChild(gs);
  dest.appendChild(ss);dest.appendChild(gw);
- u.addEventListener("input",saveRows);u.addEventListener("input",function(){clearTimeout(d._fbHelpTimer);d._fbHelpTimer=setTimeout(function(){checkFbShareHelper(d)},700)});t.addEventListener("input",saveRows);de.addEventListener("input",saveRows);da.addEventListener("input",saveRows);
+ u.addEventListener("input",saveRows);u.addEventListener("input",function(){syncFbShareVisibility(d);clearTimeout(d._fbHelpTimer);d._fbHelpTimer=setTimeout(function(){checkFbShareHelper(d)},700)});t.addEventListener("input",saveRows);de.addEventListener("input",saveRows);da.addEventListener("input",saveRows);
  d.appendChild(q);d.appendChild(u);d.appendChild(t);d.appendChild(de);d.appendChild(da);d.appendChild(dest);
  bindDest(d,saveRows);
  box.appendChild(d);renumRows();
