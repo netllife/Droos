@@ -2509,6 +2509,10 @@ function facebookEmbedUrl(it,ratio){
  return "https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(href)+"&show_text=false&width="+w+"&height="+h+"&autoplay=false&t=0";
 }
 function facebookRatio(it){
+ /* مقاس أصل الفيديو المحفوظ مع الدرس وقت الإضافة هو العبرة،
+    وصيغة الرابط احتياطي أخير بس لو مفيش مقاس محفوظ. */
+ var ar=parseFloat(it&&it.ar);
+ if(ar>0.2&&ar<5)return ar;
  var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid)||String((it&&it.u)||(it&&it.pid)||"");
  return /facebook\.com\/(?:share\/r\/|reels?\/)/i.test(href)?9/16:16/9;
 }
@@ -2517,8 +2521,10 @@ var FBINFO={};
 function facebookInfo(it){
  var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid)||facebookShareRawUrl(it&&it.u)||facebookShareRawUrl(it&&it.pid);
  if(!href)return Promise.resolve(null);
+ var _ar=parseFloat(it&&it.ar);
+ if(_ar>0.2&&_ar<5)return Promise.resolve({ratio:_ar,width:Math.round(_ar*1000),height:1000});
  if(FBINFO[href])return FBINFO[href];
- var cacheKey="dkFbRatio2_"+href;
+ var cacheKey="dkFbRatio3_"+href;
  try{var cached=JSON.parse(localStorage.getItem(cacheKey)||"null");if(cached&&cached.ratio>0&&cached.width>0&&cached.height>0&&Math.abs(cached.ratio-cached.width/cached.height)<0.02){FBINFO[href]=Promise.resolve(cached);return FBINFO[href]}}catch(e){}
  var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/video-info?url="+encodeURIComponent(href);
  var ctl=("AbortController" in window)?new AbortController():null;
@@ -2993,7 +2999,12 @@ function openVideo(it,x){
  function playEmbedVideo(src,poster,dur,ratio,kind,fbResolved){
   hideAll();p.dataset.mode="embed-video";if(VCUR){VCUR.kind=kind||"video";updateVDone()}resetVState(dur||0);
   VEMBEDRATIO=ratio||16/9;
-  setVPoster(poster||coverOf(it),true);fitVPlayer();syncVControls();
+  /* فيسبوك: ما نغطيش مشغّله بالغلاف بتاعنا. ضغطة المستخدم لازم توصل
+     لمشغّل فيسبوك نفسه عشان يشتغل بالصوت؛ لو غطيناه وضغط الغلاف،
+     كنا بنعيد تحميله بـ autoplay وفيسبوك بيشغّل autoplay مكتومًا دايمًا. */
+  if(/facebook\.com\/plugins\/video\.php/i.test(src))setVPoster("",false);
+  else setVPoster(poster||coverOf(it),true);
+  fitVPlayer();syncVControls();
   if(fr){fr.hidden=false;fr.src=src;watchEmbedFailure(src,token);syncVControls();fitVPlayer()}
   /* فيسبوك المقفول المعروف (fbOpen) أو رابط مشاركة ما اتفكش لأصل عام:
      المشغّل هيقول «الفيديو غير متوفر»، فشريط «شاهده على فيسبوك» يظهر
@@ -3207,6 +3218,9 @@ syncVControls();return;
 }
 if(mode==="embed-video"){
 var fr=$("vframe");showVPoster(false);VSTATE.paused=false;syncVControls();
+  /* فيسبوك ما يتعادش تحميله بـ autoplay أبدًا، لأن autoplay عنده مكتوم
+     افتراضيًا؛ التشغيل بضغطة على مشغّله نفسه بيطلع الصوت من أول ثانية. */
+  if(fr&&/facebook\.com\/plugins\/video\.php/i.test(fr.src)){VSTATE.paused=true;syncVControls();return}
   if(fr&&fr.src&&fr.src.indexOf("autoplay=false")>=0)fr.src=fr.src.replace("autoplay=false","autoplay=true");
   else if(fr&&fr.src&&fr.src.indexOf("autoplay=0")>=0)fr.src=fr.src.replace("autoplay=0","autoplay=1");
   else if(fr&&fr.src&&/tiktok\.com\/player\//.test(fr.src))fr.src+=(fr.src.indexOf("?")>=0?"&":"?")+"autoplay=1";

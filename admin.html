@@ -1025,6 +1025,7 @@ function clean(d){
     if(i.k==="audio"||i.k==="video")it.k=i.k;
     if(i.pid)it.pid=txt(i.pid);
     if(i.fbOpen)it.fbOpen=1;
+    if(parseFloat(i.ar)>0.2&&parseFloat(i.ar)<5)it.ar=Math.round(parseFloat(i.ar)*10000)/10000;
     if(coverOf(i)){it.cover=coverOf(i);it.coverTs=coverTsOf(i)}
     migrateItemDate(it);
     grp.items.push(it);
@@ -1519,6 +1520,7 @@ function renderList(){
         if(linkChanged){
          item.u=nlink;
          if(meta&&meta.fbOpen)item.fbOpen=1;else delete item.fbOpen;
+         if(meta&&meta.ar)item.ar=meta.ar;else delete item.ar;
          if(meta&&meta.pid)item.pid=meta.pid;else delete item.pid;
          var detectedKind=(meta&&meta.kind)||await detectKind(nlink);
          if(detectedKind)item.k=detectedKind;
@@ -1926,6 +1928,7 @@ $("form").addEventListener("submit",async function(ev){
  var _kind=_meta.kind||await detectKind(url);
  if(_kind)item.k=_kind;
  if(_meta.fbOpen)item.fbOpen=1;
+ if(_meta.ar)item.ar=_meta.ar;
  if(_meta.pid)item.pid=_meta.pid;
  if(!edit&&_meta.pid){
   var _dupe=null;
@@ -2458,6 +2461,8 @@ function resolveExistingShareLinks(){
    jobs.push(facebookEmbedUnavailable(it.u).then(function(unavailable){
     if(unavailable===false)delete it.fbOpen;
    }));
+  }else if(facebookOriginalUrl(it.u)&&!(parseFloat(it.ar)>0.2&&parseFloat(it.ar)<5)){
+   jobs.push(facebookAspect(it.u).then(function(ar){if(ar)it.ar=ar}));
   }else if(needsLinkResolve(it.u)){
    jobs.push(resolveShareLink(it.u).then(function(resolved){
     if(resolved){
@@ -2470,6 +2475,15 @@ function resolveExistingShareLinks(){
   }
  })})});
  return Promise.all(jobs);
+}
+/* مقاس أصل فيديو فيسبوك بيتحفظ مع الدرس وقت الإضافة، فالمشغّل
+   يعرضه طولي أو عرضي على حسب أصله لوحده مستقبلًا. */
+function facebookAspect(u){
+ var orig=facebookOriginalUrl(u)||u;
+ var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/video-info?url="+encodeURIComponent(orig);
+ return fetch(endpoint,{cache:"no-store"}).then(function(r){return r.ok?r.json():null})
+  .then(function(j){return (j&&j.ratio>0.2&&j.ratio<5)?Math.round(j.ratio*10000)/10000:0})
+  .catch(function(){return 0});
 }
 function fetchMeta(u){
  return new Promise(function(res){
@@ -2487,10 +2501,11 @@ function fetchMeta(u){
     Promise.all([
      fetch("https://noembed.com/embed?url="+encodeURIComponent(target),{cache:"no-store"})
       .then(function(r){return r.json()}).catch(function(){return null}),
-     fbOpenP
+     fbOpenP,
+     resolved?facebookAspect(resolved):Promise.resolve(0)
     ]).then(function(pair){
      var j=pair[0];
-     fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:sm.pid,kind:sm.kind||"video",resolvedUrl:resolved||"",fbOpen:!!pair[1]});
+     fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:sm.pid,kind:sm.kind||"video",resolvedUrl:resolved||"",fbOpen:!!pair[1],ar:pair[2]||0});
     });
    });
    return;
@@ -2500,10 +2515,11 @@ function fetchMeta(u){
    Promise.all([
     fetch("https://noembed.com/embed?url="+encodeURIComponent(u),{cache:"no-store"})
      .then(function(r){return r.json()}).catch(function(){return null}),
-    facebookEmbedUnavailable(u)
+    facebookEmbedUnavailable(u),
+    facebookAspect(u)
    ]).then(function(pair){
     var j=pair[0];
-    fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:_fsm.pid,kind:"video",resolvedUrl:"",fbOpen:pair[1]===true});
+    fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:_fsm.pid,kind:"video",resolvedUrl:"",fbOpen:pair[1]===true,ar:pair[2]||0});
    });
    return;
   }
@@ -2879,7 +2895,7 @@ function bulkSort(done){
  setBulkMsg("بجيب أسماء اللينكات...","");
  Promise.all(BULK.map(function(r){
   return fetchMeta(r.url).then(function(m){
-   r.meta=m;if(m.resolvedUrl)r.url=m.resolvedUrl;r.kind=m.kind||r.kind;r.fbOpen=!!m.fbOpen;if(m.pid)r.pid=m.pid;if(m.dur)r.dur=m.dur;if(m.desc)r.desc=m.desc;if(r.userDesc)r.desc=r.userDesc;
+   r.meta=m;if(m.ar)r.ar=m.ar;if(m.resolvedUrl)r.url=m.resolvedUrl;r.kind=m.kind||r.kind;r.fbOpen=!!m.fbOpen;if(m.pid)r.pid=m.pid;if(m.dur)r.dur=m.dur;if(m.desc)r.desc=m.desc;if(r.userDesc)r.desc=r.userDesc;
    if(r.desc){var dd2=extractHijriDate(r.desc);if(dd2.date){r.desc=dd2.text;if(!r.date)r.date=dd2.date}}
    if(!r.text&&m.title){var dt2=extractHijriDate(m.title);r.text=dt2.text;if(dt2.date&&!r.date)r.date=dt2.date}
    return detectKind(r.url).then(function(k){if(k)r.kind=k});
@@ -2910,6 +2926,7 @@ function bulkAdd(){
   var item={u:r.url,d:normalizeHijriDate(r.date),a:new Date().toISOString()};
   if(r.kind==="audio"||r.kind==="video")item.k=r.kind;
   if(r.fbOpen)item.fbOpen=1;
+  if(r.ar)item.ar=r.ar;
   if(r.pid)item.pid=r.pid;
   if(r.text)item.t=r.text;
   var _desc=(r.userDesc||r.desc||"").trim();if(_desc&&_desc!==r.text)item.p=[_desc];

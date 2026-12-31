@@ -77,6 +77,7 @@ const FB_SHARE_CANONICAL = {
   "159hq1dbVxX": "https://www.facebook.com/reel/1057408040729219/",
   "1MtuiARn46": "https://www.facebook.com/reel/1719561699681009/",
   "1Ehcp5WC23": "https://www.facebook.com/reel/1866170137960667/",
+  "1FgvjwPYcw": "https://www.facebook.com/reel/924984194007307/",
 };
 
 function canonicalFromUrl(raw) {
@@ -224,27 +225,37 @@ async function fetchFacebookChain(start, userAgent) {
    بس مكرر، ده فيديو المنشور نفسه. لو أكتر من رقم مختلف نرفض،
    عشان ما ناخدش فيديو مقترح غلط. */
 async function resolveViaPostPlugin(postUrl) {
-  try {
-    const plugin = "https://www.facebook.com/plugins/post.php?href=" +
-      encodeURIComponent(postUrl) + "&show_text=false";
-    const response = await fetch(plugin, {
-      method: "GET",
-      redirect: "follow",
-      headers: {
-        "Accept": "text/html,application/xhtml+xml",
-        "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
-        "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
-      },
-      cf: { cacheTtl: 0, cacheEverything: false },
-    });
-    const contentType = response.headers.get("Content-Type") || "";
-    if (!contentType.includes("text/html")) return "";
-    const html = (await response.text()).slice(0, 1500000);
-    const ids = [...new Set(
-      [...html.matchAll(/"video_id"\s*:\s*"?(\d{5,})"?/g)].map((m) => m[1])
-    )];
-    if (ids.length === 1) return `https://www.facebook.com/watch/?v=${ids[0]}`;
-  } catch {}
+  const plugin = "https://www.facebook.com/plugins/post.php?href=" +
+    encodeURIComponent(postUrl) + "&show_text=false";
+  /* صفحة تضمين المنشور بترد 400 بهوية موبايل عادية، لكنها بترد
+     بهوية زاحف فيسبوك نفسه وبتحمل video_id المنشور. بنجرب الزاحف
+     الأول ثم جوجل ثم الموبايل احتياطيًا. */
+  const userAgents = [
+    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "Googlebot/2.1 (+http://www.google.com/bot.html)",
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
+  ];
+  for (const userAgent of userAgents) {
+    try {
+      const response = await fetch(plugin, {
+        method: "GET",
+        redirect: "follow",
+        headers: {
+          "Accept": "text/html,application/xhtml+xml",
+          "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
+          "User-Agent": userAgent,
+        },
+        cf: { cacheTtl: 0, cacheEverything: false },
+      });
+      const contentType = response.headers.get("Content-Type") || "";
+      if (!contentType.includes("text/html")) continue;
+      const html = (await response.text()).slice(0, 1500000);
+      const ids = [...new Set(
+        [...html.matchAll(/"video_id"\s*:\s*"?(\d{5,})"?/g)].map((m) => m[1])
+      )];
+      if (ids.length === 1) return `https://www.facebook.com/watch/?v=${ids[0]}`;
+    } catch {}
+  }
   return "";
 }
 
@@ -256,6 +267,7 @@ async function resolveFacebookShare(startUrl) {
   const starts = startUrl.hostname.toLowerCase().includes("fb.watch")
     ? [startUrl.href]
     : [
+        startUrl.href,
         "https://mbasic.facebook.com" + startUrl.pathname + startUrl.search,
         "https://touch.facebook.com" + startUrl.pathname + startUrl.search,
       ];
@@ -470,47 +482,79 @@ function embedUnavailable(url, status, html) {
    نفسها (videoData: original_width/original_height/aspect_ratio)،
    مربوطة برقم الفيديو نفسه حتى لا نأخذ أبعاد فيديو مقترح. */
 function facebookVideoInfoFromHtml(html, expectedId) {
-  const text = String(html || "").slice(0, 1500000);
-  const idAt = expectedId
-    ? text.search(new RegExp('"video_id"\\s*:\\s*"?' + expectedId + '"?'))
-    : text.search(/"video_id"\s*:\s*"?\d{5,}"?/);
-  if (idAt < 0) return null;
-  let seg = text.slice(idAt, idAt + 60000); const nextId = seg.slice(20).search(/"video_id"\s*:\s*"?\d{5,}"?/); if (nextId > 0) seg = seg.slice(0, nextId + 20);
-  const aspect = seg.match(/"aspect_ratio"\s*:\s*([0-9.]+)/);
-  const oh = seg.match(/"original_height"\s*:\s*(\d+)/);
-  const ow = seg.match(/"original_width"\s*:\s*(\d+)/);
-  if (!aspect || !oh || !ow) return null;
-  const height = parseInt(oh[1], 10);
-  const width = parseInt(ow[1], 10);
-  if (!(width > 0) || !(height > 0)) return null;
-  const ratio = width / height;
-  const declared = parseFloat(aspect[1]);
-  if (declared > 0 && Math.abs(declared - ratio) > 0.05 && Math.abs(declared - height / width) > 0.05) return null;
-  return { ratio, width, height, portrait: ratio < 1 };
+  const text = String(html || "").slice(0, 2000000);
+  const dimsIn = (seg) => {
+    const oh = seg.match(/"original_height"\s*:\s*(\d+)/);
+    const ow = seg.match(/"original_width"\s*:\s*(\d+)/);
+    if (!oh || !ow) return null;
+    const height = parseInt(oh[1], 10);
+    const width = parseInt(ow[1], 10);
+    if (!(width > 0) || !(height > 0)) return null;
+    const ratio = width / height;
+    const aspect = seg.match(/"aspect_ratio"\s*:\s*([0-9.]+)/);
+    const declared = aspect ? parseFloat(aspect[1]) : 0;
+    if (declared > 0 && Math.abs(declared - ratio) > 0.05 && Math.abs(declared - height / width) > 0.05) return null;
+    return { ratio, width, height, portrait: ratio < 1 };
+  };
+  if (expectedId) {
+    /* رقم الفيديو نفسه بيتكرر في الصفحة، والأبعاد ممكن تكون بعد
+       التكرارات، فبنفتش حوالين كل ظهور للرقم من غير ما نقطع عند
+       تكراره، وبنقف بس عند رقم فيديو مختلف. */
+    const re = new RegExp('"video_id"\\s*:\\s*"?' + expectedId + '"?', "g");
+    let m;
+    while ((m = re.exec(text))) {
+      let seg = text.slice(m.index, m.index + 120000);
+      const others = [...seg.matchAll(/"video_id"\s*:\s*"?(\d{5,})"?/g)]
+        .filter((x) => x[1] !== String(expectedId));
+      if (others.length) seg = seg.slice(0, others[0].index);
+      const info = dimsIn(seg);
+      if (info) return info;
+    }
+    return null;
+  }
+  return dimsIn(text);
 }
 
 async function facebookVideoInfo(target) {
   const resolved = await resolveUrl(target);
   const href = resolved || target.href;
   const idMatch = href.match(/\/(?:reels?|videos)\/(\d{5,})/i) ||
-    href.match(/[?&]v=(\d{5,})/i);
-  const plugin = "https://www.facebook.com/plugins/video.php?href=" +
-    encodeURIComponent(href) + "&show_text=false";
-  const response = await fetch(plugin, {
-    method: "GET",
-    redirect: "follow",
-    headers: {
-      "Accept": "text/html,application/xhtml+xml",
-      "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
-      "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
-    },
-    cf: { cacheTtl: 0, cacheEverything: false },
-  });
-  const contentType = response.headers.get("Content-Type") || "";
-  if (!contentType.includes("text/html")) return null;
-  const info = facebookVideoInfoFromHtml(await response.text(), idMatch ? idMatch[1] : "");
-  if (!info) return null;
-  return { ...info, url: resolved || "" };
+    href.match(/[?&]v=(\d{5,})/i) ||
+    target.href.match(/\/(?:reels?|videos)\/(?:[^/]+\/)?(\d{5,})/i);
+  const id = idMatch ? idMatch[1] : "";
+  const hrefs = [...new Set([
+    href,
+    id ? "https://www.facebook.com/reel/" + id + "/" : "",
+    id ? "https://www.facebook.com/watch/?v=" + id : "",
+  ].filter(Boolean))];
+  const agents = [
+    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
+  ];
+  for (const h of hrefs) {
+    for (const ua of agents) {
+      try {
+        const plugin = "https://www.facebook.com/plugins/video.php?href=" +
+          encodeURIComponent(h) + "&show_text=false";
+        const response = await fetch(plugin, {
+          method: "GET",
+          redirect: "follow",
+          headers: {
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
+            "User-Agent": ua,
+          },
+          cf: { cacheTtl: 0, cacheEverything: false },
+        });
+        const contentType = response.headers.get("Content-Type") || "";
+        if (!contentType.includes("text/html")) continue;
+        const info = facebookVideoInfoFromHtml(await response.text(), id);
+        if (info) return { ...info, url: resolved || "" };
+      } catch {}
+    }
+  }
+  return null;
 }
 
 async function checkEmbed(url) {
