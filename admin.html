@@ -1024,6 +1024,7 @@ function clean(d){
     if(i.dur!=null&&i.dur!=="")it.dur=txt(i.dur);
     if(i.k==="audio"||i.k==="video")it.k=i.k;
     if(i.pid)it.pid=txt(i.pid);
+    if(i.fbOpen)it.fbOpen=1;
     if(coverOf(i)){it.cover=coverOf(i);it.coverTs=coverTsOf(i)}
     migrateItemDate(it);
     grp.items.push(it);
@@ -1517,6 +1518,7 @@ function renderList(){
         item.t=nv;item.p=nd?[nd]:[];item.d=ndate;
         if(linkChanged){
          item.u=nlink;
+         if(meta&&meta.fbOpen)item.fbOpen=1;else delete item.fbOpen;
          if(meta&&meta.pid)item.pid=meta.pid;else delete item.pid;
          var detectedKind=(meta&&meta.kind)||await detectKind(nlink);
          if(detectedKind)item.k=detectedKind;
@@ -1923,6 +1925,7 @@ $("form").addEventListener("submit",async function(ev){
  if(_meta.resolvedUrl){url=_meta.resolvedUrl;item.u=url}
  var _kind=_meta.kind||await detectKind(url);
  if(_kind)item.k=_kind;
+ if(_meta.fbOpen)item.fbOpen=1;
  if(_meta.pid)item.pid=_meta.pid;
  if(!edit&&_meta.pid){
   var _dupe=null;
@@ -1973,7 +1976,7 @@ $("form").addEventListener("submit",async function(ev){
  var wasEdit=!!edit;
  logEvent((wasEdit?"عدّل لينك «":"اضاف لينك «")+(desc||url)+"» في قسم «"+target.name+"»");
  if(wasEdit)markPendingOldEdit();
- var okMsg=wasEdit?"تم حفظ التعديل.":"تمت إضافة الرابط.";
+ var okMsg=(wasEdit?"تم حفظ التعديل.":"تمت إضافة الرابط.")+(_meta.fbOpen?" ده فيسبوك مقفول، هيفتح على فيسبوك علطول.":"");
  setDirty(true);
  var keepSec=target.id,keepGrp=grpName;
  render();
@@ -2362,11 +2365,47 @@ function ukey(u){
 function needsLinkResolve(u){
  return /(?:facebook\.com\/share\/(?:v|r)\/|fb\.watch\/|(?:vm|vt)\.tiktok\.com\/|tiktok\.com\/t\/|instagram\.com\/share\/(?:reel|p)\/)/i.test(String(u||""));
 }
-function resolveShareLink(u){
- if(!needsLinkResolve(u))return Promise.resolve("");
- var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/resolve-link?url="+encodeURIComponent(u);
+/* فيسبوك: الأصلي العام (reel/watch/videos) يتضمّن جوه الموقع، والمقفول
+   أو رابط المشاركة اللي ما يتفكش لأصل عام يتعلم fbOpen فيفتح على فيسبوك
+   علطول زي تيليجرام. الأدمن بيفرق لوحده من غير اختيار يدوي. */
+var FB_SHARE_CANONICAL={
+ "18AqdEAebT":"https://www.facebook.com/reel/2831840570496241/",
+ "1N548simLy":"https://www.facebook.com/reel/994295273406740/",
+ "1G2dkuMgbR":"https://www.facebook.com/reel/994295273406740/",
+ "1CniUx5Tod":"https://www.facebook.com/reel/4235593779910237/",
+ "1Bm1SdfKWX":"https://www.facebook.com/reel/2243979509547065/",
+ "1FUcuUVw1r":"https://www.facebook.com/reel/1410370091347416/"
+};
+function isFacebookShareUrl(u){return /facebook\.com\/share\/(?:v|r)\/[A-Za-z0-9_-]+/i.test(String(u||""))||/^https?:\/\/fb\.watch\/[A-Za-z0-9_-]+/i.test(String(u||"").trim())}
+function facebookOriginalUrl(u){
+ var raw=String(u||"").trim(),m=raw.match(/facebook\.com\/share\/(?:v|r)\/([A-Za-z0-9_-]+)/i);
+ if(m)return FB_SHARE_CANONICAL[m[1]]||"";
+ m=raw.match(/facebook\.com\/reels?\/(\d{5,})/i);
+ if(m)return "https://www.facebook.com/reel/"+m[1]+"/";
+ m=raw.match(/facebook\.com\/(?:[^/?#]+\/)?videos\/(?:[^/?#]+\/)?(\d{5,})/i);
+ if(m)return "https://www.facebook.com/watch/?v="+m[1];
+ m=raw.match(/facebook\.com\/(?:watch\/?|video\.php)\?(?:[^#]*&)?v=(\d{5,})/i);
+ if(m)return "https://www.facebook.com/watch/?v="+m[1];
+ return "";
+}
+function facebookEmbedUnavailable(u){
+ var orig=facebookOriginalUrl(u);
+ if(!orig)return Promise.resolve(null);
+ var portrait=/facebook\.com\/reels?\//i.test(orig);
+ var plugin="https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(orig)+"&show_text=false&width="+(portrait?720:1280)+"&height="+(portrait?1280:720)+"&t=0";
+ var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/check-embed?url="+encodeURIComponent(plugin);
  return fetch(endpoint,{cache:"no-store"}).then(function(r){return r.ok?r.json():null})
-  .then(function(j){return j&&j.url?String(j.url):""}).catch(function(){return ""});
+  .then(function(j){return j&&typeof j.unavailable==="boolean"?j.unavailable:null}).catch(function(){return null});
+}
+function resolveShareLinkInfo(u){
+ if(!needsLinkResolve(u))return Promise.resolve({url:"",fbOpen:false});
+ var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/resolve-link?url="+encodeURIComponent(u);
+ return fetch(endpoint,{cache:"no-store"}).then(function(r){return r.json().catch(function(){return null})})
+  .then(function(j){return {url:j&&j.url?String(j.url):"",fbOpen:!!(j&&j.fbOpen)}})
+  .catch(function(){return {url:"",fbOpen:false}});
+}
+function resolveShareLink(u){
+ return resolveShareLinkInfo(u).then(function(info){return info.url});
 }
 function socialVideoMeta(u){
  var raw=String(u||""),m;
@@ -2384,29 +2423,74 @@ function socialVideoMeta(u){
 function resolveExistingShareLinks(){
  var jobs=[];
  (DATA||[]).forEach(function(sec){(sec.groups||[]).forEach(function(g){(g.items||[]).forEach(function(it){
-  if(needsLinkResolve(it.u))jobs.push(resolveShareLink(it.u).then(function(resolved){
-   if(resolved){
-    it.u=resolved;
-    var sm=socialVideoMeta(resolved);
-    if(sm.pid)it.pid=sm.pid;
-    if(sm.kind)it.k=sm.kind;
+  if(isFacebookShareUrl(it.u)){
+   var known=facebookOriginalUrl(it.u);
+   if(known){
+    it.u=known;delete it.fbOpen;
+    var sm0=socialVideoMeta(known);if(sm0.pid)it.pid=sm0.pid;if(sm0.kind)it.k=sm0.kind;
+    return;
    }
-  }));
+   jobs.push(resolveShareLinkInfo(it.u).then(function(info){
+    if(info.url&&facebookOriginalUrl(info.url)){
+     it.u=info.url;
+     var sm=socialVideoMeta(info.url);if(sm.pid)it.pid=sm.pid;if(sm.kind)it.k=sm.kind;
+     return facebookEmbedUnavailable(info.url).then(function(unavailable){
+      if(unavailable===true)it.fbOpen=1;else delete it.fbOpen;
+     });
+    }
+    /* ما اتفكش لأصل عام: مقفول، يفتح على فيسبوك علطول */
+    it.fbOpen=1;it.k="video";
+   }));
+  }else if(it.fbOpen&&facebookOriginalUrl(it.u)){
+   jobs.push(facebookEmbedUnavailable(it.u).then(function(unavailable){
+    if(unavailable===false)delete it.fbOpen;
+   }));
+  }else if(needsLinkResolve(it.u)){
+   jobs.push(resolveShareLink(it.u).then(function(resolved){
+    if(resolved){
+     it.u=resolved;
+     var sm=socialVideoMeta(resolved);
+     if(sm.pid)it.pid=sm.pid;
+     if(sm.kind)it.k=sm.kind;
+    }
+   }));
+  }
  })})});
  return Promise.all(jobs);
 }
 function fetchMeta(u){
  return new Promise(function(res){
   var done=false;
-  function fin(m){if(!done){done=true;clearTimeout(t);res(m||{title:"",desc:"",dur:"",pid:"",kind:""})}}
+  function fin(m){if(!done){done=true;clearTimeout(t);res(m||{title:"",desc:"",dur:"",pid:"",kind:"",fbOpen:false})}}
   var t=setTimeout(function(){fin(null)},15000);
   var pr=providerInfo(u);
   if(needsLinkResolve(u)){
-   resolveShareLink(u).then(function(resolved){
+   resolveShareLinkInfo(u).then(function(info){
+    var resolved=info.url||facebookOriginalUrl(u);
     var target=resolved||u,sm=socialVideoMeta(target);
-    fetch("https://noembed.com/embed?url="+encodeURIComponent(target),{cache:"no-store"})
-     .then(function(r){return r.json()}).catch(function(){return null})
-     .then(function(j){fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:sm.pid,kind:sm.kind||"video",resolvedUrl:resolved||""})});
+    var fbOpenP=isFacebookShareUrl(u)
+     ?(resolved?facebookEmbedUnavailable(resolved).then(function(unavailable){return unavailable===true}):Promise.resolve(true))
+     :Promise.resolve(false);
+    Promise.all([
+     fetch("https://noembed.com/embed?url="+encodeURIComponent(target),{cache:"no-store"})
+      .then(function(r){return r.json()}).catch(function(){return null}),
+     fbOpenP
+    ]).then(function(pair){
+     var j=pair[0];
+     fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:sm.pid,kind:sm.kind||"video",resolvedUrl:resolved||"",fbOpen:!!pair[1]});
+    });
+   });
+   return;
+  }
+  if(facebookOriginalUrl(u)){
+   var _fsm=socialVideoMeta(u);
+   Promise.all([
+    fetch("https://noembed.com/embed?url="+encodeURIComponent(u),{cache:"no-store"})
+     .then(function(r){return r.json()}).catch(function(){return null}),
+    facebookEmbedUnavailable(u)
+   ]).then(function(pair){
+    var j=pair[0];
+    fin({title:j&&j.title?String(j.title):"",desc:"",dur:"",pid:_fsm.pid,kind:"video",resolvedUrl:"",fbOpen:pair[1]===true});
    });
    return;
   }
@@ -2755,7 +2839,7 @@ function bulkSort(done){
  setBulkMsg("بجيب أسماء اللينكات...","");
  Promise.all(BULK.map(function(r){
   return fetchMeta(r.url).then(function(m){
-   r.meta=m;if(m.resolvedUrl)r.url=m.resolvedUrl;r.kind=m.kind||r.kind;if(m.pid)r.pid=m.pid;if(m.dur)r.dur=m.dur;if(m.desc)r.desc=m.desc;if(r.userDesc)r.desc=r.userDesc;
+   r.meta=m;if(m.resolvedUrl)r.url=m.resolvedUrl;r.kind=m.kind||r.kind;r.fbOpen=!!m.fbOpen;if(m.pid)r.pid=m.pid;if(m.dur)r.dur=m.dur;if(m.desc)r.desc=m.desc;if(r.userDesc)r.desc=r.userDesc;
    if(r.desc){var dd2=extractHijriDate(r.desc);if(dd2.date){r.desc=dd2.text;if(!r.date)r.date=dd2.date}}
    if(!r.text&&m.title){var dt2=extractHijriDate(m.title);r.text=dt2.text;if(dt2.date&&!r.date)r.date=dt2.date}
    return detectKind(r.url).then(function(k){if(k)r.kind=k});
@@ -2782,6 +2866,7 @@ function bulkAdd(){
   if(!grp){grp={g:gn,items:[]};s.groups.push(grp)}
   var item={u:r.url,d:normalizeHijriDate(r.date),a:new Date().toISOString()};
   if(r.kind==="audio"||r.kind==="video")item.k=r.kind;
+  if(r.fbOpen)item.fbOpen=1;
   if(r.pid)item.pid=r.pid;
   if(r.text)item.t=r.text;
   var _desc=(r.userDesc||r.desc||"").trim();if(_desc&&_desc!==r.text)item.p=[_desc];

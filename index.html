@@ -742,7 +742,7 @@ function openSharedLesson(key){
  var x=findSharedLesson(key);
  if(!x)return false;
  Q="";var q=$("q");if(q)q.value="";var qc=$("qclear");if(qc)qc.hidden=true;
- var media=isVid(x.it.u)||x.it.k==="audio"||x.it.k==="video";
+ var media=!telegramLessonUrl(x.it)&&!facebookLessonUrl(x.it)&&(isVid(x.it.u)||x.it.k==="audio"||x.it.k==="video");
  if(media){
   if(VCUR&&itemKey(VCUR.it)===itemKey(x.it)&&!$("vplayer").hidden)return true;
   CUR="home";render();openVideo(x.it,x);return true;
@@ -2296,6 +2296,7 @@ function clean(d){
     if(i.dur!=null&&i.dur!=="")it.dur=i.dur;
     if(i.k==="audio"||i.k==="video")it.k=i.k;
     if(i.pid)it.pid=String(i.pid);
+    if(i.fbOpen)it.fbOpen=1;
     if(coverOf(i)){it.cover=coverOf(i);it.coverTs=coverTsOf(i)}
     migrateItemDate(it);
     grp.items.push(it);
@@ -2444,9 +2445,7 @@ function facebookVideoUrl(u){
   var a=document.createElement("a");
   a.href=/^https?:\/\//i.test(raw)?raw:("https://"+raw.replace(/^\/+/, ""));
   var host=a.hostname.replace(/^www\./,"").toLowerCase(),path=a.pathname||"";
-  if(host==="fb.watch"){
-   return /^\/[A-Za-z0-9_-]+\/?$/.test(path)?("https://fb.watch"+path):"";
-  }
+  if(host==="fb.watch")return "";
   if(host!=="facebook.com"&&host!=="m.facebook.com"&&host!=="web.facebook.com")return "";
   var suffix="";
   m=path.match(/\/reels?\/(\d{5,})/i);
@@ -2457,23 +2456,48 @@ function facebookVideoUrl(u){
    m=String(a.search||"").match(/[?&]v=(\d{5,})/i);
    if(m)return "https://www.facebook.com/watch/?v="+m[1]+suffix;
   }
-  if(/^\/share\/(?:v|r)\/[A-Za-z0-9_-]+\/?$/i.test(path)){
-   return "https://www.facebook.com"+path;
-  }
   return "";
  }catch(e){return ""}
 }
 function facebookEmbedUrl(it){
  var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid);if(!href)return "";
- return "https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(href)+"&show_text=false&width=1280&height=720&autoplay=false";
+ /* أبعاد التضمين لازم تطابق نسبة الفيديو نفسه؛ لو طلبنا 1280×720 لريلز
+    طولي، فيسبوك يرسمه شريطًا عرضيًا صغيرًا فوق ويسيب باقي الكادر فاضيًا. */
+ var portrait=/facebook\.com\/(?:share\/r\/|reels?\/)/i.test(href);
+ return "https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(href)+"&show_text=false&width="+(portrait?720:1280)+"&height="+(portrait?1280:720)+"&autoplay=false&t=0";
 }
 function facebookRatio(it){
  var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid)||String((it&&it.u)||(it&&it.pid)||"");
  return /facebook\.com\/(?:share\/r\/|reels?\/)/i.test(href)?9/16:16/9;
 }
-function telegramEmbedUrl(u){
- var m=String(u||"").trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/(?:s\/)?([A-Za-z0-9_]{3,})\/(\d+)(?:[?#].*)?$/i);
- return m?("https://t.me/"+m[1]+"/"+m[2]+"?embed=1&mode=tme"):"";
+/* فيسبوك المقفول/المقيد، أو رابط مشاركة ما اتفكش لأصل عام، يفتح على
+   فيسبوك علطول زي تيليجرام، بدل مشغّل يقول «الفيديو غير متوفر».
+   اللي أصله معروف وعام (reel/watch/videos أو من الخريطة فوق) يفضل جوه الموقع. */
+function facebookLessonUrl(it){
+ function one(v){
+  var raw=String(v||"").trim();
+  var share=raw.match(/facebook\.com\/share\/([vr])\/([A-Za-z0-9_-]+)/i);
+  if(share)return FB_SHARE_CANONICAL[share[2]]?"":("https://www.facebook.com/share/"+share[1]+"/"+share[2]+"/");
+  if(/^https?:\/\/fb\.watch\/[A-Za-z0-9_-]+\/?(?:[?#].*)?$/i.test(raw))return raw;
+  return "";
+ }
+ var direct=one(it&&it.u)||one(it&&it.pid);
+ if(direct)return direct;
+ if(it&&it.fbOpen){
+  var raw=String(it.u||"").trim();
+  if(/facebook\.com\/|fb\.watch\//i.test(raw))return /^https?:\/\//i.test(raw)?raw:("https://"+raw.replace(/^\/+/, ""));
+  var orig=facebookVideoUrl(it.u)||facebookVideoUrl(it.pid);
+  if(orig)return orig;
+ }
+ return "";
+}
+/* دروس تيليجرام روابط عادية تفتح صفحة تيليجرام نفسها، من غير مشغّل مضمّن. */
+function telegramLessonUrl(it){
+ function one(v){
+  var m=String(v||"").trim().match(/^(?:https?:\/\/)?(?:www\.)?(?:t\.me|telegram\.me)\/(?:s\/)?([A-Za-z0-9_]{3,})(?:\/(\d+))?(?:[?#].*)?$/i);
+  return m?("https://t.me/"+m[1]+(m[2]?"/"+m[2]:"")):"";
+ }
+ return one(it&&it.u)||one(it&&it.pid);
 }
 function instagramEmbedUrl(u){
  var m=String(u||"").trim().match(/instagram\.com\/(reel|p|tv)\/([A-Za-z0-9_-]+)/i);
@@ -2497,7 +2521,6 @@ function driveEmbedUrl(u){
 }
 function socialEmbedInfo(it){
  var u=(it&&it.u)||"",pid=(it&&it.pid)||"",src="";
- if((src=telegramEmbedUrl(u)||telegramEmbedUrl(pid)))return {src:src,ratio:4/5,kind:"video"};
  if((src=instagramEmbedUrl(u)||instagramEmbedUrl(pid)))return {src:src,ratio:9/16,kind:"video"};
  if((src=tiktokEmbedUrl(u)||tiktokEmbedUrl(pid)))return {src:src,ratio:9/16,kind:"video"};
  if((src=vimeoEmbedUrl(u)||vimeoEmbedUrl(pid)))return {src:src,ratio:16/9,kind:"video"};
@@ -2657,6 +2680,10 @@ function lessonCardEl(x,rail){
  a.setAttribute("role","button");a.tabIndex=0;
  a.setAttribute("aria-label","افتح الدرس: "+(it.t||(it.p&&it.p[0])||x.grp.g||x.sec.name));
  function openLesson(){
+  var tgUrl=telegramLessonUrl(it);
+  if(tgUrl){markSeen(it,x);bump(it);window.open(tgUrl,"_blank","noopener");return}
+  var fbUrl=facebookLessonUrl(it);
+  if(fbUrl){markSeen(it,x);bump(it);window.open(fbUrl,"_blank","noopener");return}
   if(media){openVideo(it,x);return}
   markSeen(it,x);bump(it);window.open(it.u,"_blank","noopener");
  }
@@ -2712,7 +2739,7 @@ function originalWatchInfo(it){
  if(!it)return {url:"",label:"منصته الأصلية"};
  var yt=youtubeId(it.u)||youtubeId(it.pid);
  if(yt){return {url:"https://www.youtube.com/watch?v="+encodeURIComponent(yt),label:"يوتيوب"}}
- var fb=facebookVideoUrl(it.u)||facebookVideoUrl(it.pid);
+ var fb=facebookVideoUrl(it.u)||facebookVideoUrl(it.pid)||facebookLessonUrl(it);
  if(fb)return {url:fb,label:"فيسبوك"};
  var raw=watchUrl(it.u),pidRaw=watchUrl(it.pid);
  var tg=String(it.u||it.pid||"").match(/(?:t\.me|telegram\.me)\/(?:s\/)?([A-Za-z0-9_]{3,})\/(\d+)/i);
@@ -2739,7 +2766,7 @@ function showVFail(token){
  a.href=info.url;p.classList.add("vfailed");b.hidden=false;
 }
 function checkEmbedUnavailable(src,token){
- if(!/(?:t\.me\/|instagram\.com\/|tiktok\.com\/player\/|archive\.org\/embed\/|player\.vimeo\.com\/|dailymotion\.com\/embed\/|\/videos\/embed\/)/i.test(src||""))return;
+ if(!/(?:instagram\.com\/|tiktok\.com\/player\/|archive\.org\/embed\/|player\.vimeo\.com\/|dailymotion\.com\/embed\/|\/videos\/embed\/)/i.test(src||""))return;
  var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/check-embed?url="+encodeURIComponent(src);
  fetch(endpoint,{cache:"no-store"}).then(function(r){return r.ok?r.json():null}).then(function(j){
   if(j&&j.unavailable)showVFail(token);
@@ -2851,6 +2878,10 @@ function fitVPlayer(){fitVTitle();fitVStage()}
 window.addEventListener("resize",function(){var p=$("vplayer");if(p&&!p.hidden)fitVPlayer()});
 document.addEventListener("loadedmetadata",function(e){if(e.target&&e.target.id==="vvid")fitVStage()},true);
 function openVideo(it,x){
+ var tgUrl=telegramLessonUrl(it);
+ if(tgUrl){window.open(tgUrl,"_blank","noopener");return}
+ var fbUrl=facebookLessonUrl(it);
+ if(fbUrl){window.open(fbUrl,"_blank","noopener");return}
  wireLogo();
  var p=$("vplayer"),vv=$("vvid"),va=$("vaud"),fr=$("vframe"),aid=archiveId(it.u),pr=providerInfo(it.pid)||providerInfo(it.u);
  if(!p||!vv)return;
@@ -2999,12 +3030,12 @@ function openVideo(it,x){
   if(resolvedUrl&&!needsLinkResolve(resolvedUrl)){
    var copy=Object.assign({},it,{u:resolvedUrl});
    var fb2=facebookEmbedUrl(copy);
-   if(fb2){playEmbedVideo(fb2,coverOf(it),0,facebookRatio(it));return}
+   if(fb2){playEmbedVideo(fb2,coverOf(it),0,facebookRatio(copy));return}
    var social2=socialEmbedInfo(copy);
    if(social2){playEmbedVideo(social2.src,coverOf(it),0,social2.ratio);return}
   }
-  /* فيسبوك بيحجب التحويل من السيرفر أحيانًا، لكن مشغّله نفسه بيقبل رابط
-     المشاركة أو fb.watch مباشرة، فنجرّب التضمين الأصلي بدل إعلان الفشل. */
+  /* رابط فيسبوك اللي ما اتفكش لأصل عام بيتحول لفيسبوك قبل فتح المشغّل،
+     فاللي يوصل هنا أصل معروف بس. */
   var fbDirect=facebookEmbedUrl(it);
   if(fbDirect){playEmbedVideo(fbDirect,coverOf(it),0,facebookRatio(it));return}
   var socialDirect=socialEmbedInfo(it);

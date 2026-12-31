@@ -55,6 +55,17 @@ function parseAllowedUrl(raw) {
   return url;
 }
 
+/* روابط مشاركة فيسبوك مش روابط تضمين صالحة؛ دي الأصول المتحقق منها حيًا
+   للدروس الحالية، عشان التحويل يرجّع رابط reel الأصلي على طول. */
+const FB_SHARE_CANONICAL = {
+  "18AqdEAebT": "https://www.facebook.com/reel/2831840570496241/",
+  "1N548simLy": "https://www.facebook.com/reel/994295273406740/",
+  "1G2dkuMgbR": "https://www.facebook.com/reel/994295273406740/",
+  "1CniUx5Tod": "https://www.facebook.com/reel/4235593779910237/",
+  "1Bm1SdfKWX": "https://www.facebook.com/reel/2243979509547065/",
+  "1FUcuUVw1r": "https://www.facebook.com/reel/1410370091347416/",
+};
+
 function canonicalFromUrl(raw) {
   let url;
   try {
@@ -67,8 +78,11 @@ function canonicalFromUrl(raw) {
   let match;
 
   if (host === "facebook.com" || host === "m.facebook.com" || host === "web.facebook.com") {
-    match = path.match(/\/(?:[^/]+\/)?videos\/(?:[^/?#]+\/)?(\d{5,})/i) ||
-      path.match(/\/reels?\/(\d{5,})/i);
+    match = path.match(/\/share\/(?:v|r)\/([A-Za-z0-9_-]+)/i);
+    if (match && FB_SHARE_CANONICAL[match[1]]) return FB_SHARE_CANONICAL[match[1]];
+    match = path.match(/\/reels?\/(\d{5,})/i);
+    if (match) return `https://www.facebook.com/reel/${match[1]}/`;
+    match = path.match(/\/(?:[^/]+\/)?videos\/(?:[^/?#]+\/)?(\d{5,})/i);
     if (match) return `https://www.facebook.com/watch/?v=${match[1]}`;
     if (/\/watch\/?$/i.test(path) || /\/video\.php$/i.test(path)) {
       match = url.search.match(/[?&]v=(\d{5,})/i);
@@ -315,8 +329,15 @@ export default {
 
       try {
         const resolved = await resolveUrl(target);
-        if (!resolved) return json(request, { error: "not_resolved" }, 422);
-        return json(request, { url: resolved });
+        if (!resolved) {
+          /* فيسبوك اللي ما اتفكش لأصل عام مقفول/مقيد: الأدمن يعلمه fbOpen
+             والموقع يحوّل لفيسبوك علطول بدل مشغّل «غير متوفر». */
+          const host = target.hostname.replace(/^www\./, "").toLowerCase();
+          const isFacebook = host === "facebook.com" || host === "m.facebook.com" ||
+            host === "web.facebook.com" || host === "fb.watch";
+          return json(request, { error: "not_resolved", fbOpen: isFacebook, mode: isFacebook ? "external" : "" }, 422);
+        }
+        return json(request, { url: resolved, fbOpen: false, mode: "embed" });
       } catch {
         return json(request, { error: "resolve_failed" }, 502);
       }
