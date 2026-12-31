@@ -3496,7 +3496,7 @@ function renderSection(sec){
   if(!noGrp){
    h=el("h3","ghead");
    h.setAttribute("role","button");h.tabIndex=0;
-   h.appendChild(coverEl(g.cover,"grp-cover",g.g));
+   h.appendChild(coverEl(g.cover||(g.items.find(function(z){return z.cover})||{}).cover||sec.cover,"grp-cover",g.g));
    var hrow=el("span","grp-head-row");
    hrow.appendChild(el("span","grp-title",g.g));
    hrow.appendChild(el("small",null,ar(g.items.length)+(allv?" درس":" خطب")));

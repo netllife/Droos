@@ -717,6 +717,10 @@ function waitAutoCovers(){
  var queued=(typeof _newLessonCoverChain!=="undefined")?_newLessonCoverChain:Promise.resolve();
  return queued.catch(function(){}).then(function(){return new Promise(function(resolve){
   try{if(typeof renderCoversNow==="function")renderCoversNow()}catch(e){}
+  /* وقت الحفظ: كل غلاف فاضي يتصمم حتى لو بره الشاشة، وأي محاولة
+     فشلت قبل كده تتعاد، فمفيش مجموعة تطلع من غير غلاف في الملف */
+  try{if(typeof collectAllCoverTargets==="function")collectAllCoverTargets()}catch(e){}
+  try{_coverAutoTried={};_coverAutoForce=true}catch(e){}
   try{
    (NEWADD||[]).forEach(function(r){
     if(!r||!r.it||coverOf(r.it))return;
@@ -4840,7 +4844,7 @@ function autoDesignEmptyCovers(){
    logEvent("صمّم "+done+" غلاف تلقائيًا");
    setCoversMsg("تم تصميم الأغلفة الفاضية تلقائيًا. احفظ بزر «حفظ» وارفع اللي جوه الملف.","ok");
   }else setCoversMsg("","");
-  if(_coverAutoAgain){_coverAutoAgain=false;autoDesignEmptyCovers()}
+  if(_coverAutoAgain){_coverAutoAgain=false;autoDesignEmptyCovers()}else _coverAutoForce=false;
  }
  function step(){
   if(idx>=empties.length){finish();return}
@@ -4851,7 +4855,12 @@ function autoDesignEmptyCovers(){
   if(!_coverAutoForce&&(document.querySelector(".lesson-edit")||Date.now()-_lastEditDoneAt<2500)){setTimeout(step,700);return}
   if(!_coverAutoForce){
    var picked=-1;
+   /* أغلفة الأقسام والمجموعات تتولد دايمًا حتى لو بره الشاشة،
+      عشان أي مجموعة جديدة أو قديمة ما تفضلش من غير غلاف */
    for(var j=idx;j<empties.length;j++){
+    if(empties[j].kind!=="item"){picked=j;break}
+   }
+   for(var j=idx;picked<0&&j<empties.length;j++){
     var t=empties[j]._tile;
     if(t&&document.body.contains(t)){
      var r=t.getBoundingClientRect();
