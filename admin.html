@@ -54,10 +54,6 @@ textarea{min-height:88px;resize:vertical}
 .lastrow{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0}
 .lastrow .lt{font-weight:700;font-size:15px;margin-bottom:4px}
 .lastrow .lm{font-size:13px;opacity:.75;word-break:break-all}
-.fbhelp{display:grid;gap:6px}
-.fbhelp[hidden],.fbhelp [hidden]{display:none!important}
-.fbhelp .fbhelp-msg{font-size:13px;font-weight:700;line-height:1.6}
-.fbhelp .fbhelp-msg.err{color:#8a3519}.fbhelp .fbhelp-msg.ok{color:#2f5a24}
 .msg.err{color:#8a3519}
 .msg.ok{color:#2f5a24}
 .secret{display:none}
@@ -1980,7 +1976,7 @@ $("form").addEventListener("submit",async function(ev){
  var wasEdit=!!edit;
  logEvent((wasEdit?"عدّل لينك «":"اضاف لينك «")+(desc||url)+"» في قسم «"+target.name+"»");
  if(wasEdit)markPendingOldEdit();
- var okMsg=(wasEdit?"تم حفظ التعديل.":"تمت إضافة الرابط.")+(_meta.fbOpen?(/facebook\.com\/share\/(?:v|r)\//i.test(url)?" تنبيه: ده رابط مشاركة فيسبوك ما اتفكش، فمش هيشتغل جوه الموقع وهيظهر رابط «شاهده على فيسبوك» بس. عشان يشتغل جوه الموقع هات الرابط الأصلي اللي فيه reel أو watch من تطبيق فيسبوك وعدّله هنا.":" ده فيسبوك مقفول، هيفتح جوه الموقع ولو ما اشتغلش هيظهر رابط لفيسبوك."):"");
+ var okMsg=(wasEdit?"تم حفظ التعديل.":"تمت إضافة الرابط.");
  setDirty(true);
  var keepSec=target.id,keepGrp=grpName;
  render();
@@ -2390,7 +2386,8 @@ var FB_SHARE_CANONICAL={
  "1FvCrtNqSf":"https://www.facebook.com/reel/1718098243311876/",
  "159hq1dbVxX":"https://www.facebook.com/reel/1057408040729219/",
  "1MtuiARn46":"https://www.facebook.com/reel/1719561699681009/",
- "1Ehcp5WC23":"https://www.facebook.com/reel/1866170137960667/"
+ "1Ehcp5WC23":"https://www.facebook.com/reel/1866170137960667/",
+ "1FgvjwPYcw":"https://www.facebook.com/reel/924984194007307/"
 };
 function isFacebookShareUrl(u){return /facebook\.com\/share\/(?:v|r)\/[A-Za-z0-9_-]+/i.test(String(u||""))||/^https?:\/\/fb\.watch\/[A-Za-z0-9_-]+/i.test(String(u||"").trim())}
 function facebookOriginalUrl(u){
@@ -2473,110 +2470,6 @@ function resolveExistingShareLinks(){
   }
  })})});
  return Promise.all(jobs);
-}
-function fbShareNeedsHelp(u){
- return isFacebookShareUrl(u);
-}
-function hideFbShareHelper(row){
- if(!row)return;
- var old=row.querySelector(".fbhelp");
- if(old){old.hidden=true;var oi=old.querySelector(".fboriginal");if(oi){oi.value="";oi.readOnly=false}var om=old.querySelector(".fbhelp-msg");if(om)om.textContent=""}
- delete row._fbResolvedOriginal;
-}
-function syncFbShareVisibility(row){
- var q=row&&row.querySelector(".qurl");if(!q)return;
- var raw=q.value.trim(),found=(typeof findUrls==="function")?findUrls(raw):[],url=found.length?found[0]:raw;
- if(fbShareNeedsHelp(url))return;
- if(row._fbResolvedOriginal&&facebookOriginalUrl(url)===row._fbResolvedOriginal)return;
- hideFbShareHelper(row);
-}
-function showFbShareHelper(row,shareUrl){
- if(!row)return null;
- var old=row.querySelector(".fbhelp");
- if(old){var _diff=old._shareUrl!==shareUrl;old._shareUrl=shareUrl;old.hidden=false;var oi0=old.querySelector(".fboriginal");if(oi0&&_diff){oi0.value="";oi0.readOnly=false}else if(oi0&&oi0.value)oi0.readOnly=true;var oq=row.querySelector(".qurl");if(oq&&old.previousElementSibling!==oq)oq.after(old);return old}
- var box=document.createElement("div");box.className="fbhelp";box._shareUrl=shareUrl;
- var inp=document.createElement("input");inp.type="text";inp.dir="ltr";inp.className="fboriginal";inp.placeholder="الرابط الجديد";inp.setAttribute("aria-label","الرابط الجديد");
- var msg=document.createElement("div");msg.className="fbhelp-msg";msg.setAttribute("role","status");
- function say(t,kind){msg.textContent=t||"";msg.className="fbhelp-msg "+(kind||"")}
- var busy=false,lastTried="";
- async function completeFromInput(){
-  var raw=inp.value.trim();
-  if(!raw||busy||raw===lastTried)return;
-  var found=(typeof findUrls==="function")?findUrls(raw):[];
-  var candidate=found.length?found[0]:raw;
-  if(isFacebookShareUrl(candidate)){say("ده لسه رابط مشاركة. لازم يكون فيه reel أو watch.","err");return}
-  var original=facebookOriginalUrl(candidate);
-  if(!original){say("الرابط ده مش رابط فيديو فيسبوك أصلي. لازم يكون فيه reel أو watch.","err");return}
-  busy=true;lastTried=raw;say("بأتأكد إن الفيديو عام...","");
-  var unavailable=await facebookEmbedUnavailable(original);
-  busy=false;
-  if(unavailable===true){say("الفيديو ده مش عام أو مش متاح، فمش هيشتغل جوه الموقع. جرّب رابط فيديو عام.","err");return}
-  if(unavailable===null){lastTried="";say("ما قدرتش أتأكد دلوقتي. امسح آخر حرف واكتبه تاني بعد شوية.","err");return}
-  inp.value=original;inp.readOnly=true;row._fbResolvedOriginal=original;
-  var q=row.querySelector(".qurl");
-  if(q){q.value=original;q.dispatchEvent(new Event("input",{bubbles:true}))}
-  say("تمام، جاهز.","ok");
-  setBulkMsg("تمام، ده الرابط الأصلي والفيديو عام. بكمل الإضافة بنفس العنوان والوصف والتاريخ.","ok");
-  if(typeof bulkSort==="function")bulkSort();
- }
- var timer=null;
- inp.addEventListener("input",function(){clearTimeout(timer);timer=setTimeout(completeFromInput,350)});
- inp.addEventListener("paste",function(){clearTimeout(timer);timer=setTimeout(completeFromInput,50)});
- inp.addEventListener("change",completeFromInput);
- box.appendChild(inp);box.appendChild(msg);
- var q0=row.querySelector(".qurl");
- if(q0)q0.after(box);else row.appendChild(box);
- return box;
-}
-async function tryClientFbResolve(u){
- var endpoints=[
-  "https://graph.facebook.com/v19.0/oembed_video?url="+encodeURIComponent(u),
-  "https://noembed.com/embed?url="+encodeURIComponent(u)
- ];
- for(var i=0;i<endpoints.length;i++){
-  try{
-   var r=await fetch(endpoints[i],{cache:"no-store"});
-   if(!r.ok)continue;
-   var j=await r.json().catch(function(){return null});
-   var text=j?JSON.stringify(j):"";
-   var urls=(typeof findUrls==="function")?findUrls(text.replace(/\\\//g,"/")):[];
-   for(var k=0;k<urls.length;k++){
-    var original=facebookOriginalUrl(urls[k]);
-    if(original)return original;
-   }
-  }catch(e){}
- }
- return "";
-}
-async function checkFbShareHelper(row){
- var q=row&&row.querySelector(".qurl");if(!q)return;
- var raw=q.value.trim();
- var found=(typeof findUrls==="function")?findUrls(raw):[];
- var url=found.length?found[0]:raw;
- if(!fbShareNeedsHelp(url)){syncFbShareVisibility(row);return}
- if(row._fbShareAsIs===url)return;
- var prevBox=row.querySelector(".fbhelp"),prevShare=prevBox?prevBox._shareUrl:"";
- var box=showFbShareHelper(row,url);
- var inp=box.querySelector(".fboriginal"),msg=box.querySelector(".fbhelp-msg");
- if(inp&&prevShare&&prevShare!==url){inp.value="";inp.readOnly=false}
- if(inp&&!inp.value)inp.placeholder="الرابط الجديد";
- if(msg&&!facebookOriginalUrl(url)){msg.textContent="بجهزه لوحده...";msg.className="fbhelp-msg"}
- var known=facebookOriginalUrl(url);
- var original=known;
- if(!original){
-  var both=await Promise.all([resolveShareLinkInfo(url),tryClientFbResolve(url)]);
-  original=(both[0].url&&facebookOriginalUrl(both[0].url))||both[1]||"";
- }
- if(q.value.trim()!==raw&&!(findUrls(q.value.trim())[0]===url))return;
- if(original){
-  if(inp){inp.value=original;inp.readOnly=true}
-  row._fbResolvedOriginal=original;
-  q.value=original;q.dispatchEvent(new Event("input",{bubbles:true}));
-  if(msg){msg.textContent="تمام، جاهز.";msg.className="fbhelp-msg ok"}
-  return;
- }
- if(inp&&!inp.value){inp.readOnly=false;inp.placeholder="الرابط الجديد"}
- if(msg){msg.textContent="الصق رابطه الأصلي هنا.";msg.className="fbhelp-msg err"}
 }
 function fetchMeta(u){
  return new Promise(function(res){
@@ -2700,7 +2593,6 @@ function clearAddedRows(){
   /* اللينك اللي بعده يقف على نفس القسم والمجموعة لوحده */
   rememberQuickDest(d);keep=lastQuickDest();
   u.value="";if(ti)ti.value="";if(de)de.value="";if(da)da.value="";
-  hideFbShareHelper(d);
  });
  /* بعد الإضافة ترجع خانة اللينكات لينك واحد فاضي، والزائد يزود */
  while(box.children.length>1)box.removeChild(box.lastChild);
@@ -2888,7 +2780,7 @@ function addQuickRow(noFocus){
  var gs=document.createElement("select");gs.className="qgrp";gs.setAttribute("aria-label","المجموعة");
  gw.appendChild(lab);gw.appendChild(gs);
  dest.appendChild(ss);dest.appendChild(gw);
- u.addEventListener("input",saveRows);u.addEventListener("input",function(){syncFbShareVisibility(d);clearTimeout(d._fbHelpTimer);if(isFacebookShareUrl(u.value.trim()))checkFbShareHelper(d)});u.addEventListener("paste",function(){setTimeout(function(){syncFbShareVisibility(d);checkFbShareHelper(d)},0)});t.addEventListener("input",saveRows);de.addEventListener("input",saveRows);da.addEventListener("input",saveRows);
+ u.addEventListener("input",saveRows);t.addEventListener("input",saveRows);de.addEventListener("input",saveRows);da.addEventListener("input",saveRows);
  d.appendChild(q);d.appendChild(u);d.appendChild(t);d.appendChild(de);d.appendChild(da);d.appendChild(dest);
  bindDest(d,saveRows);
  box.appendChild(d);renumRows();
@@ -2999,19 +2891,15 @@ function bulkSort(done){
    if(existing[k]||seen2[k])r.dup=true;
    seen2[k]=1;
   });
-  var fbHelp=BULK.filter(function(r){return !r.dup&&r.fbOpen&&fbShareNeedsHelp(r.url)&&!(r.row&&r.row._fbShareAsIs===r.url)})[0];
-  if(fbHelp){
-   showFbShareHelper(fbHelp.row,fbHelp.url);
-   setBulkMsg("في رابط فيسبوك محتاج الخطوة اللي تحت الرابط، وبعدها الإضافة هتكمل بنفس العنوان والوصف والتاريخ.","err");
-   if(fbHelp.row)fbHelp.row.scrollIntoView({behavior:"smooth",block:"center"});
-   return;
-  }
+  /* رابط مشاركة فيسبوك اللي ما اتفكش ما يوقفش الإضافة: الدرس
+     يتضاف بيه عادي ويتعلم fbOpen، والموقع يفتحه جوه المشغّل ولو
+     ما اشتغلش يظهر رابط «شاهده على فيسبوك». */
   setBulkMsg("");var addedNow=bulkAdd();if(done)done(addedNow);
  });
  return true;
 }
 function bulkAdd(){
- var n=0,skip=0,added=[],fbShareOpen=0;
+ var n=0,skip=0,added=[];
  BULK.forEach(function(r){
   if(r.dup){skip++;return}
   var s=(r.secId&&r.secId.indexOf("__p:")===0)?ensureSecByName(r.secId.slice(4)):(findSec(r.secId)||DATA[0]);
@@ -3022,7 +2910,6 @@ function bulkAdd(){
   var item={u:r.url,d:normalizeHijriDate(r.date),a:new Date().toISOString()};
   if(r.kind==="audio"||r.kind==="video")item.k=r.kind;
   if(r.fbOpen)item.fbOpen=1;
-  if(r.fbOpen&&/facebook\.com\/share\/(?:v|r)\//i.test(r.url))fbShareOpen++;
   if(r.pid)item.pid=r.pid;
   if(r.text)item.t=r.text;
   var _desc=(r.userDesc||r.desc||"").trim();if(_desc&&_desc!==r.text)item.p=[_desc];
@@ -3039,7 +2926,7 @@ function bulkAdd(){
  added.forEach(function(a){designNewLessonCover(a._sec,a._grp,a._it)});
  BULK=[];clearAddedRows();
  render();bulkRefresh();
- setBulkMsg("تمت إضافة "+n+" لينك"+(skip?(" (و"+skip+" كانوا موجودين قبل كده)"):"")+"."+(fbShareOpen?(" تنبيه: "+fbShareOpen+" رابط مشاركة فيسبوك ما اتفكش، فمش هيشتغل جوه الموقع وهيظهر رابط «شاهده على فيسبوك» بس. عشان يشتغل جوه الموقع هات الرابط الأصلي اللي فيه reel أو watch من تطبيق فيسبوك وعدّله هنا."):""),fbShareOpen?"err":"ok");
+ setBulkMsg("تمت إضافة "+n+" لينك"+(skip?(" (و"+skip+" كانوا موجودين قبل كده)"):"")+".","ok");
  return n;
 }
 
