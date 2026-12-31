@@ -2466,16 +2466,34 @@ function facebookShareRawUrl(u){
  if(/^https?:\/\/fb\.watch\/[A-Za-z0-9_-]+\/?(?:[?#].*)?$/i.test(raw))return raw;
  return "";
 }
-function facebookEmbedUrl(it){
+function facebookEmbedUrl(it,ratio){
  var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid)||facebookShareRawUrl(it&&it.u)||facebookShareRawUrl(it&&it.pid);if(!href)return "";
  /* أبعاد التضمين لازم تطابق نسبة الفيديو نفسه؛ لو طلبنا 1280×720 لريلز
     طولي، فيسبوك يرسمه شريطًا عرضيًا صغيرًا فوق ويسيب باقي الكادر فاضيًا. */
- var portrait=/facebook\.com\/(?:share\/r\/|reels?\/)/i.test(href);
- return "https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(href)+"&show_text=false&width="+(portrait?720:1280)+"&height="+(portrait?1280:720)+"&autoplay=false&t=0";
+ var r=(ratio>0?ratio:facebookRatio(it));
+ var w=r<0.95?720:(r>1.05?1280:1080),h=r<0.95?1280:(r>1.05?720:1080);
+ return "https://www.facebook.com/plugins/video.php?href="+encodeURIComponent(href)+"&show_text=false&width="+w+"&height="+h+"&autoplay=false&t=0";
 }
 function facebookRatio(it){
  var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid)||String((it&&it.u)||(it&&it.pid)||"");
  return /facebook\.com\/(?:share\/r\/|reels?\/)/i.test(href)?9/16:16/9;
+}
+
+var FBINFO={};
+function facebookInfo(it){
+ var href=facebookVideoUrl(it&&it.u)||facebookVideoUrl(it&&it.pid)||facebookShareRawUrl(it&&it.u)||facebookShareRawUrl(it&&it.pid);
+ if(!href)return Promise.resolve(null);
+ if(FBINFO[href])return FBINFO[href];
+ var cacheKey="dkFbRatio_"+href;
+ try{var cached=JSON.parse(localStorage.getItem(cacheKey)||"null");if(cached&&cached.ratio>0){FBINFO[href]=Promise.resolve(cached);return FBINFO[href]}}catch(e){}
+ var endpoint=(location.hostname==="samehismail.droos.workers.dev"?"":"https://samehismail.droos.workers.dev")+"/api/video-info?url="+encodeURIComponent(href);
+ var ctl=("AbortController" in window)?new AbortController():null;
+ var timer=ctl?setTimeout(function(){try{ctl.abort()}catch(e){}},4500):0;
+ FBINFO[href]=fetch(endpoint,{cache:"no-store",signal:ctl?ctl.signal:undefined}).then(function(r){return r.ok?r.json():null})
+  .then(function(j){if(timer)clearTimeout(timer);
+   if(j&&j.ratio>0){try{localStorage.setItem(cacheKey,JSON.stringify({ratio:j.ratio,width:j.width||0,height:j.height||0,url:j.url||""}))}catch(e){}return j}
+   return null;}).catch(function(){if(timer)clearTimeout(timer);return null});
+ return FBINFO[href];
 }
 /* رابط الدرس الأصلي على فيسبوك لشريط الفشل: الدرس المقفول يفتح جوه
    الموقع بمشغّل فيسبوك، ولو ظهر «الفيديو غير متوفر» يظهر شريط فيه
@@ -3034,19 +3052,29 @@ function openVideo(it,x){
   playEmbedVideo(ytEmbed,coverOf(it)||("https://i.ytimg.com/vi/"+encodeURIComponent(ytId)+"/hqdefault.jpg"),0,16/9);
   return;
  }
+ function playFacebook(fbIt,fbResolved){
+  hideAll();p.dataset.mode="embed-video";VEMBEDRATIO=facebookRatio(fbIt);setVPoster(coverOf(it),true);fitVPlayer();syncVControls();
+  facebookInfo(fbIt).then(function(info){
+   if(token!==VTOKEN||p.hidden)return;
+   var useIt=fbIt;
+   if(info&&info.url&&facebookVideoUrl(info.url))useIt=Object.assign({},fbIt,{u:info.url});
+   var ratio=(info&&info.ratio>0)?info.ratio:facebookRatio(useIt);
+   var src=facebookEmbedUrl(useIt,ratio);
+   if(src){playEmbedVideo(src,coverOf(it),0,ratio,"video",fbResolved);return}
+   showVFail(token);
+  });
+ }
  function playResolvedEmbed(resolvedUrl){
   if(token!==VTOKEN||p.hidden)return;
   if(resolvedUrl&&!needsLinkResolve(resolvedUrl)){
    var copy=Object.assign({},it,{u:resolvedUrl});
-   var fb2=facebookEmbedUrl(copy);
-   if(fb2){playEmbedVideo(fb2,coverOf(it),0,facebookRatio(copy),"video",true);return}
+   if(facebookEmbedUrl(copy)){playFacebook(copy,true);return}
    var social2=socialEmbedInfo(copy);
    if(social2){playEmbedVideo(social2.src,coverOf(it),0,social2.ratio);return}
   }
   /* رابط فيسبوك اللي ما اتفكش لأصل عام يتضمّن زي ما هو جوه المشغّل،
      ولو ظهر «غير متوفر» شريط الفشل فيه رابط «شاهده على فيسبوك». */
-  var fbDirect=facebookEmbedUrl(it);
-  if(fbDirect){playEmbedVideo(fbDirect,coverOf(it),0,facebookRatio(it));return}
+  if(facebookEmbedUrl(it)){playFacebook(it,false);return}
   var socialDirect=socialEmbedInfo(it);
   if(socialDirect){playEmbedVideo(socialDirect.src,coverOf(it),0,socialDirect.ratio);return}
   showVFail(token);
@@ -3056,8 +3084,7 @@ function openVideo(it,x){
   resolveShareLink(it.u).then(playResolvedEmbed);
   return;
  }
- var fbEmbed=facebookEmbedUrl(it);
- if(fbEmbed){playEmbedVideo(fbEmbed,coverOf(it),0,facebookRatio(it));return}
+ if(facebookEmbedUrl(it)){playFacebook(it,false);return}
  var social=socialEmbedInfo(it);
  if(social){playEmbedVideo(social.src,coverOf(it),0,social.ratio);return}
  if(isDirectAud(it.u)){playAudio(it.u);return}

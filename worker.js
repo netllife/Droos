@@ -279,6 +279,51 @@ function embedUnavailable(url, status, html) {
   return status === 401 || status === 403 || status === 404;
 }
 
+/* العبرة بالأصل: أبعاد الفيديو الحقيقية من بيانات صفحة مشغّل فيسبوك
+   نفسها (videoData: original_width/original_height/aspect_ratio)،
+   مربوطة برقم الفيديو نفسه حتى لا نأخذ أبعاد فيديو مقترح. */
+function facebookVideoInfoFromHtml(html, expectedId) {
+  const text = String(html || "").slice(0, 1500000);
+  const idAt = expectedId
+    ? text.search(new RegExp('"video_id"\\s*:\\s*"?' + expectedId + '"?'))
+    : text.search(/"video_id"\s*:\s*"?\d{5,}"?/);
+  if (idAt < 0) return null;
+  const seg = text.slice(idAt, idAt + 60000);
+  const aspect = seg.match(/"aspect_ratio"\s*:\s*([0-9.]+)/);
+  const oh = seg.match(/"original_height"\s*:\s*(\d+)/);
+  const ow = seg.match(/"original_width"\s*:\s*(\d+)/);
+  if (!aspect || !oh || !ow) return null;
+  const ratio = parseFloat(aspect[1]);
+  const height = parseInt(oh[1], 10);
+  const width = parseInt(ow[1], 10);
+  if (!(ratio > 0) || !(width > 0) || !(height > 0)) return null;
+  return { ratio, width, height, portrait: ratio < 1 };
+}
+
+async function facebookVideoInfo(target) {
+  const resolved = await resolveUrl(target);
+  const href = resolved || target.href;
+  const idMatch = href.match(/\/(?:reels?|videos)\/(\d{5,})/i) ||
+    href.match(/[?&]v=(\d{5,})/i);
+  const plugin = "https://www.facebook.com/plugins/video.php?href=" +
+    encodeURIComponent(href) + "&show_text=false";
+  const response = await fetch(plugin, {
+    method: "GET",
+    redirect: "follow",
+    headers: {
+      "Accept": "text/html,application/xhtml+xml",
+      "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
+      "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
+    },
+    cf: { cacheTtl: 86400, cacheEverything: false },
+  });
+  const contentType = response.headers.get("Content-Type") || "";
+  if (!contentType.includes("text/html")) return null;
+  const info = facebookVideoInfoFromHtml(await response.text(), idMatch ? idMatch[1] : "");
+  if (!info) return null;
+  return { ...info, url: resolved || "" };
+}
+
 async function checkEmbed(url) {
   const response = await fetch(url.href, {
     method: "GET",
@@ -322,6 +367,27 @@ export default {
         return json(request, { url: resolved, fbOpen: false, mode: "embed" });
       } catch {
         return json(request, { error: "resolve_failed" }, 502);
+      }
+    }
+
+    if (url.pathname === "/api/video-info") {
+      if (request.method === "OPTIONS") {
+        return new Response(null, { status: 204, headers: corsHeaders(request) });
+      }
+      if (request.method !== "GET") return json(request, { error: "method_not_allowed" }, 405);
+
+      const target = parseAllowedUrl(url.searchParams.get("url"));
+      const host = target ? target.hostname.replace(/^www\./, "").toLowerCase() : "";
+      const isFacebook = host === "facebook.com" || host === "m.facebook.com" ||
+        host === "web.facebook.com" || host === "fb.watch";
+      if (!target || !isFacebook) return json(request, { error: "unsupported_url" }, 400);
+
+      try {
+        const info = await facebookVideoInfo(target);
+        if (!info) return json(request, { error: "info_not_found" }, 422);
+        return json(request, info, 200, 86400);
+      } catch {
+        return json(request, { error: "info_failed" }, 502);
       }
     }
 
