@@ -36,6 +36,7 @@ function json(request, body, status = 200, cacheSeconds = 86400) {
       ...corsHeaders(request),
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": status === 200 ? `public, max-age=${cacheSeconds}` : "no-store",
+      "X-Robots-Tag": "noindex, nofollow",
     },
   });
 }
@@ -99,8 +100,11 @@ function canonicalFromHtml(html) {
   const patterns = [
     /https:\\?\/\\?\/www\.facebook\.com\\?\/watch\\?\/\?v=(\d{5,})/i,
     /https:\\?\/\\?\/www\.facebook\.com\\?\/reels?\\?\/(\d{5,})/i,
+    /https:\\?\/\\?\/www\.facebook\.com\\?\/[^"'\\\s]*?\\?\/videos\\?\/(\d{5,})/i,
+    /fb:\\?\/\\?\/video\\?\/(\d{5,})/i,
     /"video_id"\s*:\s*"?(\d{5,})"?/i,
     /"videoId"\s*:\s*"?(\d{5,})"?/i,
+    /"videoID"\s*:\s*"?(\d{5,})"?/i,
     /https:\\?\/\\?\/www\.tiktok\.com\\?\/@[^"'\\\s]+\/video\/(\d{5,})/i,
     /https:\\?\/\\?\/www\.instagram\.com\\?\/(reel|p|tv)\\?\/([A-Za-z0-9_-]+)/i,
   ];
@@ -170,6 +174,32 @@ async function resolveUrl(startUrl) {
     }
     break;
   }
+
+  /* فيسبوك بيرد على روابط المشاركة بصفحة دخول من السيرفر، لكن صفحة
+     المشغّل الرسمية نفسها فيها رابط الفيديو الأصلي، فنجرّبها أخيرًا. */
+  const startHost = startUrl.hostname.replace(/^www\./, "").toLowerCase();
+  if (startHost === "facebook.com" || startHost === "m.facebook.com" ||
+      startHost === "web.facebook.com" || startHost === "fb.watch") {
+    try {
+      const plugin = "https://www.facebook.com/plugins/video.php?href=" +
+        encodeURIComponent(startUrl.href) + "&show_text=false";
+      const response = await fetch(plugin, {
+        method: "GET",
+        redirect: "follow",
+        headers: {
+          "Accept": "text/html,application/xhtml+xml",
+          "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
+          "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
+        },
+        cf: { cacheTtl: 86400, cacheEverything: false },
+      });
+      const contentType = response.headers.get("Content-Type") || "";
+      if (contentType.includes("text/html")) {
+        const canonical = canonicalFromHtml(await response.text());
+        if (canonical) return canonical;
+      }
+    } catch {}
+  }
   return "";
 }
 
@@ -220,8 +250,14 @@ function embedUnavailable(url, status, html) {
   }
 
   if (host === "facebook.com" || host === "m.facebook.com" || host === "web.facebook.com") {
-    return /Video unavailable|This video is unavailable|This content isn't available|The link you followed may be broken/i.test(text) ||
+    /* صفحة المشغّل فيها نص «غير متوفر» جوه قوالبها حتى لو الفيديو شغال،
+       فلا نعلن الفشل إلا لو مفيش أي علامة على فيديو حقيقي في الصفحة. */
+    const unavailable = /Video unavailable|This video is unavailable|This content isn't available|The link you followed may be broken/i.test(text) ||
       /الفيديو غير متوفر|هذا الفيديو غير متوفر|المحتوى غير متوفر/i.test(text);
+    const hasVideo = /"video_?[iI][dD]"\s*:\s*"?\d{5,}/.test(text) ||
+      /facebook\.com\\?\/(?:watch\\?\/\?v=|reels?\\?\/|[^"'\\\s]*?\\?\/videos\\?\/)\d{5,}/i.test(text) ||
+      /property=["']og:video/i.test(text);
+    return unavailable && !hasVideo;
   }
 
   if (host === "instagram.com") {
