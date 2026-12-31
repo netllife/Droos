@@ -2815,42 +2815,16 @@ function fillRows(n){
  for(var i=0;i<n;i++)addQuickRow(true);
 }
 var ROWKEY="dkRowsDraft";
+/* خانة إضافة الروابط تفتح فاضية كل مرة: لا حفظ مسودة ولا استرجاع،
+   وأي مسودة قديمة محفوظة تتمسح عند أول فتح بعد التعديل.
+   حفظ آخر قسم ومجموعة (dkLastDest) شغال زي ما هو وما يتمسش. */
 function saveRows(){
- try{
-  var box=$("quickRows");if(!box)return;
-  var out=[];
-  Array.prototype.forEach.call(box.children,function(d){
-   var ue=d.querySelector(".qurl"),te=d.querySelector(".qtitle"),dee=d.querySelector(".qdesc"),dae=d.querySelector(".qdate");
-   if(!ue)return;
-   var u=ue.value.trim(),t=te?te.value.trim():"",de=dee?dee.value.trim():"",da=dae?dae.value.trim():"";
-   if(u||t||de||da)out.push([u,t,de,da,destSecVal(d),destGrpResolved(d)]);
-  });
-  if(out.length)localStorage.setItem(ROWKEY,JSON.stringify(out));
-  else localStorage.removeItem(ROWKEY);
- }catch(e){}
+ try{localStorage.removeItem(ROWKEY)}catch(e){}
  updateBulkBtn();
 }
 function loadRows(){
- try{
-  var raw=localStorage.getItem(ROWKEY);
-  if(!raw)return false;
-  var arr=JSON.parse(raw);
-  if(!arr||!arr.length)return false;
-  var box=$("quickRows");
-  while(box.children.length<arr.length)addQuickRow(true);
-  var rows=box.children;
-  arr.forEach(function(p,i){
-   if(!rows[i])return;
-   var ue=rows[i].querySelector(".qurl"),te=rows[i].querySelector(".qtitle"),dee=rows[i].querySelector(".qdesc"),dae=rows[i].querySelector(".qdate");
-   if(!ue)return;
-   ue.value=p[0]||"";
-   if(p.length>=6){if(te)te.value=p[1]||"";if(dee)dee.value=p[2]||"";if(dae)dae.value=p[3]||"";fillQuickDest(rows[i],p[4]||"",p[5]||"")}
-   else if(p.length>=5){if(te)te.value=p[1]||"";if(dee)dee.value=p[2]||"";fillQuickDest(rows[i],p[3]||"",p[4]||"")}
-   else{if(te)te.value=p[1]||"";fillQuickDest(rows[i],p[2]||"",p[3]||"")}
-  });
-  updateBulkBtn();
-  return true;
- }catch(e){return false}
+ try{localStorage.removeItem(ROWKEY)}catch(e){}
+ return false;
 }
 function quickData(){
  var box=$("quickRows"),out=[];
