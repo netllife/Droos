@@ -170,6 +170,43 @@ async function resolveUrl(startUrl) {
     break;
   }
 
+  /* الحل الدائم لروابط مشاركة فيسبوك الجديدة: نسخة mbasic مع هوية
+     زاحف فيسبوك نفسه (facebookexternalhit) بتحوّل رابط share/r وshare/v
+     العام لرابط reel الأصلي، وده متحقق حيًا على روابط جديدة. المقفول/
+     المحذوف بيروح لصفحة دخول story.php فلا نصدقه ويبقى غير متفك.
+     لا نقبل إلا تحويلًا نهائيًا لرابط reel/watch/videos نفسه. */
+  const shareHost = startUrl.hostname.replace(/^www\./, "").toLowerCase();
+  if (shareHost === "facebook.com" || shareHost === "m.facebook.com" ||
+      shareHost === "web.facebook.com" || shareHost === "fb.watch") {
+    try {
+      const basic = shareHost === "fb.watch"
+        ? startUrl.href
+        : "https://mbasic.facebook.com" + startUrl.pathname + startUrl.search;
+      let currentBasic = basic;
+      for (let hop = 0; hop < 6; hop++) {
+        const canonical = canonicalFromUrl(currentBasic);
+        if (canonical) return canonical;
+        const response = await fetch(currentBasic, {
+          method: "GET",
+          redirect: "manual",
+          headers: {
+            "Accept": "text/html,application/xhtml+xml",
+            "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+          },
+          cf: { cacheTtl: 86400, cacheEverything: false },
+        });
+        const location = response.headers.get("Location");
+        if (!location || response.status < 300 || response.status >= 400) break;
+        const next = new URL(location, currentBasic);
+        const nextCanonical = canonicalFromUrl(next.href);
+        if (nextCanonical) return nextCanonical;
+        if (!/(^|\.)facebook\.com$/i.test(next.hostname) &&
+            !/(^|\.)fb\.watch$/i.test(next.hostname)) break;
+        currentBasic = next.href;
+      }
+    } catch {}
+  }
+
   /* فيسبوك بيرد على روابط المشاركة بصفحة دخول من السيرفر، لكن صفحة
      المشغّل الرسمية نفسها فيها رابط الفيديو الأصلي، فنجرّبها أخيرًا. */
   const startHost = startUrl.hostname.replace(/^www\./, "").toLowerCase();
