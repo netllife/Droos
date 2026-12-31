@@ -858,6 +858,39 @@ function loadViews(){
  }catch(e){}
 }
 function boardCount(){return Object.keys(WATCH).length}
+/* أرقام لوحة الشرف من دروس lessons.json الحالية فقط: الدرس المحذوف من الأدمن
+   ما يفضلش محسوب لحد. القائمة بتتاخد قبل إخفاء أي قسم مؤقتًا، فالإخفاء
+   المؤقت ما ينقصش رقم حد، والحذف الحقيقي من البيانات هو اللي ينقصه.
+   boardCount الأصلية زي ما هي للشهادات، والتعديل ده للعرض والترتيب بس. */
+var BOARD_LESSON_KEYS=null;
+function setBoardLessonKeys(data){
+ var seen={},keys=[];
+ (data||[]).forEach(function(sec){(sec.groups||[]).forEach(function(g){
+  (g.items||[]).forEach(function(it){var k=itemKey(it);if(k&&!seen[k]){seen[k]=1;keys.push(k)}});
+ })});
+ BOARD_LESSON_KEYS=keys;
+}
+function currentBoardCount(){
+ if(!BOARD_LESSON_KEYS)return boardCount();
+ var n=0;BOARD_LESSON_KEYS.forEach(function(k){if(WATCH[k])n++});return n;
+}
+function fetchBoardCounts(){
+ /* عدد كل مستخدم من الدروس الحالية بس، من دالة قراءة فقط على السيرفر.
+    لو الدالة لسه ما اتعملتش على السيرفر، نرجع null واللوحة تشتغل زي ما هي. */
+ if(!SH.on||!BOARD_LESSON_KEYS||!BOARD_LESSON_KEYS.length)return Promise.resolve(null);
+ return fetch(SH.url+"/rest/v1/rpc/dk_board_counts",{
+  method:"POST",headers:shHeaders(),
+  body:JSON.stringify({p_lesson_keys:BOARD_LESSON_KEYS})
+ }).then(function(r){
+  if(!r.ok)throw 0;
+  return r.json();
+ }).then(function(rows){
+  if(!Array.isArray(rows))return null;
+  var map={};
+  rows.forEach(function(r){if(r&&r.id)map[r.id]=Math.max(0,Number(r.done)||0)});
+  return map;
+ }).catch(function(){return null});
+}
 function shNameDeleted(n){
  /* الحذف مربوط بالحساب نفسه: الاسم محذوف بس لو صف حسابي أنا في profiles
     موجود بنفس الاسم وآخر تحديث له قبل حذف الأدمن (b2del).
@@ -1038,9 +1071,10 @@ function shLoadBoard(cb){
     لا رجوع ولا دمج مع القائمة القديمة: اللي ما دخلش بحسابه ما يظهرش. */
  Promise.all([
   new Promise(function(res){profLoadBoard(function(r){res(r)})}),
-  shFetchIds("like.b2del|*")
+  shFetchIds("like.b2del|*"),
+  fetchBoardCounts()
  ]).then(function(all){
-  var prows=all[0],dels=all[1];
+  var prows=all[0],dels=all[1],counts=all[2];
   if(prows===undefined){cb(null);return}
   var dead={},cert={};
   (dels||[]).forEach(function(r){
@@ -1078,7 +1112,7 @@ function shLoadBoard(cb){
     rows.forEach(function(r){if(!chosen&&r.visible)chosen=r});
     if(!chosen)return;
    }
-   var chosenDone=Number(chosen.done)||0;
+   var chosenDone=(counts&&chosen.id&&counts[chosen.id]!==undefined)?counts[chosen.id]:(Number(chosen.done)||0);
    var chosenCert=Math.max(0,Number(chosen.cert)||0);
    if(chosenCert)cert[nameKey(chosen.name)]=chosenCert;
    out.push({id:chosen.id||"",name:chosen.name,done:chosenDone,cert:chosenCert});
@@ -3752,7 +3786,7 @@ function renderBoard(){
    top.appendChild(certP);
     var myCerts=(CERT_LOCK.certificates||[]).length;
     if(myCerts){var myBadges=el("div","hrow");myBadges.style.cssText="justify-content:center;margin:4px 0 2px";var cb2=el("span","lbbadge");cb2.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="9" r="5"/><path d="m8.5 13-2 8 5.5-3 5.5 3-2-8"/></svg>';cb2.appendChild(el("span",null,"شهادات "+ar(myCerts)));myBadges.appendChild(cb2);top.appendChild(myBadges)}
-    top.appendChild(boardStatsEl(WATCH,boardCount()));
+    top.appendChild(boardStatsEl(WATCH,currentBoardCount()));
   }else{
    var writeName=el("div",null,BOARDEDIT?"تغيير الاسم":"سجّل اسمك في اللوحة");
    writeName.style.cssText="font-size:26px;font-weight:800;text-align:center;color:var(--brown);margin:4px 0 6px";
@@ -3883,7 +3917,7 @@ function renderBoard(){
    if(hw.children.length)top.appendChild(hw);
   }
   if(GUSER&&NAME&&GLINKED){
-   var localDone=boardCount(),foundMe=false;
+   var localDone=currentBoardCount(),foundMe=false;
    rows.forEach(function(r){
     if(r.id&&r.id===GUSER.id){
      foundMe=true;
@@ -4113,10 +4147,11 @@ function enableNotify(){
 }
 /* أقسام مخفية مؤقتًا من الزوار (بياناتها ودروسها وتقدمها زي ما هي، والأدمن شايفها عادي).
    للرجوع: خلي القائمة فاضية [] وارفع الملف. */
-var HIDDEN_SECTIONS=["rajab","شهر رجب"];
-var HIDDEN_LESSONS=["facebook.com/share/v/1G2dkuMgbR"];
+var HIDDEN_SECTIONS=[];
+var HIDDEN_LESSONS=[];
 function boot(raw){
  DATA=clean(raw);
+ if(raw!==FALLBACK)setBoardLessonKeys(DATA);else BOARD_LESSON_KEYS=null;
  DATA=DATA.filter(function(s){return HIDDEN_SECTIONS.indexOf(s.id)<0&&HIDDEN_SECTIONS.indexOf(String(s.name||"").trim())<0});
  DATA=DATA.filter(function(s){
   var hadHidden=false;
