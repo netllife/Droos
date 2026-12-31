@@ -111,29 +111,10 @@ function canonicalFromUrl(raw) {
 
 function canonicalFromHtml(html) {
   const text = String(html || "").slice(0, 1500000);
-  const patterns = [
-    /https:\\?\/\\?\/www\.facebook\.com\\?\/watch\\?\/\?v=(\d{5,})/i,
-    /https:\\?\/\\?\/www\.facebook\.com\\?\/reels?\\?\/(\d{5,})/i,
-    /https:\\?\/\\?\/www\.facebook\.com\\?\/[^"'\\\s]*?\\?\/videos\\?\/(\d{5,})/i,
-    /fb:\\?\/\\?\/video\\?\/(\d{5,})/i,
-    /"video_id"\s*:\s*"?(\d{5,})"?/i,
-    /"videoId"\s*:\s*"?(\d{5,})"?/i,
-    /"videoID"\s*:\s*"?(\d{5,})"?/i,
-    /https:\\?\/\\?\/www\.tiktok\.com\\?\/@[^"'\\\s]+\/video\/(\d{5,})/i,
-    /https:\\?\/\\?\/www\.instagram\.com\\?\/(reel|p|tv)\\?\/([A-Za-z0-9_-]+)/i,
-  ];
-  for (const pattern of patterns) {
-    const match = text.match(pattern);
-    if (!match) continue;
-    if (pattern.source.includes("instagram")) {
-      return `https://www.instagram.com/${match[1].toLowerCase()}/${match[2]}/`;
-    }
-    if (pattern.source.includes("tiktok")) {
-      return canonicalFromUrl(match[0].replace(/\\\//g, "/"));
-    }
-    return `https://www.facebook.com/watch/?v=${match[1]}`;
-  }
-
+  /* لا نأخذ أول رقم فيديو يقابلنا في الصفحة أبدًا: صفحة الدخول أو المشغّل
+     فيها فيديوهات مقترحة، وأول video_id/watch/reel فيها ممكن يكون فيديو
+     تاني غير الدرس، فيتحول رابط الدرس لفيديو غلط. اللي يتصدق بس هو
+     الرابط اللي الصفحة معلنة إنه رابطها هي: canonical أو og:url. */
   const metaPatterns = [
     /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i,
     /<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i,
