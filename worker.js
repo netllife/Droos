@@ -129,6 +129,168 @@ function canonicalFromHtml(html) {
   return "";
 }
 
+function canonicalHrefFromHtml(html) {
+  const text = String(html || "").slice(0, 1500000);
+  const metaPatterns = [
+    /<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i,
+    /<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i,
+    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:url["']/i,
+  ];
+  for (const pattern of metaPatterns) {
+    const match = text.match(pattern);
+    if (match) return match[1].replace(/&amp;/g, "&").replace(/\\\//g, "/");
+  }
+  return "";
+}
+
+function isFacebookPostUrl(raw) {
+  try {
+    const url = new URL(raw);
+    if (!/(^|\.)facebook\.com$/i.test(url.hostname)) return false;
+    return /\/posts\/(?:[^/]+\/)?\d{5,}\/?$/i.test(url.pathname) ||
+      /\/story\.php$/i.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
+/* تتبّع تحويلات فيسبوك يدويًا: لا نقبل إلا وصولًا نهائيًا لرابط
+   reel/watch/videos نفسه، أو canonical/og:url المعلن في الصفحة.
+   روابط posts/story اللي بنعدي عليها بنحتفظ بيها كوسيط موثوق لأنه
+   جاي من تحويل فيسبوك نفسه لرابط المشاركة، مش من جسم صفحة فيها
+   فيديوهات مقترحة. */
+async function fetchFacebookChain(start, userAgent) {
+  const intermediates = [];
+  let current = start;
+  for (let hop = 0; hop < 8; hop++) {
+    const canonical = canonicalFromUrl(current);
+    if (canonical) return { canonical, intermediates };
+    if (isFacebookPostUrl(current) && !intermediates.includes(current)) {
+      intermediates.push(current);
+    }
+    let response;
+    try {
+      response = await fetch(current, {
+        method: "GET",
+        redirect: "manual",
+        headers: {
+          "Accept": "text/html,application/xhtml+xml",
+          "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
+          "User-Agent": userAgent,
+        },
+        cf: { cacheTtl: 0, cacheEverything: false },
+      });
+    } catch {
+      break;
+    }
+    const location = response.headers.get("Location");
+    if (location && response.status >= 300 && response.status < 400) {
+      const next = new URL(location, current);
+      if (!/(^|\.)facebook\.com$/i.test(next.hostname) &&
+          !/(^|\.)fb\.watch$/i.test(next.hostname)) break;
+      current = next.href;
+      continue;
+    }
+    const contentType = response.headers.get("Content-Type") || "";
+    if (response.status === 200 && contentType.includes("text/html")) {
+      const href = canonicalHrefFromHtml(await response.text());
+      if (href) {
+        const fromHtml = canonicalFromUrl(href);
+        if (fromHtml) return { canonical: fromHtml, intermediates };
+        if (isFacebookPostUrl(href) && !intermediates.includes(href)) {
+          intermediates.push(href);
+        }
+      }
+    }
+    break;
+  }
+  return { canonical: "", intermediates };
+}
+
+/* صفحة تضمين المنشور الرسمية لمنشور بعينه: لو فيها video_id واحد
+   بس مكرر، ده فيديو المنشور نفسه. لو أكتر من رقم مختلف نرفض،
+   عشان ما ناخدش فيديو مقترح غلط. */
+async function resolveViaPostPlugin(postUrl) {
+  try {
+    const plugin = "https://www.facebook.com/plugins/post.php?href=" +
+      encodeURIComponent(postUrl) + "&show_text=false";
+    const response = await fetch(plugin, {
+      method: "GET",
+      redirect: "follow",
+      headers: {
+        "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "ar-EG,ar;q=0.9,en;q=0.7",
+        "User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36",
+      },
+      cf: { cacheTtl: 0, cacheEverything: false },
+    });
+    const contentType = response.headers.get("Content-Type") || "";
+    if (!contentType.includes("text/html")) return "";
+    const html = (await response.text()).slice(0, 1500000);
+    const ids = [...new Set(
+      [...html.matchAll(/"video_id"\s*:\s*"?(\d{5,})"?/g)].map((m) => m[1])
+    )];
+    if (ids.length === 1) return `https://www.facebook.com/watch/?v=${ids[0]}`;
+  } catch {}
+  return "";
+}
+
+async function resolveFacebookShare(startUrl) {
+  const userAgents = [
+    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "Googlebot/2.1 (+http://www.google.com/bot.html)",
+  ];
+  const starts = startUrl.hostname.toLowerCase().includes("fb.watch")
+    ? [startUrl.href]
+    : [
+        "https://mbasic.facebook.com" + startUrl.pathname + startUrl.search,
+        "https://touch.facebook.com" + startUrl.pathname + startUrl.search,
+      ];
+  const intermediates = [];
+  /* حتى لو فيسبوك رفض هوية الزاحف من مصدر الطلب، تحويل رابط
+     المشاركة العادي بيعدي على story.php برقم المنشور، ومنه صفحة
+     تضمين المنشور الرسمية بتدينا رقم الفيديو نفسه. */
+  const plain = await fetchFacebookChain(
+    startUrl.href,
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131 Mobile Safari/537.36"
+  );
+  if (plain.canonical) return plain.canonical;
+  for (const item of plain.intermediates) {
+    if (!intermediates.includes(item)) intermediates.push(item);
+  }
+  for (const intermediate of intermediates) {
+    const viaPlugin = await resolveViaPostPlugin(intermediate);
+    if (viaPlugin) return viaPlugin;
+  }
+  for (const start of starts) {
+    for (const userAgent of userAgents) {
+      const result = await fetchFacebookChain(start, userAgent);
+      if (result.canonical) return result.canonical;
+      for (const item of result.intermediates) {
+        if (!intermediates.includes(item)) intermediates.push(item);
+      }
+    }
+  }
+  for (const intermediate of intermediates) {
+    const variants = [intermediate];
+    try {
+      const url = new URL(intermediate);
+      if (/\/story\.php$/i.test(url.pathname)) {
+        variants.push("https://mbasic.facebook.com" + url.pathname + url.search);
+      }
+    } catch {}
+    for (const variant of variants) {
+      for (const userAgent of userAgents) {
+        const result = await fetchFacebookChain(variant, userAgent);
+        if (result.canonical) return result.canonical;
+      }
+    }
+    const viaPlugin = await resolveViaPostPlugin(intermediate);
+    if (viaPlugin) return viaPlugin;
+  }
+  return "";
+}
+
 async function resolveUrl(startUrl) {
   let current = startUrl;
   for (let hop = 0; hop < 6; hop++) {
@@ -170,41 +332,16 @@ async function resolveUrl(startUrl) {
     break;
   }
 
-  /* الحل الدائم لروابط مشاركة فيسبوك الجديدة: نسخة mbasic مع هوية
-     زاحف فيسبوك نفسه (facebookexternalhit) بتحوّل رابط share/r وshare/v
-     العام لرابط reel الأصلي، وده متحقق حيًا على روابط جديدة. المقفول/
-     المحذوف بيروح لصفحة دخول story.php فلا نصدقه ويبقى غير متفك.
-     لا نقبل إلا تحويلًا نهائيًا لرابط reel/watch/videos نفسه. */
+  /* الحل الدائم لروابط مشاركة فيسبوك الجديدة: mbasic/touch بهوية
+     زاحف فيسبوك أو جوجل بيحوّلوا رابط share/r وshare/v العام لمنشور
+     الفيديو ثم لأصله reel/watch. بنجرّب أكتر من طريق لأن رد فيسبوك
+     بيختلف حسب مصدر الطلب، والمقفول/المحذوف بيروح لصفحة دخول فلا
+     نصدقه ويبقى غير متفك. */
   const shareHost = startUrl.hostname.replace(/^www\./, "").toLowerCase();
   if (shareHost === "facebook.com" || shareHost === "m.facebook.com" ||
       shareHost === "web.facebook.com" || shareHost === "fb.watch") {
-    try {
-      const basic = shareHost === "fb.watch"
-        ? startUrl.href
-        : "https://mbasic.facebook.com" + startUrl.pathname + startUrl.search;
-      let currentBasic = basic;
-      for (let hop = 0; hop < 6; hop++) {
-        const canonical = canonicalFromUrl(currentBasic);
-        if (canonical) return canonical;
-        const response = await fetch(currentBasic, {
-          method: "GET",
-          redirect: "manual",
-          headers: {
-            "Accept": "text/html,application/xhtml+xml",
-            "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
-          },
-          cf: { cacheTtl: 86400, cacheEverything: false },
-        });
-        const location = response.headers.get("Location");
-        if (!location || response.status < 300 || response.status >= 400) break;
-        const next = new URL(location, currentBasic);
-        const nextCanonical = canonicalFromUrl(next.href);
-        if (nextCanonical) return nextCanonical;
-        if (!/(^|\.)facebook\.com$/i.test(next.hostname) &&
-            !/(^|\.)fb\.watch$/i.test(next.hostname)) break;
-        currentBasic = next.href;
-      }
-    } catch {}
+    const resolvedShare = await resolveFacebookShare(startUrl);
+    if (resolvedShare) return resolvedShare;
   }
 
   /* فيسبوك بيرد على روابط المشاركة بصفحة دخول من السيرفر، لكن صفحة
