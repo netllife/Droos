@@ -2379,7 +2379,18 @@ var FB_SHARE_CANONICAL={
  "1G2dkuMgbR":"https://www.facebook.com/reel/994295273406740/",
  "1CniUx5Tod":"https://www.facebook.com/reel/4235593779910237/",
  "1Bm1SdfKWX":"https://www.facebook.com/reel/2243979509547065/",
- "1FUcuUVw1r":"https://www.facebook.com/reel/1410370091347416/"
+ "1FUcuUVw1r":"https://www.facebook.com/reel/1410370091347416/",
+ "1EVWHU4baN":"https://www.facebook.com/reel/1230469035979313/",
+ "1d6XCVPaum":"https://www.facebook.com/reel/1746684013683994/",
+ "1ED6Vzw2CJ":"https://www.facebook.com/reel/1172841012326943/",
+ "1ACTEFtEp1":"https://www.facebook.com/reel/1829040578349222/",
+ "1Jaj15ouqy":"https://www.facebook.com/reel/1466094921859934/",
+ "1EiMUAnJfE":"https://www.facebook.com/reel/1185768607278341/",
+ "1ALGyutiAL":"https://www.facebook.com/reel/1714740920438557/",
+ "1FvCrtNqSf":"https://www.facebook.com/reel/1718098243311876/",
+ "159hq1dbVxX":"https://www.facebook.com/reel/1057408040729219/",
+ "1MtuiARn46":"https://www.facebook.com/reel/1719561699681009/",
+ "1Ehcp5WC23":"https://www.facebook.com/reel/1866170137960667/"
 };
 function isFacebookShareUrl(u){return /facebook\.com\/share\/(?:v|r)\/[A-Za-z0-9_-]+/i.test(String(u||""))||/^https?:\/\/fb\.watch\/[A-Za-z0-9_-]+/i.test(String(u||"").trim())}
 function facebookOriginalUrl(u){
@@ -2464,7 +2475,7 @@ function resolveExistingShareLinks(){
  return Promise.all(jobs);
 }
 function fbShareNeedsHelp(u){
- return isFacebookShareUrl(u)&&!facebookOriginalUrl(u);
+ return isFacebookShareUrl(u);
 }
 function hideFbShareHelper(row){
  if(!row)return;
@@ -2549,10 +2560,13 @@ async function checkFbShareHelper(row){
  var inp=box.querySelector(".fboriginal"),msg=box.querySelector(".fbhelp-msg");
  if(inp&&prevShare&&prevShare!==url){inp.value="";inp.readOnly=false}
  if(inp&&!inp.value)inp.placeholder="الرابط الجديد";
- if(msg){msg.textContent="بجهزه لوحده...";msg.className="fbhelp-msg"}
- var info=await resolveShareLinkInfo(url);
- if(q.value.trim()!==raw&&!(findUrls(q.value.trim())[0]===url))return;
- var original=(info.url&&facebookOriginalUrl(info.url))||await tryClientFbResolve(url);
+ if(msg&&!facebookOriginalUrl(url)){msg.textContent="بجهزه لوحده...";msg.className="fbhelp-msg"}
+ var known=facebookOriginalUrl(url);
+ var original=known;
+ if(!original){
+  var both=await Promise.all([resolveShareLinkInfo(url),tryClientFbResolve(url)]);
+  original=(both[0].url&&facebookOriginalUrl(both[0].url))||both[1]||"";
+ }
  if(q.value.trim()!==raw&&!(findUrls(q.value.trim())[0]===url))return;
  if(original){
   if(inp){inp.value=original;inp.readOnly=true}
@@ -2874,7 +2888,7 @@ function addQuickRow(noFocus){
  var gs=document.createElement("select");gs.className="qgrp";gs.setAttribute("aria-label","المجموعة");
  gw.appendChild(lab);gw.appendChild(gs);
  dest.appendChild(ss);dest.appendChild(gw);
- u.addEventListener("input",saveRows);u.addEventListener("input",function(){syncFbShareVisibility(d);clearTimeout(d._fbHelpTimer);d._fbHelpTimer=setTimeout(function(){checkFbShareHelper(d)},700)});t.addEventListener("input",saveRows);de.addEventListener("input",saveRows);da.addEventListener("input",saveRows);
+ u.addEventListener("input",saveRows);u.addEventListener("input",function(){syncFbShareVisibility(d);clearTimeout(d._fbHelpTimer);if(isFacebookShareUrl(u.value.trim()))checkFbShareHelper(d)});u.addEventListener("paste",function(){setTimeout(function(){syncFbShareVisibility(d);checkFbShareHelper(d)},0)});t.addEventListener("input",saveRows);de.addEventListener("input",saveRows);da.addEventListener("input",saveRows);
  d.appendChild(q);d.appendChild(u);d.appendChild(t);d.appendChild(de);d.appendChild(da);d.appendChild(dest);
  bindDest(d,saveRows);
  box.appendChild(d);renumRows();
