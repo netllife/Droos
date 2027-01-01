@@ -346,7 +346,7 @@ body.dark .vtop{color:#f4e8c9}
 body.dark .vdone{background:#2a2117;border-color:#5c4a2e;color:#f4e8c9}
 body.dark .vdone[aria-pressed="true"]{background:#26351f;border-color:#7fae5e;color:#e2f0d6}
 #vaud{width:100%;display:block}
-.vcontrols{display:none;align-items:center;gap:11px;flex:none;margin:14px;padding:9px 12px;background:#fffefa;border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px rgba(92,58,27,.16);direction:ltr}
+.vcontrols{display:none!important;align-items:center;gap:11px;flex:none;margin:14px;padding:9px 12px;background:#fffefa;border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px rgba(92,58,27,.16);direction:ltr}
 .vplayer[data-mode="audio"] .vcontrols{display:flex}
 .vpp{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#f3e5bd;color:var(--deep);cursor:pointer;display:grid;place-items:center;padding:0}
 .vpp svg{width:20px;height:20px}
@@ -360,6 +360,11 @@ body.dark .vdone[aria-pressed="true"]{background:#26351f;border-color:#7fae5e;co
 .vvol,.vfull{flex:none;width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--deep);cursor:pointer;display:grid;place-items:center;padding:0}
 .vvol svg,.vfull svg{width:21px;height:21px}
 .vplayer[data-mode="audio"] .vfull{display:none}
+/* يوتيوب: الضغط على الفيديو نفسه يشغّل ويوقف، وشريط تحكم بتاعنا تحت الفيديو. */
+.vplayer.vyt .vcontrols{display:flex!important}
+/* الفيديو العرضي في منتصف الكادر كما كان، والطولي مالي الارتفاع فبيفضل زي ما هو. */
+.vplayer:not([data-mode="audio"]) .vstage{margin-top:auto;margin-bottom:auto}
+.vplayer:not([data-mode="audio"]) .vdone{margin-top:0!important}
 #vposter{position:absolute;z-index:3;top:0;left:0;right:0;bottom:0;border:0;padding:0;margin:0;background:linear-gradient(135deg,#f7e8bd,#e8d28a);cursor:pointer;overflow:hidden}
 .vplayer[data-mode="video"] #vposter,.vplayer.vcustom #vposter,.vplayer[data-mode="embed-video"] #vposter{bottom:0}
 #vposter[hidden]{display:none}
@@ -532,15 +537,13 @@ body.dark .bar .logo{filter:none}
 .vtime{order:-1;min-width:88px}
 .vpp,.vskip,.vvol,.vfull{flex:none;width:46px;height:46px;min-width:46px;touch-action:manipulation}
 .vskip{border:1px solid var(--line);border-radius:50%;background:#f3e5bd;color:var(--deep);font:inherit;font-size:13px;font-weight:900;cursor:pointer;display:grid;place-items:center;padding:0}
-.vquality{flex:none;height:46px;min-width:64px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#f3e5bd;color:var(--deep);font:inherit;font-size:14px;font-weight:900;cursor:pointer;touch-action:manipulation}
-.vquality[hidden]{display:none}
-body.dark .vskip,body.dark .vquality{background:#3a2c1c;color:#f4e8c9;border-color:#5c4a2e}
+body.dark .vskip{background:#3a2c1c;color:#f4e8c9;border-color:#5c4a2e}
 .vplayer[data-mode="video"] #vposter,.vplayer[data-mode="embed-video"] #vposter{bottom:0}
 .vfail{bottom:10px}
 .vplayer[data-mode="audio"] .vfail{bottom:auto}
 .vstage:fullscreen{width:100%!important;height:100%!important}
 .vstage:fullscreen #vvid,.vstage:fullscreen #vframe{flex:1 1 auto;min-height:0}
-@media(max-width:600px){.vcontrols{gap:6px;margin:8px;padding:8px}.vpp{width:44px!important;height:44px!important;min-width:44px!important}.vskip{width:40px!important;height:44px!important;min-width:40px!important}.vvol{width:40px!important;height:44px!important;min-width:40px!important}.vfull{width:44px!important;height:44px!important;min-width:44px!important}.vvolrange{width:30px}.vtime{min-width:80px;font-size:13px}.vquality{height:44px;min-width:54px;padding:0 8px}}
+@media(max-width:600px){.vcontrols{gap:6px;margin:8px;padding:8px}.vpp{width:44px!important;height:44px!important;min-width:44px!important}.vskip{width:40px!important;height:44px!important;min-width:40px!important}.vvol{width:40px!important;height:44px!important;min-width:40px!important}.vfull{width:44px!important;height:44px!important;min-width:44px!important}.vvolrange{width:30px}.vtime{min-width:80px;font-size:13px}}
 .vtop b{padding-inline-end:0}
 .seo-title{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .article-link{list-style:none;background:var(--card);border:1px solid var(--line);border-inline-start:5px solid var(--gold);border-radius:8px;padding:16px 20px;margin:0 0 14px}.article-link a{color:var(--head);font-weight:700;text-decoration:none;font-size:1.15rem;line-height:1.7;display:block}.article-link span{color:var(--soft);display:block;font-weight:500}
@@ -2455,8 +2458,14 @@ function youtubeId(u){
  return m?m[1]:"";
 }
 function youtubeEmbedUrl(it){
+ /* أنضف حالة رسمية من يوتيوب: controls=0 يخفي شريط تحكمه، وrel=0 يحد
+    اقتراحات النهاية لنفس القناة، وiv_load_policy=3 يخفي التعليقات
+    التوضيحية، وfs=0 يخفي زر ملء شاشته، وdisablekb=1 يوقف اختصاراته.
+    العنوان وصورة القناة وزر التشغيل الكبير من يوتيوب نفسه قبل أول تشغيل
+    ووقت الإيقاف والنهاية، ومفيش باراميتر رسمي شغال يشيلهم؛ modestbranding
+    وshowinfo ملغيين وبلا تأثير، فما نضيفهمش ولا نغطي المشغّل بأي طبقة. */
  var id=youtubeId(it&&it.u)||youtubeId(it&&it.pid);if(!id)return "";
- return "https://www.youtube-nocookie.com/embed/"+encodeURIComponent(id)+"?autoplay=0&rel=0&playsinline=1&enablejsapi=1&start=0"+(/^https?:$/.test(location.protocol)?"&origin="+encodeURIComponent(location.origin):"");
+ return "https://www.youtube-nocookie.com/embed/"+encodeURIComponent(id)+"?autoplay=0&controls=0&rel=0&playsinline=1&enablejsapi=1&iv_load_policy=3&fs=0&disablekb=1&start=0"+(/^https?:$/.test(location.protocol)?"&origin="+encodeURIComponent(location.origin):"");
 }
 /* روابط مشاركة فيسبوك (share/v وshare/r) مش روابط تضمين صالحة، والمشغّل
    بيرد عليها بـ«الفيديو غير متوفر» حتى لو الفيديو عام. دي الروابط الأصلية
@@ -2784,7 +2793,7 @@ function pickArchiveFile(files,aid){
  return "https://archive.org/download/"+encodeURIComponent(aid)+"/"+String(cand[0].name).split("/").map(encodeURIComponent).join("/");
 }
 var VTOKEN=0,VCUR=null,VHIST=false,VPT=null,VPTREADY=false,VPENDINGPLAY=false,VPOSTER="",VSTARTED=false,VEMBEDRATIO=16/9;
-var VSTATE={paused:true,currentTime:0,duration:0,volume:1,muted:false};var VYTQUALITY="auto";
+var VSTATE={paused:true,currentTime:0,duration:0,volume:1,muted:false};
 var VFAILTIMER=0,VFAILASK=0,VNATIVETIMER=0,VFAILSHOW=0;
 var VPTAPI=null,VHLS=null,VHLSAPI=null;
 function resetVState(dur){VSTATE={paused:true,currentTime:0,duration:+dur||0,volume:1,muted:false};VSTARTED=false;VPENDINGPLAY=false}
@@ -2843,7 +2852,7 @@ function watchEmbedFailure(src,token){
   try{
    if(/youtube(?:-nocookie)?\.com\/embed\//i.test(src)){
     var asks=0;
-    var ask=function(){if(token!==VTOKEN||asks++>24||!fr.contentWindow){if(VFAILASK){clearInterval(VFAILASK);VFAILASK=0}return}try{fr.contentWindow.postMessage(JSON.stringify({event:"listening",id:"vframe",channel:"widget"}),"*")}catch(e){}};
+    var ask=function(){if(token!==VTOKEN||asks++>120||!fr.contentWindow){if(VFAILASK){clearInterval(VFAILASK);VFAILASK=0}return}try{fr.contentWindow.postMessage(JSON.stringify({event:"listening",id:"vframe",channel:"widget"}),"*")}catch(e){}};
     ask();VFAILASK=setInterval(ask,500);
    }else if(/player\.vimeo\.com\//i.test(src)&&fr.contentWindow){
 ["error","play","pause","timeupdate","volumechange"].forEach(function(ev){fr.contentWindow.postMessage(JSON.stringify({method:"addEventListener",value:ev}),"*")});
@@ -2872,10 +2881,10 @@ window.addEventListener("message",function(e){
  if(!data||typeof data!=="object")return;
  if(/^https:\/\/www\.youtube(?:-nocookie)?\.com$/i.test(e.origin||"")){
 if(data.event==="onError")showVFail(VTOKEN);
-else if(data.event==="onReady"&&VFAILASK){clearInterval(VFAILASK);VFAILASK=0}
+else if(data.event==="onReady"&&VSTATE.duration>0&&VFAILASK){clearInterval(VFAILASK);VFAILASK=0}
 if(data.info){
 if(typeof data.info.currentTime==="number")VSTATE.currentTime=data.info.currentTime;
-if(typeof data.info.duration==="number"&&data.info.duration>0)VSTATE.duration=data.info.duration;
+if(typeof data.info.duration==="number"&&data.info.duration>0){VSTATE.duration=data.info.duration;if(VFAILASK){clearInterval(VFAILASK);VFAILASK=0}}
 if(typeof data.info.volume==="number")VSTATE.volume=Math.min(1,Math.max(0,data.info.volume/100));
 if(typeof data.info.muted==="boolean")VSTATE.muted=data.info.muted;
 if(typeof data.info.playerState==="number"){VSTATE.paused=data.info.playerState!==1;if(data.info.playerState===1){hideVFail();VSTARTED=true;showVPoster(false)}}
@@ -2926,7 +2935,7 @@ function fitVStage(){
 var availH=p.clientHeight-(top?top.offsetHeight:0)-(done?done.offsetHeight:0)-16-16-20;
 var availW=Math.min(p.clientWidth-16,980);
 if(availH<80||availW<80)return;
-var ctl=0;
+var ctlEl=p.classList.contains("vyt")?$("vcontrols"):null;var ctl=ctlEl?((ctlEl.offsetHeight||112)+16):0; /* شريط تحكم يوتيوب بتاعنا تحت الفيديو محسوب في ارتفاع الكادر. */
 var w=Math.min(availW,Math.max(80,availH-ctl)*ratio),h=w/ratio+ctl;
  st.style.flex="0 1 auto";st.style.width=w+"px";st.style.height=h+"px";
 }
@@ -2947,7 +2956,7 @@ function openVideo(it,x){
  vv.removeAttribute("src");vv.removeAttribute("poster");try{vv.load()}catch(e){}vv.hidden=true;vv.controls=false;
  if(va){try{va.pause()}catch(e){}va.removeAttribute("src");try{va.load()}catch(e){}va.hidden=true}
  if(fr){fr.hidden=true;fr.onload=null;fr.onerror=null;try{fr.src="about:blank"}catch(e){}fr.removeAttribute("src")}
- VCUR={it:it,x:x,kind:itemKind(it)};resetVState(0);VPT=null;VPTREADY=false;VPENDINGPLAY=false;p.classList.remove("vcustom");hideVFail();setVPoster(coverOf(it),VCUR.kind!=="audio");p.dataset.lessonKey=itemKey(it);
+ VCUR={it:it,x:x,kind:itemKind(it)};resetVState(0);VPT=null;VPTREADY=false;VPENDINGPLAY=false;p.classList.remove("vcustom");p.classList.remove("vyt");hideVFail();setVPoster(coverOf(it),VCUR.kind!=="audio");p.dataset.lessonKey=itemKey(it);
  $("vtitle").textContent=it.t||(x&&x.grp?x.grp.g:(VCUR.kind==="audio"?"صوتي":"فيديو"));var vd=$("vdesc");if(vd)vd.textContent=(it.p&&it.p.length?it.p.join(" "):(it.desc||""));
  updateVDone();
  p.dataset.mode=(VCUR.kind==="audio"?"audio":"video");
@@ -2997,12 +3006,13 @@ function openVideo(it,x){
   fitVPlayer();syncVControls();
  }
  function playEmbedVideo(src,poster,dur,ratio,kind,fbResolved){
-  hideAll();p.dataset.mode="embed-video";if(VCUR){VCUR.kind=kind||"video";updateVDone()}resetVState(dur||0);
+  hideAll();p.dataset.mode="embed-video";p.classList.toggle("vyt",/youtube(?:-nocookie)?\.com\/embed\//i.test(src));if(VCUR){VCUR.kind=kind||"video";updateVDone()}resetVState(dur||0);
   VEMBEDRATIO=ratio||16/9;
-  /* فيسبوك: ما نغطيش مشغّله بالغلاف بتاعنا. ضغطة المستخدم لازم توصل
-     لمشغّل فيسبوك نفسه عشان يشتغل بالصوت؛ لو غطيناه وضغط الغلاف،
-     كنا بنعيد تحميله بـ autoplay وفيسبوك بيشغّل autoplay مكتومًا دايمًا. */
-  if(/facebook\.com\/plugins\/video\.php/i.test(src))setVPoster("",false);
+  /* فيسبوك ويوتيوب: ما نغطيش مشغّلهم بالغلاف بتاعنا. ضغطة المستخدم
+     لازم توصل للمشغّل نفسه: فيسبوك عشان يشتغل بالصوت (autoplay عنده
+     مكتوم دايمًا)، ويوتيوب عشان الضغط على الفيديو نفسه يشغّل ويوقّف،
+     وشريط التحكم بتاعنا تحت الفيديو مش فوقه. */
+  if(/facebook\.com\/plugins\/video\.php|youtube(?:-nocookie)?\.com\/embed\//i.test(src))setVPoster("",false);
   else setVPoster(poster||coverOf(it),true);
   fitVPlayer();syncVControls();
   if(fr){fr.hidden=false;fr.src=src;watchEmbedFailure(src,token);syncVControls();fitVPlayer()}
@@ -3181,7 +3191,6 @@ function syncVControls(){
  pp.innerHTML=paused?'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.52.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
  pp.setAttribute("aria-label",paused?"شغل":"وقف");
  pp.disabled=(mode==="audio"||mode==="video")?!m||!m.getAttribute("src"):!embedSrc();
-var qbtn=$("vquality");if(qbtn){qbtn.hidden=!isYouTubeEmbed();qbtn.textContent="الجودة";qbtn.title="جودة الفيديو: "+(VYTQUALITY==="auto"?"تلقائية":VYTQUALITY.replace("hd","").replace("large","480").replace("medium","360"))}
  var pct=d?Math.min(1000,Math.max(0,Math.round(c/d*1000))):0;
  if(document.activeElement!==sk)sk.value=pct;
  sk.style.setProperty("--p",(pct/10)+"%");sk.disabled=!d;
@@ -3253,13 +3262,6 @@ if(VPT&&VPTREADY){try{VPT.seek(target)}catch(e){}}
 else if(isYouTubeEmbed())ytCommand("seekTo",[target,true]);
 else if(isVimeoEmbed())vimeoCommand("setCurrentTime",target);
 }
-function cycleVQuality(){
-if(!isYouTubeEmbed())return;
-var order=["auto","hd720","large","medium"],i=order.indexOf(VYTQUALITY);
-VYTQUALITY=order[(i+1)%order.length];
-if(VYTQUALITY!=="auto"){ytCommand("setPlaybackQualityRange",[VYTQUALITY,VYTQUALITY]);ytCommand("setPlaybackQuality",[VYTQUALITY])}
-syncVControls();
-}
 function setVVolume(value){
  var p=$("vplayer");if(!p)return;
  var mode=p.dataset.mode||"",m=(mode==="audio"||mode==="video")?vMedia():null;
@@ -3280,7 +3282,7 @@ function updateVDone(){
 }
 function closeVideo(fromPop){
  var p=$("vplayer"),vv=$("vvid"),va=$("vaud"),fr=$("vframe");
- VTOKEN++;VPT=null;VPTREADY=false;VPENDINGPLAY=false;hideVFail();if(VHLS){try{VHLS.destroy()}catch(e){}VHLS=null}if(p)p.classList.remove("vcustom");setVPoster("",false);
+ VTOKEN++;VPT=null;VPTREADY=false;VPENDINGPLAY=false;hideVFail();if(VHLS){try{VHLS.destroy()}catch(e){}VHLS=null}if(p){p.classList.remove("vcustom");p.classList.remove("vyt")}setVPoster("",false);
  if(!p)return;
  try{vv.pause()}catch(e){}
  vv.removeAttribute("src");vv.removeAttribute("poster");vv.load();vv.hidden=false;
@@ -4244,6 +4246,9 @@ if(e.target.closest&&e.target.closest("#vclose")){e.preventDefault();closeVideo(
   toggleDone(VCUR.it,VCUR.x);updateVDone();return;
  }
 if(e.target.closest&&e.target.closest("#vposter")){toggleVPlay();return}
+ if(e.target.closest&&e.target.closest("#vpp")){toggleVPlay();return}
+ if(e.target.closest&&e.target.closest("#vvol")){setVVolume(VSTATE.muted||VSTATE.volume===0?1:0);return}
+ if(e.target.closest&&e.target.closest("#vfull")){var st=document.querySelector(".vstage");if(document.fullscreenElement)document.exitFullscreen();else if(st&&st.requestFullscreen)st.requestFullscreen();return}
 });
 function syncFoldBtn(){var b=$("btnFold");if(!b)return;var gs=document.querySelectorAll("#list .grp:not(.nogrp)");var open=gs.length>0&&Array.prototype.every.call(gs,function(x){return !x.classList.contains("closed")});b.setAttribute("aria-expanded",String(open))}
 if($("btnFold"))$("btnFold").onclick=function(){var gs=document.querySelectorAll("#list .grp:not(.nogrp)");var anyClosed=Array.prototype.some.call(gs,function(x){return x.classList.contains("closed")});GRPS_OPEN=gs.length?anyClosed:!GRPS_OPEN;Array.prototype.forEach.call(gs,function(x){x.classList.toggle("closed",!GRPS_OPEN);if(GRPS_OPEN&&x._buildGrpCards)x._buildGrpCards()});syncFoldBtn()};
@@ -4260,6 +4265,7 @@ document.addEventListener("error",function(e){
  if(m.error&&m.error.code===1)return;
  showVFail(VTOKEN);
 },true);
+document.addEventListener("input",function(e){if(e.target.id==="vseek")seekV(+e.target.value);else if(e.target.id==="vvolrange")setVVolume(+e.target.value/100)});
 ["timeupdate","loadedmetadata","durationchange","play","pause","ended","volumechange","canplay"].forEach(function(ev){
  document.addEventListener(ev,function(e){
   if(!(e.target&&e.target.id&&(e.target.id==="vvid"||e.target.id==="vaud")))return;
@@ -4305,7 +4311,7 @@ fetch("lessons.json",{cache:"no-store"}).then(function(r){
 });
 if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",function(){applySet();wireAccount()})}else{applySet();wireAccount()}
 </script>
-<div class="vplayer" id="vplayer" hidden><div class="vtop"><button type="button" class="vclose" id="vclose" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button><span class="vhead"><b id="vtitle"></b><span class="vdesc" id="vdesc"></span></span><button type="button" class="vshare" id="vshare" aria-label="مشاركة" title="مشاركة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"/></svg></button><span class="vlogo" id="vlogo" aria-hidden="true"><img id="vlogoImg" alt=""></span></div><div class="vstage"><video id="vvid" playsinline preload="metadata"></video><audio id="vaud" preload="metadata" hidden></audio><iframe id="vframe" title="مشغّل الفيديو" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture; fullscreen" hidden></iframe><button type="button" id="vposter" aria-label="شغل" hidden><img id="vposterImg" alt="" hidden><span class="vposter-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.52.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></span></button><div class="vfail" id="vfail" hidden role="alert"><p id="vfailText">التشغيل ما اشتغلش هنا.</p><a id="vfailLink" href="#" target="_blank" rel="noopener noreferrer"><span id="vfailLinkText">شاهده على منصته الأصلية</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5l-7 7"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg></a></div></div><button type="button" class="vdone" id="vdone" aria-pressed="false"><span class="vchk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8"/></svg></span><span class="vdone-t">أتممت المحاضرة</span></button></div>
+<div class="vplayer" id="vplayer" hidden><div class="vtop"><button type="button" class="vclose" id="vclose" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button><span class="vhead"><b id="vtitle"></b><span class="vdesc" id="vdesc"></span></span><button type="button" class="vshare" id="vshare" aria-label="مشاركة" title="مشاركة"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"/></svg></button><span class="vlogo" id="vlogo" aria-hidden="true"><img id="vlogoImg" alt=""></span></div><div class="vstage"><video id="vvid" playsinline preload="metadata"></video><audio id="vaud" preload="metadata" hidden></audio><iframe id="vframe" title="مشغّل الفيديو" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" hidden></iframe><button type="button" id="vposter" aria-label="شغل" hidden><img id="vposterImg" alt="" hidden><span class="vposter-play"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.52.86l10-6.5a1 1 0 0 0 0-1.72l-10-6.5A1 1 0 0 0 8 5.5z"/></svg></span></button><div class="vfail" id="vfail" hidden role="alert"><p id="vfailText">التشغيل ما اشتغلش هنا.</p><a id="vfailLink" href="#" target="_blank" rel="noopener noreferrer"><span id="vfailLinkText">شاهده على منصته الأصلية</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5"/><path d="M19 5l-7 7"/><path d="M19 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h4"/></svg></a></div><div class="vcontrols" id="vcontrols"><button type="button" class="vpp" id="vpp" aria-label="شغل"></button><input type="range" class="vseek" id="vseek" min="0" max="1000" value="0" aria-label="تقدم الفيديو"><span class="vtime" id="vtime">0:00 / 0:00</span><button type="button" class="vvol" id="vvol" aria-label="كتم الصوت"></button><input type="range" class="vvolrange" id="vvolrange" min="0" max="100" value="100" aria-label="الصوت"><button type="button" class="vfull" id="vfull" aria-label="ملء الشاشة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/></svg></button></div></div><button type="button" class="vdone" id="vdone" aria-pressed="false"><span class="vchk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l4.6 4.6L19.5 6.8"/></svg></span><span class="vdone-t">أتممت المحاضرة</span></button></div>
 <footer><h3>صفحاتنا الرسمية</h3><div class="soc"><a href="https://t.me/Samehismail1" target="_blank" rel="noopener" aria-label="تيليجرام"><svg viewBox="0 0 24 24"><path d="M20.7 4.2 2.9 11.1c-.8.3-.8 1.4 0 1.7l4.5 1.6 1.7 5.3c.2.6.9.7 1.3.3l2.5-2.4 4.6 3.4c.6.4 1.4.1 1.6-.6L22 5.5c.2-.9-.5-1.5-1.3-1.3z"/></svg></a><a href="https://www.youtube.com/@DrSamehMohamedIsmail" target="_blank" rel="noopener" aria-label="يوتيوب"><svg viewBox="0 0 24 24"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4a2.5 2.5 0 0 0-1.8 1.8C2 8.8 2 12 2 12s0 3.2.4 4.8a2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8c.4-1.6.4-4.8.4-4.8s0-3.2-.4-4.8zM10 15V9l5.2 3z"/></svg></a><a href="https://www.facebook.com/share/16dKPrPUTK/" target="_blank" rel="noopener" aria-label="فيسبوك"><svg viewBox="0 0 24 24"><path d="M14 8.5V7c0-.6.4-1 1-1h2V3h-3a4 4 0 0 0-4 4v1.5H8V12h2v9h4v-9h2.7l.6-3.5z"/></svg></a><a href="https://www.instagram.com/d.smhmhmdsmyl?igsh=aWkwOWphbGhoeWlw" target="_blank" rel="noopener" aria-label="إنستجرام"><svg class="o" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.3" cy="6.7" r="1" fill="currentColor" stroke="none"/></svg></a><a href="https://www.tiktok.com/@samehmohamedismail0?_r=1&amp;_t=ZS-91Vtk7OEBF9" target="_blank" rel="noopener" aria-label="تيك توك"><svg viewBox="0 0 24 24"><path d="M16.5 2h-3.2v13a2.7 2.7 0 1 1-2.7-2.7c.3 0 .6 0 .8.1V9.1a6 6 0 1 0 5.1 5.9V8.6A7.200 7.200 0 0 0 21 10V6.800a4.300 4.300 0 0 1-4.500-4.800z"/></svg></a></div><div class="themebar"><button type="button" id="btnDark" class="themebtn" aria-pressed="false" aria-label="الوضع الليلي"></button></div>جميع الحقوق محفوظة</footer>
 <script>
 (function(){
